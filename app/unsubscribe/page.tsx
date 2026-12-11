@@ -1,4 +1,4 @@
-import { unsubscribeByToken } from '@/app/admin/newsletter/actions'
+import { unsubscribeByToken } from '@/lib/newsletter-actions'
 import Link from 'next/link'
 
 export const metadata = { title: 'Unsubscribe | Rocket Boogie Co.' }
