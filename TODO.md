@@ -182,6 +182,9 @@
 - [x] Checkout rejects zero, negative, or fractional quantities
 - [x] Fixed conditional React hooks in the variant image assigner
 - [x] Product JSON-LD escapes `<`
+- [x] Newsletter unsubscribe links work again (page read the token wrong, so every link said "No unsubscribe token provided")
+- [x] Storefront actions moved to `lib/discount-actions.ts` and `lib/newsletter-actions.ts`, so no admin actions are bundled into public pages
+- [x] Admin changes to products, variants, images, inventory, tags and reviews refresh the cached storefront pages immediately
 
 ### To do / decide
 - [ ] Apply `supabase/migrations/20261211000000_shipping_profiles_read_only.sql` to the live database
@@ -191,3 +194,4 @@
 - [ ] Guest-order linking in `/auth/callback` updates `orders` with the user's client; no migration grants users UPDATE on orders, so this likely does nothing (read access by email still works)
 - [ ] Migration files are out of sync with the live database (e.g. `hidden` columns and `discount_codes` / `discount_rules` tables aren't in any migration)
 - [ ] Rename `middleware.ts` to `proxy.ts` (Next.js 16 naming)
+- [ ] Unsubscribe happens on page load (GET). Some email security scanners open links automatically, which could unsubscribe people by accident; a confirm button would prevent that
