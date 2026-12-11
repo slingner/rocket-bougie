@@ -3,6 +3,9 @@ import { createAdminClient } from '@/lib/supabase/server'
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://rocketboogie.com'
 
+// Without this the sitemap is built once at deploy and new products never appear until the next deploy
+export const revalidate = 3600
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const supabase = createAdminClient()
 

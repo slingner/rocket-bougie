@@ -3,7 +3,7 @@ import Image from 'next/image'
 import Nav from '@/components/Nav'
 import ProductCard from '@/components/ProductCard'
 import Testimonials from '@/components/Testimonials'
-import { createClient } from '@/lib/supabase/server'
+import { createPublicClient } from '@/lib/supabase/server'
 import { toCardVariants } from '@/lib/cardVariants'
 import { getActiveBanner } from '@/lib/seasonal'
 
@@ -35,10 +35,13 @@ const PRODUCT_SELECT = `
   product_variants (id, price, option1_name, option1_value, option2_value),
   product_images!product_images_product_id_fkey (id, url, alt_text, position)
 `
+// Serve a cached copy and rebuild it in the background at most once a minute
+export const revalidate = 60
+
 const DEFAULT_HERO_URL = 'https://blrwnsdqucoudycjkjfq.supabase.co/storage/v1/object/public/product-images/site/hero.jpg'
 
 export default async function HomePage() {
-  const supabase = await createClient()
+  const supabase = createPublicClient()
 
   const [{ data: products }, { data: printData }, { data: coverProducts }, { data: dbCollections }, banner] = await Promise.all([
     supabase.from('products').select(PRODUCT_SELECT).eq('hidden', false).order('created_at', { ascending: false }).limit(8),

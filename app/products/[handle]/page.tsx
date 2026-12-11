@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
-import { createClient } from '@/lib/supabase/server'
+import { createPublicClient } from '@/lib/supabase/server'
 import Nav from '@/components/Nav'
 import ProductGallery from '@/components/ProductGallery'
 import VariantSelector from '@/components/VariantSelector'
@@ -15,9 +15,18 @@ interface ProductPageProps {
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://rocketboogie.com'
 
+// Serve a cached copy of each product page and rebuild it in the background at most once a minute
+export const revalidate = 60
+
+// Returning no paths means pages aren't built at deploy time; each one is built
+// on its first visit and then cached
+export async function generateStaticParams() {
+  return []
+}
+
 export async function generateMetadata({ params }: ProductPageProps) {
   const { handle } = await params
-  const supabase = await createClient()
+  const supabase = createPublicClient()
 
   const { data } = await supabase
     .from('products')
@@ -68,7 +77,7 @@ export async function generateMetadata({ params }: ProductPageProps) {
 
 export default async function ProductPage({ params }: ProductPageProps) {
   const { handle } = await params
-  const supabase = await createClient()
+  const supabase = createPublicClient()
 
   const { data: product, error } = await supabase
     .from('products')
