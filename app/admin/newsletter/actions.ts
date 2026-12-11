@@ -1,5 +1,6 @@
 'use server'
 
+import { requireAdmin } from '@/lib/admin-auth'
 import { createAdminClient } from '@/lib/supabase/server'
 import { resend, FROM_EMAIL } from '@/lib/resend'
 import { revalidatePath } from 'next/cache'
@@ -20,6 +21,7 @@ function generateWelcomeCode(): string {
 // ─── Subscribers ────────────────────────────────────────────────────────────
 
 export async function getSubscribers() {
+  await requireAdmin()
   const supabase = createAdminClient()
   const { data, error } = await supabase
     .from('newsletter_subscribers')
@@ -30,6 +32,7 @@ export async function getSubscribers() {
 }
 
 export async function addSubscriber(email: string, name?: string) {
+  await requireAdmin()
   const supabase = createAdminClient()
   const { error } = await supabase
     .from('newsletter_subscribers')
@@ -42,6 +45,7 @@ export async function addSubscriber(email: string, name?: string) {
 }
 
 export async function deleteSubscriber(id: string) {
+  await requireAdmin()
   const supabase = createAdminClient()
   const { error } = await supabase
     .from('newsletter_subscribers')
@@ -54,6 +58,7 @@ export async function deleteSubscriber(id: string) {
 // ─── Campaigns ───────────────────────────────────────────────────────────────
 
 export async function getCampaigns() {
+  await requireAdmin()
   const supabase = createAdminClient()
   const { data, error } = await supabase
     .from('newsletter_campaigns')
@@ -64,6 +69,7 @@ export async function getCampaigns() {
 }
 
 export async function getCampaign(id: string) {
+  await requireAdmin()
   const supabase = createAdminClient()
   const { data, error } = await supabase
     .from('newsletter_campaigns')
@@ -81,6 +87,7 @@ export async function createCampaign(
   templateId: TemplateId = 'classic',
   imageUrl?: string
 ) {
+  await requireAdmin()
   const supabase = createAdminClient()
   const { data, error } = await supabase
     .from('newsletter_campaigns')
@@ -106,6 +113,7 @@ export async function updateCampaign(
   templateId?: TemplateId,
   imageUrl?: string
 ) {
+  await requireAdmin()
   const supabase = createAdminClient()
   const { error } = await supabase
     .from('newsletter_campaigns')
@@ -124,6 +132,7 @@ export async function updateCampaign(
 }
 
 export async function deleteCampaign(id: string) {
+  await requireAdmin()
   const supabase = createAdminClient()
   const { error } = await supabase
     .from('newsletter_campaigns')
@@ -135,6 +144,7 @@ export async function deleteCampaign(id: string) {
 }
 
 export async function sendCampaign(id: string): Promise<number> {
+  await requireAdmin()
   const supabase = createAdminClient()
 
   const { data: campaign, error: campaignError } = await supabase
@@ -195,6 +205,7 @@ export async function sendCampaign(id: string): Promise<number> {
 // ─── Image search ─────────────────────────────────────────────────────────────
 
 export async function searchProductImages(query: string) {
+  await requireAdmin()
   const supabase = createAdminClient()
 
   let productIds: string[] = []

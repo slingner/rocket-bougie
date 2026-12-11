@@ -1,5 +1,6 @@
 'use server'
 
+import { requireAdmin } from '@/lib/admin-auth'
 import { revalidatePath } from 'next/cache'
 import { createAdminClient } from '@/lib/supabase/server'
 import { stripe } from '@/lib/stripe'
@@ -17,6 +18,7 @@ export async function updateOrder(id: string, data: {
   tracking_number?: string
   tracking_url?: string
 }) {
+  await requireAdmin()
   const supabase = await createAdminClient()
 
   // Fetch current order state before saving (needed to detect new fulfillment)
@@ -137,6 +139,7 @@ export async function updateOrder(id: string, data: {
 // ---- Products ----
 
 export async function updateVariantImageId(variantId: string, imageId: string | null, productId: string) {
+  await requireAdmin()
   const supabase = await createAdminClient()
   const { error } = await supabase
     .from('product_variants')
@@ -147,6 +150,7 @@ export async function updateVariantImageId(variantId: string, imageId: string | 
 }
 
 export async function toggleHidden(id: string, hidden: boolean) {
+  await requireAdmin()
   const supabase = await createAdminClient()
   const { error } = await supabase
     .from('products')
@@ -167,6 +171,7 @@ export async function updateProduct(id: string, data: {
   seo_description?: string
   thumbnail_image_id?: string | null
 }) {
+  await requireAdmin()
   const supabase = await createAdminClient()
   const { error } = await supabase
     .from('products')
@@ -186,6 +191,7 @@ export async function createProduct(data: {
   seo_title?: string
   seo_description?: string
 }) {
+  await requireAdmin()
   const supabase = await createAdminClient()
   const { data: product, error } = await supabase
     .from('products')
@@ -198,6 +204,7 @@ export async function createProduct(data: {
 }
 
 export async function createBlankProduct(): Promise<string> {
+  await requireAdmin()
   const supabase = await createAdminClient()
   const { data: product, error } = await supabase
     .from('products')
@@ -210,6 +217,7 @@ export async function createBlankProduct(): Promise<string> {
 }
 
 export async function deleteProducts(ids: string[]) {
+  await requireAdmin()
   if (ids.length === 0) return
   const supabase = await createAdminClient()
   const { error } = await supabase.from('products').delete().in('id', ids)
@@ -218,6 +226,7 @@ export async function deleteProducts(ids: string[]) {
 }
 
 export async function duplicateProduct(id: string): Promise<string> {
+  await requireAdmin()
   const supabase = await createAdminClient()
 
   const { data: source } = await supabase
@@ -310,6 +319,7 @@ export async function upsertVariants(
     image_id?: string | null
   }>
 ) {
+  await requireAdmin()
   const supabase = await createAdminClient()
 
   // Delete variants not in the new list
@@ -347,6 +357,7 @@ export async function upsertVariants(
 }
 
 export async function deleteVariant(id: string, productId: string) {
+  await requireAdmin()
   const supabase = await createAdminClient()
   const { error } = await supabase
     .from('product_variants')
@@ -357,6 +368,7 @@ export async function deleteVariant(id: string, productId: string) {
 }
 
 export async function deleteImage(id: string, productId: string) {
+  await requireAdmin()
   const supabase = await createAdminClient()
   const { error } = await supabase
     .from('product_images')
@@ -367,6 +379,7 @@ export async function deleteImage(id: string, productId: string) {
 }
 
 export async function reorderImages(productId: string, orderedIds: string[]) {
+  await requireAdmin()
   const supabase = await createAdminClient()
   await Promise.all(
     orderedIds.map((id, i) =>
@@ -377,6 +390,7 @@ export async function reorderImages(productId: string, orderedIds: string[]) {
 }
 
 export async function addProductImage(productId: string, url: string, position: number) {
+  await requireAdmin()
   const supabase = await createAdminClient()
   const { error } = await supabase
     .from('product_images')
@@ -386,6 +400,7 @@ export async function addProductImage(productId: string, url: string, position: 
 }
 
 export async function uploadProductImage(productId: string, formData: FormData): Promise<string> {
+  await requireAdmin()
   const supabase = await createAdminClient()
   const file = formData.get('file') as File
   if (!file) throw new Error('No file provided')
@@ -430,6 +445,7 @@ export async function uploadProductImage(productId: string, formData: FormData):
 // ---- Faire sync ----
 
 export async function syncProductToFaire(productId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  await requireAdmin()
   const supabase = await createAdminClient()
 
   const { data: product } = await supabase
@@ -491,6 +507,7 @@ export async function syncProductToFaire(productId: string): Promise<{ ok: true 
 }
 
 export async function bulkSyncToFaire(): Promise<{ ok: true; synced: number } | { ok: false; error: string }> {
+  await requireAdmin()
   const supabase = await createAdminClient()
 
   const { data: products } = await supabase
@@ -522,6 +539,7 @@ export async function bulkSyncToFaire(): Promise<{ ok: true; synced: number } | 
 }
 
 export async function refreshFaireSyncStatus(productId: string): Promise<{ ok: true; reset: number } | { ok: false; error: string }> {
+  await requireAdmin()
   const supabase = await createAdminClient()
 
   const { data: product } = await supabase
@@ -563,6 +581,7 @@ export async function refreshFaireSyncStatus(productId: string): Promise<{ ok: t
 // ---- Create Faire draft ----
 
 export async function createFaireDraft(productId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  await requireAdmin()
   const supabase = await createAdminClient()
 
   const { data: product } = await supabase
@@ -687,6 +706,7 @@ export async function createFaireDraft(productId: string): Promise<{ ok: true } 
 // ---- Product search ----
 
 export async function searchProductTitles(query: string): Promise<string[]> {
+  await requireAdmin()
   if (!query.trim()) return []
   const supabase = await createAdminClient()
   const { data } = await supabase
@@ -701,6 +721,7 @@ export async function searchProductTitles(query: string): Promise<string[]> {
 // ---- Tags ----
 
 export async function getAllTypes(): Promise<string[]> {
+  await requireAdmin()
   const supabase = await createAdminClient()
   const { data } = await supabase
     .from('products')
@@ -711,6 +732,7 @@ export async function getAllTypes(): Promise<string[]> {
 }
 
 export async function getAllTags(): Promise<string[]> {
+  await requireAdmin()
   const supabase = await createAdminClient()
   const { data } = await supabase
     .from('products')
@@ -723,6 +745,7 @@ export async function getAllTags(): Promise<string[]> {
 }
 
 export async function renameTag(oldTag: string, newTag: string) {
+  await requireAdmin()
   const supabase = await createAdminClient()
   const trimmed = newTag.trim()
   if (!trimmed || trimmed === oldTag) return
@@ -741,6 +764,7 @@ export async function renameTag(oldTag: string, newTag: string) {
 }
 
 export async function deleteTag(tag: string) {
+  await requireAdmin()
   const supabase = await createAdminClient()
   const { data: products } = await supabase
     .from('products')
@@ -758,6 +782,7 @@ export async function deleteTag(tag: string) {
 // ---- Inventory ----
 
 export async function updateInventoryQuantity(variantId: string, quantity: number) {
+  await requireAdmin()
   const supabase = await createAdminClient()
   const { error } = await supabase
     .from('product_variants')
@@ -768,6 +793,7 @@ export async function updateInventoryQuantity(variantId: string, quantity: numbe
 }
 
 export async function bulkUpdateInventory(updates: Array<{ id: string; inventory_quantity: number }>) {
+  await requireAdmin()
   const supabase = await createAdminClient()
   for (const { id, inventory_quantity } of updates) {
     await supabase
@@ -789,6 +815,7 @@ export async function createDiscountCode(data: {
   expires_at?: string | null
   first_time_only?: boolean
 }) {
+  await requireAdmin()
   const supabase = await createAdminClient()
   const code = data.code.trim().toUpperCase()
 
@@ -832,6 +859,7 @@ export async function createDiscountCode(data: {
 }
 
 export async function toggleDiscountActive(id: string, active: boolean) {
+  await requireAdmin()
   const supabase = await createAdminClient()
   const { error } = await supabase
     .from('discount_codes')
@@ -842,6 +870,7 @@ export async function toggleDiscountActive(id: string, active: boolean) {
 }
 
 export async function deleteDiscountCode(id: string) {
+  await requireAdmin()
   const supabase = await createAdminClient()
   const { data } = await supabase
     .from('discount_codes')
@@ -885,6 +914,7 @@ export async function createDiscountRule(data: {
   get_qty?: number | null
   percent_off?: number | null
 }) {
+  await requireAdmin()
   const supabase = await createAdminClient()
   const { error } = await supabase.from('discount_rules').insert(data)
   if (error) throw new Error(error.message)
@@ -892,6 +922,7 @@ export async function createDiscountRule(data: {
 }
 
 export async function toggleDiscountRule(id: string, active: boolean) {
+  await requireAdmin()
   const supabase = await createAdminClient()
   const { error } = await supabase
     .from('discount_rules')
@@ -902,6 +933,7 @@ export async function toggleDiscountRule(id: string, active: boolean) {
 }
 
 export async function deleteDiscountRule(id: string) {
+  await requireAdmin()
   const supabase = await createAdminClient()
   const { error } = await supabase.from('discount_rules').delete().eq('id', id)
   if (error) throw new Error(error.message)
@@ -966,6 +998,7 @@ export async function upsertCollection(data: {
   hidden?: boolean
   description?: string | null
 }) {
+  await requireAdmin()
   const supabase = await createAdminClient()
   if (data.id) {
     const { id, ...fields } = data
@@ -994,6 +1027,7 @@ export async function upsertCollection(data: {
 }
 
 export async function deleteCollection(id: string) {
+  await requireAdmin()
   const supabase = await createAdminClient()
   const { error } = await supabase.from('collections').delete().eq('id', id)
   if (error) throw new Error(error.message)
@@ -1002,6 +1036,7 @@ export async function deleteCollection(id: string) {
 }
 
 export async function searchProductsWithImages(query: string) {
+  await requireAdmin()
   const supabase = await createAdminClient()
   let q = supabase
     .from('products')
@@ -1017,6 +1052,7 @@ export async function searchProductsWithImages(query: string) {
 }
 
 export async function getProductsInCollection(tags: string[]) {
+  await requireAdmin()
   if (!tags.length) return []
   const supabase = await createAdminClient()
   const { data } = await supabase
@@ -1031,6 +1067,7 @@ export async function getProductsInCollection(tags: string[]) {
 }
 
 export async function updateCollectionSortOrders(items: { id: string; sort_order: number }[]) {
+  await requireAdmin()
   const supabase = await createAdminClient()
   await Promise.all(
     items.map(({ id, sort_order }) =>
