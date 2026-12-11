@@ -6,9 +6,10 @@ export const metadata = { title: 'Unsubscribe | Rocket Boogie Co.' }
 export default async function UnsubscribePage({
   searchParams,
 }: {
-  searchParams: { token?: string }
+  searchParams: Promise<{ token?: string }>
 }) {
-  const token = searchParams.token
+  // searchParams is a Promise in Next.js 15+; reading .token directly always gave undefined
+  const { token } = await searchParams
 
   if (!token) {
     return <UnsubscribeLayout>
