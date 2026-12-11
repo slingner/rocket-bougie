@@ -10,6 +10,11 @@ import { reviewRequestHtml, reviewRequestSubject } from '@/emails/review-request
 import { getFaireProduct, updateFaireProduct, createFaireProduct } from '@/lib/faire'
 import { stripHtml } from '@/lib/formatting'
 
+// The homepage and product pages are cached, so refresh them after changes shoppers can see
+function revalidateStorefront() {
+  revalidatePath('/', 'layout')
+}
+
 // ---- Orders ----
 
 export async function updateOrder(id: string, data: {
@@ -147,6 +152,7 @@ export async function updateVariantImageId(variantId: string, imageId: string | 
     .eq('id', variantId)
   if (error) throw new Error(error.message)
   revalidatePath(`/admin/products/${productId}`)
+  revalidateStorefront()
 }
 
 export async function toggleHidden(id: string, hidden: boolean) {
@@ -158,6 +164,7 @@ export async function toggleHidden(id: string, hidden: boolean) {
     .eq('id', id)
   if (error) throw new Error(error.message)
   revalidatePath('/admin/products')
+  revalidateStorefront()
 }
 
 export async function updateProduct(id: string, data: {
@@ -180,6 +187,7 @@ export async function updateProduct(id: string, data: {
   if (error) throw new Error(error.message)
   revalidatePath(`/admin/products/${id}`)
   revalidatePath('/admin/products')
+  revalidateStorefront()
 }
 
 export async function createProduct(data: {
@@ -200,6 +208,7 @@ export async function createProduct(data: {
     .single()
   if (error) throw new Error(error.message)
   revalidatePath('/admin/products')
+  revalidateStorefront()
   return product
 }
 
@@ -223,6 +232,7 @@ export async function deleteProducts(ids: string[]) {
   const { error } = await supabase.from('products').delete().in('id', ids)
   if (error) throw new Error(error.message)
   revalidatePath('/admin/products')
+  revalidateStorefront()
 }
 
 export async function duplicateProduct(id: string): Promise<string> {
@@ -298,6 +308,7 @@ export async function duplicateProduct(id: string): Promise<string> {
   }
 
   revalidatePath('/admin/products')
+  revalidateStorefront()
   return newProduct.id
 }
 
@@ -354,6 +365,7 @@ export async function upsertVariants(
   }
 
   revalidatePath(`/admin/products/${productId}`)
+  revalidateStorefront()
 }
 
 export async function deleteVariant(id: string, productId: string) {
@@ -365,6 +377,7 @@ export async function deleteVariant(id: string, productId: string) {
     .eq('id', id)
   if (error) throw new Error(error.message)
   revalidatePath(`/admin/products/${productId}`)
+  revalidateStorefront()
 }
 
 export async function deleteImage(id: string, productId: string) {
@@ -376,6 +389,7 @@ export async function deleteImage(id: string, productId: string) {
     .eq('id', id)
   if (error) throw new Error(error.message)
   revalidatePath(`/admin/products/${productId}`)
+  revalidateStorefront()
 }
 
 export async function reorderImages(productId: string, orderedIds: string[]) {
@@ -387,6 +401,7 @@ export async function reorderImages(productId: string, orderedIds: string[]) {
     )
   )
   revalidatePath(`/admin/products/${productId}`)
+  revalidateStorefront()
 }
 
 export async function addProductImage(productId: string, url: string, position: number) {
@@ -397,6 +412,7 @@ export async function addProductImage(productId: string, url: string, position: 
     .insert({ product_id: productId, url, position })
   if (error) throw new Error(error.message)
   revalidatePath(`/admin/products/${productId}`)
+  revalidateStorefront()
 }
 
 export async function uploadProductImage(productId: string, formData: FormData): Promise<string> {
@@ -439,6 +455,7 @@ export async function uploadProductImage(productId: string, formData: FormData):
   if (insertError) throw new Error(insertError.message)
 
   revalidatePath(`/admin/products/${productId}`)
+  revalidateStorefront()
   return publicUrl
 }
 
@@ -761,6 +778,7 @@ export async function renameTag(oldTag: string, newTag: string) {
   }
   revalidatePath('/admin/tags')
   revalidatePath('/admin/products')
+  revalidateStorefront()
 }
 
 export async function deleteTag(tag: string) {
@@ -777,6 +795,7 @@ export async function deleteTag(tag: string) {
   }
   revalidatePath('/admin/tags')
   revalidatePath('/admin/products')
+  revalidateStorefront()
 }
 
 // ---- Inventory ----
@@ -790,6 +809,7 @@ export async function updateInventoryQuantity(variantId: string, quantity: numbe
     .eq('id', variantId)
   if (error) throw new Error(error.message)
   revalidatePath('/admin/inventory')
+  revalidateStorefront()
 }
 
 export async function bulkUpdateInventory(updates: Array<{ id: string; inventory_quantity: number }>) {
@@ -802,6 +822,7 @@ export async function bulkUpdateInventory(updates: Array<{ id: string; inventory
       .eq('id', id)
   }
   revalidatePath('/admin/inventory')
+  revalidateStorefront()
 }
 
 // ---- Discounts ----
