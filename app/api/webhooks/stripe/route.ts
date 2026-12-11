@@ -1,5 +1,5 @@
 import Stripe from 'stripe'
-import { stripe } from '@/lib/stripe'
+import { stripe, getShippingDetails } from '@/lib/stripe'
 import { createAdminClient } from '@/lib/supabase/server'
 import { resend, FROM_EMAIL } from '@/lib/resend'
 import { sendPinterestCheckout } from '@/lib/pinterest-capi'
@@ -74,6 +74,17 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
 
   const supabase = await createAdminClient()
 
+  // Stripe can deliver the same event more than once, and retries after we return a 500.
+  // If this session already has a complete order, there's nothing left to do. If an earlier
+  // attempt created the order but failed before adding its items, reuse that order.
+  const { data: existingOrder } = await supabase
+    .from('orders')
+    .select('id, order_number, order_items(id)')
+    .eq('stripe_checkout_session_id', session.id)
+    .maybeSingle()
+
+  if (existingOrder && existingOrder.order_items.length > 0) return
+
   // Look up variant + product details
   const { data: variants, error: variantError } = await supabase
     .from('product_variants')
@@ -92,32 +103,34 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
   const shippingTotal = (session.total_details?.amount_shipping ?? 0) / 100
   const taxTotal = (session.total_details?.amount_tax ?? 0) / 100
   const discountTotal = (session.total_details?.amount_discount ?? 0) / 100
-  // shipping_details is present at runtime but the TS types don't declare it
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const addr = (session as any).shipping_details?.address
+  const shipping = getShippingDetails(session)
+  const addr = shipping?.address
+  const shippingName = shipping?.name ?? session.customer_details?.name ?? null
 
-  // Create the order
-  const { data: order, error: orderError } = await supabase
-    .from('orders')
-    .insert({
-      email: session.customer_details?.email ?? '',
-      status: 'paid',
-      stripe_payment_intent_id: session.payment_intent as string | null,
-      stripe_checkout_session_id: session.id,
-      subtotal,
-      shipping_total: shippingTotal,
-      tax_total: taxTotal,
-      total: charged,
-      shipping_name: session.customer_details?.name ?? null,
-      shipping_address1: addr?.line1 ?? null,
-      shipping_address2: addr?.line2 ?? null,
-      shipping_city: addr?.city ?? null,
-      shipping_state: addr?.state ?? null,
-      shipping_zip: addr?.postal_code ?? null,
-      shipping_country: addr?.country ?? 'US',
-    })
-    .select('id, order_number')
-    .single()
+  // Create the order (unless a previous attempt already did)
+  const { data: order, error: orderError } = existingOrder
+    ? { data: existingOrder, error: null }
+    : await supabase
+        .from('orders')
+        .insert({
+          email: session.customer_details?.email ?? '',
+          status: 'paid',
+          stripe_payment_intent_id: session.payment_intent as string | null,
+          stripe_checkout_session_id: session.id,
+          subtotal,
+          shipping_total: shippingTotal,
+          tax_total: taxTotal,
+          total: charged,
+          shipping_name: shippingName,
+          shipping_address1: addr?.line1 ?? null,
+          shipping_address2: addr?.line2 ?? null,
+          shipping_city: addr?.city ?? null,
+          shipping_state: addr?.state ?? null,
+          shipping_zip: addr?.postal_code ?? null,
+          shipping_country: addr?.country ?? 'US',
+        })
+        .select('id, order_number')
+        .single()
 
   if (orderError || !order) throw new Error(`Failed to create order: ${orderError?.message}`)
 
@@ -215,7 +228,7 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
           shippingTotal,
           taxTotal,
           total: charged,
-          shippingName: session.customer_details?.name ?? null,
+          shippingName,
           shippingAddress1: addr?.line1 ?? null,
           shippingAddress2: addr?.line2 ?? null,
           shippingCity: addr?.city ?? null,
@@ -238,7 +251,11 @@ async function handleSubscriptionEvent(subscription: Stripe.Subscription) {
   const name = 'deleted' in customer ? null : (customer.name ?? null)
 
   const status = subscription.status // active, past_due, canceled, unpaid, etc.
-  const currentPeriodEnd = new Date((subscription as any).current_period_end * 1000).toISOString()
+  // Newer Stripe API versions moved current_period_end from the subscription onto its items
+  const periodEnd =
+    subscription.items?.data?.[0]?.current_period_end ??
+    (subscription as unknown as { current_period_end?: number }).current_period_end
+  const currentPeriodEnd = periodEnd ? new Date(periodEnd * 1000).toISOString() : null
   const cancelledAt = subscription.canceled_at
     ? new Date(subscription.canceled_at * 1000).toISOString()
     : null
