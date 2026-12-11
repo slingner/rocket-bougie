@@ -18,8 +18,16 @@ export async function POST(req: Request) {
     const discountCode: string | null = body.discountCode ?? null
     const allowPromoCodes: boolean = body.allowPromoCodes ?? false
 
-    if (!items || items.length === 0) {
+    if (!Array.isArray(items) || items.length === 0) {
       return Response.json({ error: 'Cart is empty' }, { status: 400 })
+    }
+
+    // Quantities come from the browser, so make sure each is a whole number of at least 1
+    const itemsAreValid = items.every(
+      (i) => typeof i?.variantId === 'string' && Number.isInteger(i.quantity) && i.quantity > 0
+    )
+    if (!itemsAreValid) {
+      return Response.json({ error: 'Invalid cart' }, { status: 400 })
     }
 
     // Look up variant prices from the DB; never trust prices sent from the client
