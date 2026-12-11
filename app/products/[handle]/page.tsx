@@ -30,7 +30,7 @@ export async function generateMetadata({ params }: ProductPageProps) {
 
   const { data } = await supabase
     .from('products')
-    .select('title, seo_title, seo_description, description, product_images(url, alt_text, position)')
+    .select('title, seo_title, seo_description, description, product_images!product_images_product_id_fkey(url, alt_text, position)')
     .eq('handle', handle)
     .eq('hidden', false)
     .single()
