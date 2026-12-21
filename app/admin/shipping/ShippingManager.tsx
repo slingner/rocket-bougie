@@ -375,7 +375,6 @@ export default function ShippingManager({
                       <label style={{ fontSize: '0.75rem', opacity: 0.6, display: 'block', marginBottom: '0.25rem' }}>Parcel type</label>
                       <select style={{ ...inputStyle, width: 'auto' }} value={formParcelType} onChange={e => setFormParcelType(e.target.value)}>
                         <option value="LGENV">Large Envelope (LGENV)</option>
-                        <option value="FLAT">Flat (FLAT)</option>
                         <option value="PKG">Package (PKG)</option>
                       </select>
                     </div>

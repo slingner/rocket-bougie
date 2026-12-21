@@ -9,12 +9,11 @@ export type Parcel = {
 
 // Same choices as the shipping profile editor
 export const PARCEL_TYPES = [
-  { value: 'LGENV', label: 'Large envelope' },
-  { value: 'FLAT', label: 'Flat' },
+  { value: 'LGENV', label: 'Envelope' },
   { value: 'PKG', label: 'Box' },
 ]
 
-/** Envelopes and flats only get Pitney Bowes rates (Shippo is hidden for them). */
+/** Envelopes only get Pitney Bowes rates (Shippo is hidden for them). */
 export function isEnvelopeType(parcelType: string): boolean {
   return parcelType !== 'PKG'
 }
