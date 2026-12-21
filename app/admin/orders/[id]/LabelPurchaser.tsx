@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import type { Parcel, DefaultParcel } from '@/lib/parcel'
+import { PARCEL_TYPES, isEnvelopeType, type Parcel, type DefaultParcel } from '@/lib/parcel'
 
 type ShippoRate = {
   object_id: string
@@ -97,7 +97,7 @@ export default function LabelPurchaser({
   const [pbError, setPBError] = useState<string | null>(null)
   const [purchased, setPurchased] = useState<{ labelUrl: string; trackingNumber: string } | null>(null)
 
-  const isFlat = form.parcelType === 'LGENV'
+  const isFlat = isEnvelopeType(form.parcelType)
 
   const labelUrl = purchased?.labelUrl ?? existingLabelUrl
   const trackingNumber = purchased?.trackingNumber ?? existingTrackingNumber
@@ -114,6 +114,7 @@ export default function LabelPurchaser({
   // Any change to the package invalidates the rates shown
   function updateForm(changes: Partial<ParcelForm>) {
     setForm(f => ({ ...f, ...changes }))
+    setError(null)
     clearRates()
   }
 
@@ -332,7 +333,9 @@ export default function LabelPurchaser({
                 <p style={{ margin: 0, fontWeight: 600 }}>Package</p>
                 <div style={{ display: 'flex', gap: '0.5rem' }}>
                   <select
+                    aria-label="Use a saved size"
                     value=""
+                    disabled={loading}
                     onChange={e => applyPreset(e.target.value)}
                     style={{ ...fieldStyle, width: 'auto' }}
                   >
@@ -343,13 +346,13 @@ export default function LabelPurchaser({
                       </option>
                     ))}
                   </select>
-                  <button type="button" style={{ ...btnStyle('ghost'), padding: '0.35rem 0.75rem', fontSize: '0.75rem' }} onClick={() => updateForm(toForm(defaultParcel))}>
+                  <button type="button" style={{ ...btnStyle('ghost'), padding: '0.35rem 0.75rem', fontSize: '0.75rem' }} disabled={loading} onClick={() => updateForm(toForm(defaultParcel))}>
                     Reset
                   </button>
                 </div>
               </div>
 
-              <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'flex-end' }}>
+              <fieldset disabled={loading} style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'flex-end', border: 'none', padding: 0, margin: 0 }}>
                 {numberField('lb', 'lb', form.lb, v => updateForm({ lb: v }))}
                 {numberField('oz', 'oz', form.oz, v => updateForm({ oz: v }))}
                 <span style={{ width: '0.5rem' }} />
@@ -359,11 +362,10 @@ export default function LabelPurchaser({
                 <label style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
                   <span style={{ opacity: 0.6 }}>Type</span>
                   <select value={form.parcelType} onChange={e => updateForm({ parcelType: e.target.value })} style={{ ...fieldStyle, width: 'auto' }}>
-                    <option value="LGENV">Envelope</option>
-                    <option value="PKG">Box</option>
+                    {PARCEL_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
                   </select>
                 </label>
-              </div>
+              </fieldset>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', marginTop: '0.75rem' }}>
                 {defaultParcel.items.map((item, i) => (
@@ -383,6 +385,11 @@ export default function LabelPurchaser({
                   </div>
                 ))}
               </div>
+              {alreadyHasLabel && (
+                <p style={{ margin: '0.5rem 0 0', color: '#92400e', fontWeight: 500 }}>
+                  The current label stays active, so buying again pays for a second label.
+                </p>
+              )}
               {defaultParcel.usingFallback && (
                 <p style={{ margin: '0.5rem 0 0', color: '#92400e', fontWeight: 500 }}>
                   ⚠ No shipping profiles on these items, so this starts from a 12×9 envelope at 8 oz. Check the weight and size.
@@ -392,6 +399,9 @@ export default function LabelPurchaser({
 
             {!hasRates && (
               <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
+                {rebuying && (
+                  <button style={btnStyle('ghost')} onClick={() => setRebuying(false)} disabled={loading}>Cancel</button>
+                )}
                 {isFlat ? (
                   <button style={btnStyle()} onClick={() => fetchRates('pb')} disabled={loading}>Get Rates</button>
                 ) : (
@@ -452,7 +462,7 @@ export default function LabelPurchaser({
             </div>
 
             {/* ── Shippo — hidden for flat/envelope parcel types ── */}
-            {quotedParcel && quotedParcel.parcelType !== 'LGENV' && (
+            {quotedParcel && !isEnvelopeType(quotedParcel.parcelType) && (
               <>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.25rem' }}>
                   <div style={{ flex: 1, height: '1px', background: 'var(--border)' }} />

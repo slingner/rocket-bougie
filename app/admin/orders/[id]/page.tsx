@@ -18,32 +18,34 @@ export default async function OrderDetailPage({
   const { saved } = await searchParams
   const supabase = await createAdminClient()
 
-  const { data: order } = await supabase
-    .from('orders')
-    .select(`
-      *,
-      order_items (
-        id, title, variant_title, quantity, unit_price, total_price, image_url,
-        product_variants (
-          shipping_profiles ( name, pounds, length_in, width_in, height_in, parcel_type )
+  const [{ data: order }, { data: profiles }] = await Promise.all([
+    supabase
+      .from('orders')
+      .select(`
+        *,
+        order_items (
+          id, title, variant_title, quantity, unit_price, total_price, image_url,
+          product_variants (
+            shipping_profiles ( name, pounds, length_in, width_in, height_in, parcel_type )
+          )
         )
-      )
-    `)
-    .eq('id', id)
-    .single()
+      `)
+      .eq('id', id)
+      .single(),
+    // Shipping profile sizes double as one-click box/envelope presets
+    supabase
+      .from('shipping_profiles')
+      .select('name, length_in, width_in, height_in, parcel_type')
+      .eq('active', true)
+      .not('length_in', 'is', null)
+      .order('sort_order'),
+  ])
 
   if (!order) notFound()
 
   // Suggested package from the items' shipping profiles (editable on the page)
   const defaultParcel = defaultParcelForItems(order.order_items)
 
-  // Shipping profile sizes double as one-click box/envelope presets
-  const { data: profiles } = await supabase
-    .from('shipping_profiles')
-    .select('name, length_in, width_in, height_in, parcel_type')
-    .eq('active', true)
-    .not('length_in', 'is', null)
-    .order('sort_order')
   const presets = (profiles ?? []).map(p => ({
     name: p.name,
     lengthIn: Number(p.length_in),

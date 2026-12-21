@@ -4,7 +4,19 @@ export type Parcel = {
   lengthIn: number
   widthIn: number
   heightIn: number
-  parcelType: string // 'LGENV' (flat envelope) or 'PKG' (box)
+  parcelType: string // one of PARCEL_TYPES
+}
+
+// Same choices as the shipping profile editor
+export const PARCEL_TYPES = [
+  { value: 'LGENV', label: 'Large envelope' },
+  { value: 'FLAT', label: 'Flat' },
+  { value: 'PKG', label: 'Box' },
+]
+
+/** Envelopes and flats only get Pitney Bowes rates (Shippo is hidden for them). */
+export function isEnvelopeType(parcelType: string): boolean {
+  return parcelType !== 'PKG'
 }
 
 type ProfileLike = {
@@ -77,7 +89,7 @@ export function defaultParcelForItems(items: ItemLike[]): DefaultParcel {
     lengthIn: Number(biggest.length_in ?? 0),
     widthIn: Number(biggest.width_in ?? 0),
     heightIn: Number(biggest.height_in ?? 0),
-    parcelType: anyPackage ? 'PKG' : 'LGENV',
+    parcelType: anyPackage ? 'PKG' : (biggest.parcel_type ?? 'LGENV'),
     usingFallback: false,
     anyUnassigned,
     items: breakdown,
@@ -90,9 +102,10 @@ export function parseParcel(input: unknown): Parcel | null {
   const p = input as Record<string, unknown>
   const nums = [p.weightLb, p.lengthIn, p.widthIn, p.heightIn].map(Number)
   if (nums.some(n => !Number.isFinite(n) || n <= 0)) return null
-  if (p.parcelType !== 'LGENV' && p.parcelType !== 'PKG') return null
+  const parcelType = String(p.parcelType)
+  if (!PARCEL_TYPES.some(t => t.value === parcelType)) return null
   const [weightLb, lengthIn, widthIn, heightIn] = nums
-  return { weightLb, lengthIn, widthIn, heightIn, parcelType: p.parcelType }
+  return { weightLb, lengthIn, widthIn, heightIn, parcelType }
 }
 
 /** Public tracking page for a carrier's tracking number. */
