@@ -3,6 +3,10 @@
     {
       "path": "/api/cron/faire-sync",
       "schedule": "0 6 * * *"
+    },
+    {
+      "path": "/api/cron/unshipped-orders",
+      "schedule": "0 16 * * *"
     }
   ]
 }

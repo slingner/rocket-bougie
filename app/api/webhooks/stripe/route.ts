@@ -5,6 +5,13 @@ import { resend, FROM_EMAIL } from '@/lib/resend'
 import { sendPinterestCheckout } from '@/lib/pinterest-capi'
 import { orderConfirmationHtml, orderConfirmationSubject } from '@/emails/order-confirmation'
 import { abandonedCartHtml, abandonedCartSubject } from '@/emails/abandoned-cart'
+import { newOrderAdminHtml, newOrderAdminSubject } from '@/emails/new-order-admin'
+
+function siteUrl(): string {
+  if (process.env.NEXT_PUBLIC_SITE_URL) return process.env.NEXT_PUBLIC_SITE_URL
+  if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`
+  return 'https://rocketboogie.com'
+}
 
 export async function POST(req: Request) {
   const body = await req.text()
@@ -226,6 +233,37 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
     } catch (emailErr) {
       console.error('Failed to send confirmation email:', emailErr)
     }
+  }
+
+  // Let the shop owner know a new order came in (non-critical, don't throw if it fails)
+  try {
+    await resend.emails.send({
+      from: FROM_EMAIL,
+      to: process.env.ADMIN_EMAIL!,
+      subject: newOrderAdminSubject(order.order_number, charged),
+      html: newOrderAdminHtml({
+        orderNumber: order.order_number,
+        customerName: session.customer_details?.name ?? null,
+        customerEmail: customerEmail ?? '',
+        items: orderItems.map((i) => ({
+          title: i.title,
+          variant_title: i.variant_title,
+          quantity: i.quantity,
+          total_price: i.total_price,
+        })),
+        shippingTotal,
+        total: charged,
+        shippingName: session.customer_details?.name ?? null,
+        shippingAddress1: addr?.line1 ?? null,
+        shippingAddress2: addr?.line2 ?? null,
+        shippingCity: addr?.city ?? null,
+        shippingState: addr?.state ?? null,
+        shippingZip: addr?.postal_code ?? null,
+        adminUrl: `${siteUrl()}/admin/orders/${order.id}`,
+      }),
+    })
+  } catch (emailErr) {
+    console.error('Failed to send new order notification:', emailErr)
   }
 }
 
