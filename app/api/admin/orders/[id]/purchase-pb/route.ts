@@ -1,5 +1,6 @@
 import { createClient, createAdminClient } from '@/lib/supabase/server'
 import { purchasePBLabel } from '@/lib/pitney-bowes'
+import { parseParcel, trackingUrlFor } from '@/lib/parcel'
 
 async function requireAdmin() {
   const supabase = await createClient()
@@ -13,7 +14,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!adminClient) return Response.json({ error: 'Unauthorized' }, { status: 401 })
 
   const { id } = await params
-  const body = await req.json()
+  const body = await req.json().catch(() => ({}))
   const { carrier, serviceId, parcelType, carrierAccount } = body as {
     carrier: string
     serviceId: string
@@ -25,54 +26,19 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     return Response.json({ error: 'carrier, serviceId, and parcelType are required' }, { status: 400 })
   }
 
+  const parcel = parseParcel(body.parcel)
+  if (!parcel) return Response.json({ error: 'Enter a weight and all three dimensions' }, { status: 400 })
+
   const supabase = await adminClient
 
-  // Fetch order + shipping address + items → variants → shipping profiles
   const { data: order } = await supabase
     .from('orders')
-    .select(`
-      shipping_name, shipping_address1, shipping_address2,
-      shipping_city, shipping_state, shipping_zip, shipping_country,
-      order_items (
-        quantity,
-        product_variants (
-          shipping_profiles ( pounds, length_in, width_in, height_in )
-        )
-      )
-    `)
+    .select('shipping_name, shipping_address1, shipping_address2, shipping_city, shipping_state, shipping_zip, shipping_country')
     .eq('id', id)
     .single()
 
   if (!order) return Response.json({ error: 'Order not found' }, { status: 404 })
   if (!order.shipping_address1) return Response.json({ error: 'Order has no shipping address' }, { status: 400 })
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const items = (order.order_items ?? []) as any[]
-
-  let totalPounds = 0
-  let maxProfile: { pounds: number; length_in: number; width_in: number; height_in: number } | null = null
-
-  for (const item of items) {
-    const profile = item.product_variants?.shipping_profiles
-    if (profile && profile.pounds) {
-      const lbs = Number(profile.pounds)
-      totalPounds += lbs * item.quantity
-      if (!maxProfile || lbs > maxProfile.pounds) {
-        maxProfile = {
-          pounds: lbs,
-          length_in: Number(profile.length_in ?? 0),
-          width_in: Number(profile.width_in ?? 0),
-          height_in: Number(profile.height_in ?? 0),
-        }
-      }
-    }
-  }
-
-  // Fallback if no profiles assigned
-  if (!maxProfile || totalPounds === 0) {
-    maxProfile = { pounds: 0.5, length_in: 12, width_in: 9, height_in: 0.5 }
-    totalPounds = 0.5
-  }
 
   try {
     const transaction = await purchasePBLabel({
@@ -89,12 +55,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       toState: order.shipping_state ?? '',
       toZip: order.shipping_zip ?? '',
       toCountry: order.shipping_country ?? 'US',
-      weightLb: totalPounds,
-      lengthIn: maxProfile.length_in,
-      widthIn: maxProfile.width_in,
-      heightIn: maxProfile.height_in,
+      weightLb: parcel.weightLb,
+      lengthIn: parcel.lengthIn,
+      widthIn: parcel.widthIn,
+      heightIn: parcel.heightIn,
       carrier,
       serviceId,
+      // The rate's own parcel type, so the label matches what was quoted
       parcelType,
       carrierAccount: carrierAccount ?? '',
     })
@@ -103,7 +70,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       .from('orders')
       .update({
         tracking_number: transaction.trackingNumber,
-        tracking_url: `https://tools.usps.com/go/TrackConfirmAction?tLabels=${transaction.trackingNumber}`,
+        tracking_url: trackingUrlFor(carrier, transaction.trackingNumber),
         label_url: transaction.labelUrl,
         updated_at: new Date().toISOString(),
       })

@@ -87,6 +87,22 @@ const SERVICE_NAMES: Record<string, string> = {
   '2DA_AM': 'FedEx 2Day AM',
 }
 
+// Pitney Bowes wants length to be the largest measurement, so swap it with
+// whichever side is biggest. The other two keep the order they were entered in.
+function toPBParcel(p: { weightLb: number; lengthIn: number; widthIn: number; heightIn: number }) {
+  let { lengthIn, widthIn, heightIn } = p
+  if (widthIn > lengthIn && widthIn >= heightIn) [lengthIn, widthIn] = [widthIn, lengthIn]
+  else if (heightIn > lengthIn) [lengthIn, heightIn] = [heightIn, lengthIn]
+  return {
+    weight: Math.round(p.weightLb * 16 * 100) / 100,
+    weightUnit: 'OZ',
+    length: lengthIn,
+    width: widthIn,
+    height: heightIn,
+    dimUnit: 'IN',
+  }
+}
+
 export type PBRate = {
   id: string
   carrier: string
@@ -100,9 +116,16 @@ export type PBRate = {
   estimatedDelivery: string | null
 }
 
+// "2" when both ends match, "2-3" for a range, null when neither is given
+function formatDays(min?: string, max?: string): string | null {
+  if (min && max && min !== max) return `${min}-${max}`
+  return min || max || null
+}
+
 export async function getPBRates(params: {
   fromZip: string
   fromStreet1?: string
+  toStreet1: string
   toZip: string
   toCountry: string
   weightLb: number
@@ -121,6 +144,11 @@ export async function getPBRates(params: {
       rateTypeId?: string
       totalCarrierCharge: number
       currencyCode: string
+      deliveryCommitment?: {
+        minEstimatedNumberOfDays?: string
+        maxEstimatedNumberOfDays?: string
+        estimatedDeliveryDateTime?: string
+      }
     }>
     errors?: Array<{ code: string; message: string }>
   }>('/api/v1/rates', {
@@ -130,19 +158,12 @@ export async function getPBRates(params: {
       countryCode: 'US',
     },
     toAddress: {
-      addressLine1: params.toZip,
+      addressLine1: params.toStreet1,
       postalCode: params.toZip,
       countryCode: params.toCountry,
     },
     ...(params.parcelType ? { parcelType: params.parcelType } : {}),
-    parcel: {
-      weight: Math.round(params.weightLb * 16 * 100) / 100,
-      weightUnit: 'OZ',
-      length: params.lengthIn,
-      width: params.widthIn,
-      height: params.heightIn,
-      dimUnit: 'IN',
-    },
+    parcel: toPBParcel(params),
   })
 
   const rawRates = data.rates ?? []
@@ -156,8 +177,8 @@ export async function getPBRates(params: {
     serviceName: SERVICE_NAMES[r.serviceId] ?? r.serviceId,
     totalCharge: r.totalCarrierCharge,
     currency: r.currencyCode ?? 'USD',
-    estimatedDays: null,
-    estimatedDelivery: null,
+    estimatedDays: formatDays(r.deliveryCommitment?.minEstimatedNumberOfDays, r.deliveryCommitment?.maxEstimatedNumberOfDays),
+    estimatedDelivery: r.deliveryCommitment?.estimatedDeliveryDateTime ?? null,
   }))
 
   // Keep only cheapest rate per service
@@ -234,14 +255,7 @@ export async function purchasePBLabel(params: {
       postalCode: params.toZip,
       countryCode: params.toCountry,
     },
-    parcel: {
-      weight: Math.round(params.weightLb * 16 * 100) / 100,
-      weightUnit: 'OZ',
-      length: params.lengthIn,
-      width: params.widthIn,
-      height: params.heightIn,
-      dimUnit: 'IN',
-    },
+    parcel: toPBParcel(params),
     carrierAccountId,
     serviceId: params.serviceId,
     parcelType: params.parcelType,

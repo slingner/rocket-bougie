@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { createAdminClient } from '@/lib/supabase/server'
 import { updateOrder } from '../../actions'
 import LabelPurchaser from './LabelPurchaser'
+import { defaultParcelForItems } from '@/lib/parcel'
 
 export const metadata = { title: 'Order Detail | Admin' }
 
@@ -17,32 +18,41 @@ export default async function OrderDetailPage({
   const { saved } = await searchParams
   const supabase = await createAdminClient()
 
-  const { data: order } = await supabase
-    .from('orders')
-    .select(`
-      *,
-      order_items (
-        id, title, variant_title, quantity, unit_price, total_price, image_url,
-        product_variants (
-          shipping_profiles ( parcel_type, pounds )
+  const [{ data: order }, { data: profiles }] = await Promise.all([
+    supabase
+      .from('orders')
+      .select(`
+        *,
+        order_items (
+          id, title, variant_title, quantity, unit_price, total_price, image_url,
+          product_variants (
+            shipping_profiles ( name, pounds, length_in, width_in, height_in, parcel_type )
+          )
         )
-      )
-    `)
-    .eq('id', id)
-    .single()
+      `)
+      .eq('id', id)
+      .single(),
+    // Shipping profile sizes double as one-click box/envelope presets
+    supabase
+      .from('shipping_profiles')
+      .select('name, length_in, width_in, height_in, parcel_type')
+      .eq('active', true)
+      .not('length_in', 'is', null)
+      .order('sort_order'),
+  ])
 
   if (!order) notFound()
 
-  // Determine dominant parcel type (heaviest profile wins, same logic as rates route)
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let maxProfile: { parcel_type: string; pounds: number } | null = null
-  for (const item of order.order_items as any[]) {
-    const profile = item.product_variants?.shipping_profiles
-    if (profile?.pounds && (!maxProfile || Number(profile.pounds) > maxProfile.pounds)) {
-      maxProfile = { parcel_type: profile.parcel_type ?? 'LGENV', pounds: Number(profile.pounds) }
-    }
-  }
-  const dominantParcelType = maxProfile?.parcel_type ?? 'LGENV'
+  // Suggested package from the items' shipping profiles (editable on the page)
+  const defaultParcel = defaultParcelForItems(order.order_items)
+
+  const presets = (profiles ?? []).map(p => ({
+    name: p.name,
+    lengthIn: Number(p.length_in),
+    widthIn: Number(p.width_in),
+    heightIn: Number(p.height_in),
+    parcelType: p.parcel_type ?? 'LGENV',
+  }))
 
   async function saveOrder(formData: FormData) {
     'use server'
@@ -51,7 +61,7 @@ export default async function OrderDetailPage({
       fulfillment_status: formData.get('fulfillment_status') as string,
       tracking_number: formData.get('tracking_number') as string || undefined,
       tracking_url: formData.get('tracking_url') as string || undefined,
-    })
+    }, { emailCustomer: formData.get('email_customer') === 'on' })
     redirect(`/admin/orders/${id}?saved=1`)
   }
 
@@ -224,7 +234,8 @@ export default async function OrderDetailPage({
         orderId={id}
         existingLabelUrl={order.label_url ?? null}
         existingTrackingNumber={order.tracking_number ?? null}
-        parcelType={dominantParcelType}
+        defaultParcel={defaultParcel}
+        presets={presets}
       />
 
       {/* Edit status + tracking */}
@@ -303,6 +314,13 @@ export default async function OrderDetailPage({
               style={inputStyle}
             />
           </label>
+
+          {order.fulfillment_status !== 'fulfilled' && (
+            <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem' }}>
+              <input type="checkbox" name="email_customer" defaultChecked style={{ accentColor: 'var(--foreground)' }} />
+              Email the customer when marked fulfilled (shipping notice and review request)
+            </label>
+          )}
 
           <div>
             <button type="submit" style={submitButtonStyle}>

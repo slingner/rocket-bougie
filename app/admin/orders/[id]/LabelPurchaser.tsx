@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { PARCEL_TYPES, isEnvelopeType, type Parcel, type DefaultParcel } from '@/lib/parcel'
 
 type ShippoRate = {
   object_id: string
@@ -31,34 +32,63 @@ type SelectedRate =
   | { source: 'pb'; carrier: string; serviceId: string; parcelType: string; carrierAccount: string; amount: number }
   | null
 
-type Parcel = {
-  profileName: string | null
-  parcelType: string
-  totalPounds: number
+type Preset = {
+  name: string
   lengthIn: number
   widthIn: number
   heightIn: number
-  usingFallback: boolean
-  anyUnassigned: boolean
-  items: Array<{ title: string; quantity: number; profileName: string | null; pounds: number }>
+  parcelType: string
+}
+
+// Form values are kept as strings so fields can be cleared while typing
+type ParcelForm = {
+  lb: string
+  oz: string
+  lengthIn: string
+  widthIn: string
+  heightIn: string
+  parcelType: string
+}
+
+function toForm(p: Parcel): ParcelForm {
+  const totalOz = Math.round(p.weightLb * 16 * 10) / 10
+  return {
+    lb: String(Math.floor(totalOz / 16)),
+    oz: String(Math.round((totalOz % 16) * 10) / 10),
+    lengthIn: String(p.lengthIn),
+    widthIn: String(p.widthIn),
+    heightIn: String(p.heightIn),
+    parcelType: p.parcelType,
+  }
+}
+
+function fromForm(f: ParcelForm): Parcel | null {
+  const weightLb = (Number(f.lb || 0) * 16 + Number(f.oz || 0)) / 16
+  const dims = [f.lengthIn, f.widthIn, f.heightIn].map(Number)
+  if (!(weightLb > 0) || dims.some(n => !(n > 0))) return null
+  return { weightLb, lengthIn: dims[0], widthIn: dims[1], heightIn: dims[2], parcelType: f.parcelType }
 }
 
 export default function LabelPurchaser({
   orderId,
   existingLabelUrl,
   existingTrackingNumber,
-  parcelType,
+  defaultParcel,
+  presets,
 }: {
   orderId: string
   existingLabelUrl: string | null
   existingTrackingNumber: string | null
-  parcelType: string
+  defaultParcel: DefaultParcel
+  presets: Preset[]
 }) {
-  const isFlat = parcelType === 'LGENV' || parcelType === 'FLAT'
   const router = useRouter()
+  const [form, setForm] = useState<ParcelForm>(() => toForm(defaultParcel))
+  // The exact package the current rates were quoted for; sent with the purchase
+  const [quotedParcel, setQuotedParcel] = useState<Parcel | null>(null)
+  const [rebuying, setRebuying] = useState(false)
   const [shippoRates, setShippoRates] = useState<ShippoRate[]>([])
   const [pbRates, setPBRates] = useState<PBRate[]>([])
-  const [parcel, setParcel] = useState<Parcel | null>(null)
   const [selected, setSelected] = useState<SelectedRate>(null)
   const [loading, setLoading] = useState(false)
   const [purchasing, setPurchasing] = useState(false)
@@ -67,25 +97,51 @@ export default function LabelPurchaser({
   const [pbError, setPBError] = useState<string | null>(null)
   const [purchased, setPurchased] = useState<{ labelUrl: string; trackingNumber: string } | null>(null)
 
+  const isFlat = isEnvelopeType(form.parcelType)
+
   const labelUrl = purchased?.labelUrl ?? existingLabelUrl
   const trackingNumber = purchased?.trackingNumber ?? existingTrackingNumber
   const alreadyHasLabel = !!labelUrl
   const hasRates = shippoRates.length > 0 || pbRates.length > 0
 
+  function clearRates() {
+    setShippoRates([])
+    setPBRates([])
+    setQuotedParcel(null)
+    setSelected(null)
+  }
+
+  // Any change to the package invalidates the rates shown
+  function updateForm(changes: Partial<ParcelForm>) {
+    setForm(f => ({ ...f, ...changes }))
+    setError(null)
+    clearRates()
+  }
+
+  function applyPreset(name: string) {
+    const p = presets.find(x => x.name === name)
+    if (!p) return
+    updateForm({
+      lengthIn: String(p.lengthIn),
+      widthIn: String(p.widthIn),
+      heightIn: String(p.heightIn),
+      parcelType: p.parcelType,
+    })
+  }
+
   async function fetchRates(carrier: 'pb' | 'shippo' | 'both' = 'both') {
+    const parcel = fromForm(form)
+    if (!parcel) { setError('Enter a weight and all three dimensions'); return }
     setLoading(true)
     setError(null)
     setShippoError(null)
     setPBError(null)
-    setShippoRates([])
-    setPBRates([])
-    setParcel(null)
-    setSelected(null)
+    clearRates()
     try {
       const res = await fetch(`/api/admin/orders/${orderId}/rates`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ carrier }),
+        body: JSON.stringify({ carrier, parcel }),
       })
       const data = await res.json()
       if (!res.ok) { setError(data.error ?? 'Failed to get rates'); return }
@@ -93,7 +149,7 @@ export default function LabelPurchaser({
       const shippo: ShippoRate[] = data.shippoRates ?? []
       setPBRates(pb)
       setShippoRates(shippo)
-      setParcel(data.parcel ?? null)
+      setQuotedParcel(parcel)
       setShippoError(data.shippoError ?? null)
       setPBError(data.pbError ?? null)
       // Auto-select cheapest PB rate if available, otherwise cheapest Shippo
@@ -112,7 +168,7 @@ export default function LabelPurchaser({
   }
 
   async function buyLabel() {
-    if (!selected) return
+    if (!selected || !quotedParcel) return
     setPurchasing(true)
     setError(null)
     try {
@@ -121,7 +177,7 @@ export default function LabelPurchaser({
         res = await fetch(`/api/admin/orders/${orderId}/purchase-pb`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ carrier: selected.carrier, serviceId: selected.serviceId, parcelType: selected.parcelType, carrierAccount: selected.carrierAccount }),
+          body: JSON.stringify({ carrier: selected.carrier, serviceId: selected.serviceId, parcelType: selected.parcelType, carrierAccount: selected.carrierAccount, parcel: quotedParcel }),
         })
       } else {
         res = await fetch(`/api/admin/orders/${orderId}/purchase`, {
@@ -133,6 +189,7 @@ export default function LabelPurchaser({
       const data = await res.json()
       if (!res.ok) { setError(data.error ?? 'Purchase failed'); return }
       setPurchased({ labelUrl: data.labelUrl, trackingNumber: data.trackingNumber })
+      setRebuying(false)
       router.refresh()
     } catch {
       setError('Purchase failed')
@@ -202,6 +259,24 @@ export default function LabelPurchaser({
     }}>{text}</span>
   )
 
+  const fieldStyle: React.CSSProperties = {
+    padding: '0.35rem 0.5rem',
+    borderRadius: '0.375rem',
+    border: '1px solid var(--border)',
+    background: 'var(--background)',
+    color: 'var(--foreground)',
+    fontSize: '0.8rem',
+    fontFamily: 'inherit',
+    width: '4.5rem',
+  }
+
+  const numberField = (label: string, unit: string, value: string, onChange: (v: string) => void): React.ReactNode => (
+    <label style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+      <span style={{ opacity: 0.6 }}>{label}{label === unit ? '' : ` (${unit})`}</span>
+      <input type="number" min="0" step="any" value={value} onChange={e => onChange(e.target.value)} style={fieldStyle} />
+    </label>
+  )
+
   const sectionHeading = (label: string): React.ReactNode => (
     <p style={{ margin: '0 0 0.6rem', fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', opacity: 0.45 }}>
       {label}
@@ -236,89 +311,118 @@ export default function LabelPurchaser({
               >
                 Open Label PDF ↗
               </a>
-              {!purchased && (
-                isFlat ? (
-                  <button style={btnStyle('ghost')} onClick={() => fetchRates('pb')} disabled={loading}>Get Rates</button>
+              {!purchased && !rebuying && (
+                <button style={btnStyle('ghost')} onClick={() => setRebuying(true)}>Buy New Label</button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Package editor + rate buttons */}
+        {!purchased && (!alreadyHasLabel || rebuying) && (
+          <div style={{ marginTop: alreadyHasLabel ? '1.25rem' : 0 }}>
+            <div style={{
+              background: defaultParcel.usingFallback || defaultParcel.anyUnassigned ? '#fef9c3' : 'var(--background)',
+              border: `1px solid ${defaultParcel.usingFallback || defaultParcel.anyUnassigned ? '#fde047' : 'var(--border)'}`,
+              borderRadius: '0.5rem',
+              padding: '0.75rem 1rem',
+              marginBottom: '1rem',
+              fontSize: '0.8rem',
+            }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', marginBottom: '0.6rem', flexWrap: 'wrap' }}>
+                <p style={{ margin: 0, fontWeight: 600 }}>Package</p>
+                <div style={{ display: 'flex', gap: '0.5rem' }}>
+                  <select
+                    aria-label="Use a saved size"
+                    value=""
+                    disabled={loading}
+                    onChange={e => applyPreset(e.target.value)}
+                    style={{ ...fieldStyle, width: 'auto' }}
+                  >
+                    <option value="">Use a saved size…</option>
+                    {presets.map(p => (
+                      <option key={p.name} value={p.name}>
+                        {p.name} ({p.lengthIn}×{p.widthIn}×{p.heightIn}″)
+                      </option>
+                    ))}
+                  </select>
+                  <button type="button" style={{ ...btnStyle('ghost'), padding: '0.35rem 0.75rem', fontSize: '0.75rem' }} disabled={loading} onClick={() => updateForm(toForm(defaultParcel))}>
+                    Reset
+                  </button>
+                </div>
+              </div>
+
+              <fieldset disabled={loading} style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'flex-end', border: 'none', padding: 0, margin: 0 }}>
+                {numberField('lb', 'lb', form.lb, v => updateForm({ lb: v }))}
+                {numberField('oz', 'oz', form.oz, v => updateForm({ oz: v }))}
+                <span style={{ width: '0.5rem' }} />
+                {numberField('Length', 'in', form.lengthIn, v => updateForm({ lengthIn: v }))}
+                {numberField('Width', 'in', form.widthIn, v => updateForm({ widthIn: v }))}
+                {numberField('Height', 'in', form.heightIn, v => updateForm({ heightIn: v }))}
+                <label style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                  <span style={{ opacity: 0.6 }}>Type</span>
+                  <select value={form.parcelType} onChange={e => updateForm({ parcelType: e.target.value })} style={{ ...fieldStyle, width: 'auto' }}>
+                    {PARCEL_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
+                  </select>
+                </label>
+              </fieldset>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', marginTop: '0.75rem' }}>
+                {defaultParcel.items.map((item, i) => (
+                  <div key={i} style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                    <span style={{ opacity: 0.6 }}>
+                      {item.quantity > 1 ? `×${item.quantity} ` : ''}{item.title}
+                    </span>
+                    {item.profileName ? (
+                      <span style={{ padding: '0.1rem 0.4rem', borderRadius: '100px', background: '#dcfce7', color: '#166534', fontSize: '0.7rem', fontWeight: 600 }}>
+                        {item.profileName}
+                      </span>
+                    ) : (
+                      <span style={{ padding: '0.1rem 0.4rem', borderRadius: '100px', background: '#fee2e2', color: '#991b1b', fontSize: '0.7rem', fontWeight: 600 }}>
+                        no profile assigned
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+              {alreadyHasLabel && (
+                <p style={{ margin: '0.5rem 0 0', color: '#92400e', fontWeight: 500 }}>
+                  The current label stays active, so buying again pays for a second label.
+                </p>
+              )}
+              {defaultParcel.usingFallback && (
+                <p style={{ margin: '0.5rem 0 0', color: '#92400e', fontWeight: 500 }}>
+                  ⚠ No shipping profiles on these items, so this starts from a 12×9 envelope at 8 oz. Check the weight and size.
+                </p>
+              )}
+            </div>
+
+            {!hasRates && (
+              <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
+                {rebuying && (
+                  <button style={btnStyle('ghost')} onClick={() => setRebuying(false)} disabled={loading}>Cancel</button>
+                )}
+                {isFlat ? (
+                  <button style={btnStyle()} onClick={() => fetchRates('pb')} disabled={loading}>Get Rates</button>
                 ) : (
                   <>
                     <button style={btnStyle('ghost')} onClick={() => fetchRates('pb')} disabled={loading}>PB Only</button>
                     <button style={btnStyle('ghost')} onClick={() => fetchRates('shippo')} disabled={loading}>Shippo Only</button>
-                    <button style={btnStyle('ghost')} onClick={() => fetchRates('both')} disabled={loading}>Get Both</button>
+                    <button style={btnStyle()} onClick={() => fetchRates('both')} disabled={loading}>Get Both</button>
                   </>
-                )
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* Idle */}
-        {!alreadyHasLabel && !hasRates && !loading && (
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }}>
-            <p style={{ margin: 0, fontSize: '0.875rem', opacity: 0.6 }}>
-              Compare rates from Pitney Bowes and Shippo, then buy a label.
-            </p>
-            <div style={{ display: 'flex', gap: '0.5rem' }}>
-              {isFlat ? (
-                <button style={btnStyle()} onClick={() => fetchRates('pb')}>Get Rates</button>
-              ) : (
-                <>
-                  <button style={btnStyle('ghost')} onClick={() => fetchRates('pb')}>PB Only</button>
-                  <button style={btnStyle('ghost')} onClick={() => fetchRates('shippo')}>Shippo Only</button>
-                  <button style={btnStyle()} onClick={() => fetchRates('both')}>Get Both</button>
-                </>
-              )}
-            </div>
+                )}
+              </div>
+            )}
           </div>
         )}
 
         {loading && (
-          <p style={{ margin: 0, fontSize: '0.875rem', opacity: 0.5 }}>Fetching rates…</p>
+          <p style={{ margin: '0.75rem 0 0', fontSize: '0.875rem', opacity: 0.5 }}>Fetching rates…</p>
         )}
 
         {/* Rate list */}
         {hasRates && !purchased && (
           <div>
-            {/* Parcel summary */}
-            {parcel && (
-              <div style={{
-                background: parcel.usingFallback || parcel.anyUnassigned ? '#fef9c3' : 'var(--background)',
-                border: `1px solid ${parcel.usingFallback || parcel.anyUnassigned ? '#fde047' : 'var(--border)'}`,
-                borderRadius: '0.5rem',
-                padding: '0.75rem 1rem',
-                marginBottom: '1.25rem',
-                fontSize: '0.8rem',
-              }}>
-                <p style={{ margin: '0 0 0.4rem', fontWeight: 600 }}>Parcel</p>
-                <p style={{ margin: '0 0 0.5rem', opacity: 0.7, fontFamily: 'monospace' }}>
-                  {Math.floor(parcel.totalPounds)} lb {Math.round((parcel.totalPounds % 1) * 16)} oz · {parcel.lengthIn}×{parcel.widthIn}×{parcel.heightIn}″
-                  {parcel.profileName ? ` — ${parcel.profileName}` : ''}
-                </p>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-                  {parcel.items.map((item, i) => (
-                    <div key={i} style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-                      <span style={{ opacity: 0.6 }}>
-                        {item.quantity > 1 ? `×${item.quantity} ` : ''}{item.title}
-                      </span>
-                      {item.profileName ? (
-                        <span style={{ padding: '0.1rem 0.4rem', borderRadius: '100px', background: '#dcfce7', color: '#166534', fontSize: '0.7rem', fontWeight: 600 }}>
-                          {item.profileName}
-                        </span>
-                      ) : (
-                        <span style={{ padding: '0.1rem 0.4rem', borderRadius: '100px', background: '#fee2e2', color: '#991b1b', fontSize: '0.7rem', fontWeight: 600 }}>
-                          no profile assigned
-                        </span>
-                      )}
-                    </div>
-                  ))}
-                </div>
-                {parcel.usingFallback && (
-                  <p style={{ margin: '0.5rem 0 0', color: '#92400e', fontWeight: 500 }}>
-                    ⚠ Using fallback dimensions — assign shipping profiles for accurate rates.
-                  </p>
-                )}
-              </div>
-            )}
-
             {/* ── Pitney Bowes ── */}
             <div style={{ marginBottom: '1.25rem' }}>
               {sectionHeading('Pitney Bowes')}
@@ -358,7 +462,7 @@ export default function LabelPurchaser({
             </div>
 
             {/* ── Shippo — hidden for flat/envelope parcel types ── */}
-            {parcel && !['LGENV', 'FLAT'].includes(parcel.parcelType) && (
+            {quotedParcel && !isEnvelopeType(quotedParcel.parcelType) && (
               <>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.25rem' }}>
                   <div style={{ flex: 1, height: '1px', background: 'var(--border)' }} />
@@ -411,7 +515,7 @@ export default function LabelPurchaser({
                     : `Buy via ${selected.source === 'pb' ? 'Pitney Bowes' : 'Shippo'} — $${selected.amount.toFixed(2)}`
                   }
                 </button>
-                <button style={btnStyle('ghost')} onClick={() => { setShippoRates([]); setPBRates([]); setParcel(null); setSelected(null) }}>
+                <button style={btnStyle('ghost')} onClick={() => { clearRates(); setRebuying(false) }}>
                   Cancel
                 </button>
               </div>

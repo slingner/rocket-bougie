@@ -16,7 +16,7 @@ export async function updateOrder(id: string, data: {
   fulfillment_status?: string
   tracking_number?: string
   tracking_url?: string
-}) {
+}, { emailCustomer = true }: { emailCustomer?: boolean } = {}) {
   const supabase = await createAdminClient()
 
   // Fetch current order state before saving (needed to detect new fulfillment)
@@ -40,12 +40,13 @@ export async function updateOrder(id: string, data: {
   revalidatePath(`/admin/orders/${id}`)
   revalidatePath('/admin/orders')
 
-  // Send shipping notification when an order is marked fulfilled for the first time
-  const becomingFulfilled =
+  // Send shipping notification when an order is marked fulfilled for the first time,
+  // unless the admin unchecked "Email the customer"
+  const sendCustomerEmails = emailCustomer &&
     data.fulfillment_status === 'fulfilled' &&
     currentOrder?.fulfillment_status !== 'fulfilled'
 
-  if (becomingFulfilled && currentOrder?.email) {
+  if (sendCustomerEmails && currentOrder?.email) {
     try {
       await resend.emails.send({
         from: FROM_EMAIL,
