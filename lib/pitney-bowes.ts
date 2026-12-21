@@ -103,6 +103,7 @@ export type PBRate = {
 export async function getPBRates(params: {
   fromZip: string
   fromStreet1?: string
+  toStreet1: string
   toZip: string
   toCountry: string
   weightLb: number
@@ -130,7 +131,7 @@ export async function getPBRates(params: {
       countryCode: 'US',
     },
     toAddress: {
-      addressLine1: params.toZip,
+      addressLine1: params.toStreet1,
       postalCode: params.toZip,
       countryCode: params.toCountry,
     },

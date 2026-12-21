@@ -47,6 +47,8 @@
 - [x] Shipping notification email (triggered when admin marks order as fulfilled)
 - [x] New order email to the shop owner (ADMIN_EMAIL), sent from the Stripe webhook
 - [x] Daily reminder email listing paid orders not marked fulfilled after 2 days (`/api/cron/unshipped-orders`)
+- [x] "Email the customer" checkbox on the order page (on by default) to mark fulfilled without sending the shipping and review emails
+- [x] Editable package (weight, size, envelope or box, saved sizes) on the order page before getting label rates; the label is bought with exactly the package that was quoted
 
 ## Phase 6: Admin Panel ✅ (mostly — see notes)
 - [x] Protected admin routes (ADMIN_EMAIL env var + middleware)
