@@ -6,6 +6,7 @@ import dynamic from 'next/dynamic'
 import { createCampaign, updateCampaign, sendCampaign, deleteCampaign } from './actions'
 import { TEMPLATES, buildTemplateHtml, type TemplateId } from './email-templates'
 import type { RichTextEditorHandle } from '@/components/admin/RichTextEditor'
+import { sizedImage } from '@/lib/image-url'
 
 const RichTextEditor = dynamic(() => import('@/components/admin/RichTextEditor'), { ssr: false })
 const TemplatePickerModal = dynamic(() => import('@/components/admin/TemplatePickerModal'), { ssr: false })
@@ -273,7 +274,7 @@ export default function CampaignComposer({ mode, campaign, subscriberCount }: Pr
           {imageUrl && (
             /* eslint-disable-next-line @next/next/no-img-element */
             <img
-              src={imageUrl}
+              src={sizedImage(imageUrl, 128)}
               alt="Template image preview"
               style={{ width: 120, height: 80, objectFit: 'cover', borderRadius: '0.375rem', border: '1px solid var(--border)' }}
               onError={e => { (e.target as HTMLImageElement).style.display = 'none' }}

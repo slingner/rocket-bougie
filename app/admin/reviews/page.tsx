@@ -1,14 +1,18 @@
 import { createAdminClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
+import { requireAdmin } from '@/lib/admin-auth'
 import StarRating from '@/components/StarRating'
 
 export const metadata = { title: 'Reviews | Admin' }
 
 async function setReviewStatus(id: string, status: 'approved' | 'rejected') {
   'use server'
+  await requireAdmin()
   const supabase = createAdminClient()
   await supabase.from('reviews').update({ status }).eq('id', id)
   revalidatePath('/admin/reviews')
+  // Approved reviews show on cached product pages and the homepage
+  revalidatePath('/', 'layout')
 }
 
 export default async function ReviewsPage() {

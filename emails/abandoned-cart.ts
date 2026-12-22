@@ -1,3 +1,7 @@
+import { sizedImage } from '@/lib/image-url'
+
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://rocketboogie.com'
+
 interface AbandonedCartItem {
   title: string
   variant_title: string | null
@@ -26,7 +30,7 @@ export function abandonedCartHtml(data: AbandonedCartData): string {
     <tr>
       <td style="padding: 12px 0; border-bottom: 1px solid #e8e4de; vertical-align: middle;" width="56">
         ${item.image_url
-          ? `<img src="${item.image_url}" alt="${item.title}" width="48" height="48" style="width: 48px; height: 48px; object-fit: cover; border-radius: 6px; display: block;" />`
+          ? `<img src="${sizedImage(item.image_url, 128, SITE_URL)}" alt="${item.title}" width="48" height="48" style="width: 48px; height: 48px; object-fit: cover; border-radius: 6px; display: block;" />`
           : `<div style="width: 48px; height: 48px; border-radius: 6px; background: #e8e4de;"></div>`
         }
       </td>

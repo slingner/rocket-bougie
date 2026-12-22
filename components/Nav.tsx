@@ -26,6 +26,23 @@ const aboutItems = [
   { label: 'FAQ', href: '/faq', img: '/scott-tammy.png', eyebrow: 'Questions?', caption: 'We have answers' },
 ]
 
+// Each page renders its own Nav, so keep the collections for the whole visit instead of
+// asking the database again on every page
+let collectionsPromise: Promise<NavCollection[]> | null = null
+
+function loadCollections() {
+  collectionsPromise ??= (async () => {
+    const { data } = await createClient()
+      .from('collections')
+      .select('name, slug, thumbnail_url')
+      .eq('hidden', false)
+      .order('sort_order', { ascending: true })
+    if (!data) collectionsPromise = null // try again on the next page
+    return (data ?? []).map(c => ({ label: c.name, slug: c.slug, img: c.thumbnail_url }))
+  })()
+  return collectionsPromise
+}
+
 type DropdownKey = 'collections' | 'shop' | 'about' | null
 
 export default function Nav() {
@@ -48,14 +65,7 @@ export default function Nav() {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, session) => {
       setLoggedIn(!!session)
     })
-    supabase
-      .from('collections')
-      .select('name, slug, thumbnail_url')
-      .eq('hidden', false)
-      .order('sort_order', { ascending: true })
-      .then(({ data }) => {
-        if (data) setCollections(data.map(c => ({ label: c.name, slug: c.slug, img: c.thumbnail_url })))
-      })
+    loadCollections().then(setCollections)
     return () => subscription.unsubscribe()
   }, [])
 

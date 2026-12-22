@@ -1,4 +1,5 @@
 import { stripe } from '@/lib/stripe'
+import { requireAdmin } from '@/lib/admin-auth'
 
 const COUPON_LOOKUP_KEY = 'sticker-club-10pct'
 
@@ -24,6 +25,12 @@ function generateCode() {
 }
 
 export async function POST() {
+  try {
+    await requireAdmin()
+  } catch {
+    return Response.json({ error: 'Unauthorized' }, { status: 401 })
+  }
+
   try {
     const coupon = await getOrCreateBaseCoupon()
     const code = generateCode()

@@ -3,6 +3,7 @@
 import Image from '@tiptap/extension-image'
 import { NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react'
 import type { NodeViewProps } from '@tiptap/core'
+import { sizedImage } from '@/lib/image-url'
 
 // Size presets that produce clean email-safe inline widths
 const SIZES = [
@@ -71,7 +72,7 @@ function ImageNodeView({ node, updateAttributes, selected }: NodeViewProps) {
       {/* The actual image */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src={node.attrs.src as string}
+        src={sizedImage(node.attrs.src as string, 640)}
         alt={(node.attrs.alt as string) ?? ''}
         style={{
           width: currentWidth ?? 'auto',

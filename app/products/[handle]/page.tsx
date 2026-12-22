@@ -1,12 +1,13 @@
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
-import { createClient } from '@/lib/supabase/server'
+import { createPublicClient } from '@/lib/supabase/server'
 import Nav from '@/components/Nav'
 import ProductGallery from '@/components/ProductGallery'
 import VariantSelector from '@/components/VariantSelector'
 import { VariantImageProvider } from '@/components/VariantImageContext'
 import StarRating from '@/components/StarRating'
 import ProductCard from '@/components/ProductCard'
+import { sizedImage } from '@/lib/image-url'
 import { toCardVariants } from '@/lib/cardVariants'
 
 interface ProductPageProps {
@@ -15,13 +16,23 @@ interface ProductPageProps {
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://rocketboogie.com'
 
+// Serve a cached copy of each product page. Admin changes refresh it right away; the hourly
+// rebuild only catches edits made directly in the database.
+export const revalidate = 3600
+
+// Returning no paths means pages aren't built at deploy time; each one is built
+// on its first visit and then cached
+export async function generateStaticParams() {
+  return []
+}
+
 export async function generateMetadata({ params }: ProductPageProps) {
   const { handle } = await params
-  const supabase = await createClient()
+  const supabase = createPublicClient()
 
   const { data } = await supabase
     .from('products')
-    .select('title, seo_title, seo_description, description, product_images(url, alt_text, position)')
+    .select('title, seo_title, seo_description, description, product_images!product_images_product_id_fkey(url, alt_text, position)')
     .eq('handle', handle)
     .eq('hidden', false)
     .single()
@@ -39,7 +50,7 @@ export async function generateMetadata({ params }: ProductPageProps) {
   const images = [...(data.product_images ?? [])].sort((a, b) => a.position - b.position)
   const firstImage = images[0]
 
-  const ogImageUrl = firstImage?.url ?? null
+  const ogImageUrl = firstImage ? sizedImage(firstImage.url, 1200, siteUrl) : null
 
   return {
     title,
@@ -68,7 +79,7 @@ export async function generateMetadata({ params }: ProductPageProps) {
 
 export default async function ProductPage({ params }: ProductPageProps) {
   const { handle } = await params
-  const supabase = await createClient()
+  const supabase = createPublicClient()
 
   const { data: product, error } = await supabase
     .from('products')
@@ -103,7 +114,10 @@ export default async function ProductPage({ params }: ProductPageProps) {
     .eq('hidden', false)
     .single()
 
-  if (error || !product) notFound()
+  // PGRST116 means no such product. Anything else is a database problem: throwing keeps the
+  // last good copy of the page up instead of caching a 404.
+  if (error && error.code !== 'PGRST116') throw new Error(error.message)
+  if (!product) notFound()
 
   // Related products: same product_type first, fill with tag overlap
   const { data: sameType } = await supabase
@@ -214,7 +228,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
       />
       <Nav />
       <main style={{ maxWidth: 1400, margin: '0 auto', padding: '2rem 1.5rem 6rem' }}>

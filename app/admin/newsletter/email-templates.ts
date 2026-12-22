@@ -1,3 +1,5 @@
+import { sizedImage } from '@/lib/image-url'
+
 // ─── Template registry ────────────────────────────────────────────────────────
 
 export type TemplateId = 'classic' | 'hero' | 'editorial' | 'announcement' | 'split' | 'minimal'
@@ -125,7 +127,16 @@ export type TemplateBuildOpts = {
   isPreview?: boolean
 }
 
-export function buildTemplateHtml(templateId: TemplateId, opts: TemplateBuildOpts): string {
+export function buildTemplateHtml(templateId: TemplateId, rawOpts: TemplateBuildOpts): string {
+  // Link to small versions of the photos, never the multi-MB originals. Emails are 600px wide,
+  // so 1200px stays sharp on phones; the admin preview and the narrow split photo need less.
+  const bodyWidth = rawOpts.isPreview ? 640 : 1200
+  const opts: TemplateBuildOpts = {
+    ...rawOpts,
+    imageUrl: rawOpts.imageUrl && sizedImage(rawOpts.imageUrl, templateId === 'split' ? 640 : bodyWidth, rawOpts.siteUrl),
+    bodyContent: rawOpts.bodyContent.replace(/(<img[^>]*? src=")([^"]+)"/g, (_, start, url) => `${start}${sizedImage(url, bodyWidth, rawOpts.siteUrl)}"`),
+  }
+
   switch (templateId) {
     case 'hero':         return heroTemplate(opts)
     case 'editorial':    return editorialTemplate(opts)

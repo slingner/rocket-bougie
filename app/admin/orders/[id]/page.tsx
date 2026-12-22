@@ -4,6 +4,7 @@ import { createAdminClient } from '@/lib/supabase/server'
 import { updateOrder } from '../../actions'
 import LabelPurchaser from './LabelPurchaser'
 import { defaultParcelForItems } from '@/lib/parcel'
+import { sizedImage } from '@/lib/image-url'
 
 export const metadata = { title: 'Order Detail | Admin' }
 
@@ -208,7 +209,7 @@ export default async function OrderDetailPage({
               {item.image_url ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  src={item.image_url}
+                  src={sizedImage(item.image_url, 128)}
                   alt={item.title}
                   style={{ width: 52, height: 52, objectFit: 'cover', borderRadius: '0.5rem', flexShrink: 0, background: 'var(--border)' }}
                 />

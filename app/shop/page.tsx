@@ -1,12 +1,11 @@
 import Link from 'next/link'
-import { createClient } from '@/lib/supabase/server'
 import Nav from '@/components/Nav'
 import ProductGrid from '@/components/ProductGrid'
 import ProductCard from '@/components/ProductCard'
 import StickerClubPromo from '@/components/StickerClubPromo'
 import { STICKER_CLUB_ENABLED } from '@/lib/features'
 import ShopControls from '@/components/ShopControls'
-import { toCardVariants } from '@/lib/cardVariants'
+import { getShopCollections, getShopProducts, getShopSection } from '@/lib/shop-products'
 
 const typeTagMap: Record<string, string[]> = {
   stickers: ['sticker'],
@@ -36,42 +35,6 @@ const cardCategories = [
   { label: 'Fun', slug: 'fun' },
 ]
 
-const PAGE_SIZE = 24
-
-const PRODUCT_SELECT = `
-  id, handle, title, tags, thumbnail_image_id,
-  product_variants (id, price, option1_name, option1_value, option2_value),
-  product_images!product_images_product_id_fkey (id, url, alt_text, position)
-`
-
-type RawVariant = { id: string; price: number; option1_name: string | null; option1_value: string | null; option2_value: string | null }
-type RawImage   = { id: string; url: string; alt_text: string | null; position: number }
-
-function mapProduct(p: {
-  id: string; handle: string; title: string; tags: string[] | null; thumbnail_image_id?: string | null
-  product_variants: unknown; product_images: unknown
-}) {
-  const variants  = (p.product_variants ?? []) as RawVariant[]
-  const images    = ((p.product_images ?? []) as RawImage[]).sort((a, b) => a.position - b.position)
-  const thumbnail = p.thumbnail_image_id ? (images.find(i => i.id === p.thumbnail_image_id) ?? images[0]) : images[0]
-  const prices    = variants.map(v => v.price)
-  return {
-    id: p.id, handle: p.handle, title: p.title,
-    price: prices.length ? Math.min(...prices) : 0,
-    imageUrl: thumbnail?.url ?? null,
-    imageAlt: thumbnail?.alt_text ?? null,
-    productId: p.id,
-    variants: toCardVariants(variants),
-    tags: p.tags ?? [],
-  }
-}
-
-function applyJsSort(products: ReturnType<typeof mapProduct>[], sort: string) {
-  if (sort === 'price_asc')  return [...products].sort((a, b) => a.price - b.price)
-  if (sort === 'price_desc') return [...products].sort((a, b) => b.price - a.price)
-  return products
-}
-
 interface SearchParams {
   collection?: string
   type?: string
@@ -86,35 +49,18 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
   const activeCollection = params.collection ?? null
   const activeCardCategory = params.cardCategory ?? null
 
-  const supabase = await createClient()
-
-  // Load collections for filtering
-  const { data: dbCollections } = await supabase
-    .from('collections')
-    .select('slug, name, tags, title_uppercase, description')
-    .eq('hidden', false)
-    .order('sort_order', { ascending: true })
+  const dbCollections = await getShopCollections()
   const collectionTagMap = Object.fromEntries(
-    (dbCollections ?? []).map(c => [c.slug, c.tags as string[]])
+    dbCollections.map(c => [c.slug, c.tags as string[]])
   )
   const collectionMetaMap = Object.fromEntries(
-    (dbCollections ?? []).map(c => [c.slug, { name: c.name as string, title_uppercase: c.title_uppercase as boolean, description: c.description as string | null }])
+    dbCollections.map(c => [c.slug, { name: c.name as string, title_uppercase: c.title_uppercase as boolean, description: c.description as string | null }])
   )
 
   // ── SECTIONS VIEW (no type filter) ──────────────────────────────────────────
   if (!activeType && !activeCollection) {
     const sectionResults = await Promise.all(
-      typeSections.map(async (section) => {
-        let q = supabase
-          .from('products')
-          .select(PRODUCT_SELECT)
-          .eq('hidden', false)
-          .overlaps('tags', section.tags)
-          .order('created_at', { ascending: false })
-          .limit(4)
-        const { data } = await q
-        return { ...section, products: (data ?? []).map(mapProduct) }
-      })
+      typeSections.map(async (section) => ({ ...section, products: await getShopSection(section.tags) }))
     )
 
     return (
@@ -133,7 +79,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
           <ShopControls activeType={null} activeSort={activeSort} activeCollection={null} />
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '4rem' }}>
-            {sectionResults.map((section) => (
+            {sectionResults.map((section, s) => (
               <section key={section.slug}>
                 {/* Section header */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem', marginBottom: '1.5rem' }}>
@@ -153,7 +99,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
                 {/* 4-up grid */}
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-6">
                   {section.products.map((p, i) => (
-                    <ProductCard key={p.id} {...p} priority={i < 4} />
+                    <ProductCard key={p.id} {...p} priority={s === 0 && i < 4} />
                   ))}
                 </div>
               </section>
@@ -165,34 +111,12 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
   }
 
   // ── FILTERED VIEW (type or collection selected) ──────────────────────────────
-  let dbQuery = supabase
-    .from('products')
-    .select(PRODUCT_SELECT, { count: 'exact' })
-    .eq('hidden', false)
-
-  if (activeSort === 'name_asc')  dbQuery = dbQuery.order('title', { ascending: true })
-  else if (activeSort === 'name_desc') dbQuery = dbQuery.order('title', { ascending: false })
-  else dbQuery = dbQuery.order('created_at', { ascending: false })
-
-  if (activeCollection && collectionTagMap[activeCollection]) {
-    dbQuery = dbQuery.overlaps('tags', collectionTagMap[activeCollection])
-  }
-  if (activeType && typeTagMap[activeType]) {
-    dbQuery = dbQuery.overlaps('tags', typeTagMap[activeType])
-  }
-  if (activeType === 'cards' && activeCardCategory) {
-    dbQuery = dbQuery.contains('tags', [activeCardCategory])
-  }
-
-  dbQuery = dbQuery.range(0, PAGE_SIZE - 1)
-  const { data: products, count } = await dbQuery
-
-  let displayProducts = (products ?? []).map(mapProduct)
-  if (activeSort === 'price_asc' || activeSort === 'price_desc') {
-    displayProducts = applyJsSort(displayProducts, activeSort)
-  }
-
-  const totalCount = count ?? 0
+  const { products: displayProducts, totalCount } = await getShopProducts({
+    collectionTags: activeCollection ? collectionTagMap[activeCollection] : undefined,
+    typeTags: activeType ? typeTagMap[activeType] : undefined,
+    cardCategory: activeType === 'cards' ? (activeCardCategory ?? undefined) : undefined,
+    sort: activeSort,
+  }, 1)
   const showCardSidebar = activeType === 'cards'
 
   const activeCollectionMeta = activeCollection ? (collectionMetaMap[activeCollection] ?? null) : null
@@ -334,7 +258,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
               filterParams={{
                 collectionTags: activeCollection ? collectionTagMap[activeCollection] : undefined,
                 typeTags: activeType ? typeTagMap[activeType] : undefined,
-                cardCategory: activeCardCategory ?? undefined,
+                cardCategory: activeType === 'cards' ? (activeCardCategory ?? undefined) : undefined,
                 sort: activeSort,
               }}
               columns={showCardSidebar ? 'three' : 'four'}

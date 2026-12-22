@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from 'react'
 import { updateVariantImageId } from '../actions'
+import { sizedImage } from '@/lib/image-url'
 
 type Variant = {
   id: string
@@ -34,7 +35,6 @@ export default function VariantImageAssigner({
   productId: string
 }) {
   const realVariants = variants.filter(v => v.option1_name !== 'Title')
-  if (realVariants.length === 0 || images.length === 0) return null
 
   const [assignments, setAssignments] = useState<Record<string, string | null>>(
     () => Object.fromEntries(realVariants.map(v => [v.id, v.image_id]))
@@ -42,6 +42,9 @@ export default function VariantImageAssigner({
   const [isPending, startTransition] = useTransition()
   const [lastSaved, setLastSaved] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+
+  // Hooks must run on every render, so this early return comes after them
+  if (realVariants.length === 0 || images.length === 0) return null
 
   function assign(variantId: string, imageId: string | null) {
     const next = imageId === assignments[variantId] ? null : imageId
@@ -136,7 +139,8 @@ export default function VariantImageAssigner({
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
-                        src={img.url}
+                        src={sizedImage(img.url, 128)}
+                        loading="lazy"
                         alt=""
                         style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
                       />

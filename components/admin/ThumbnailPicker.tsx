@@ -2,6 +2,7 @@
 
 import { useState, useRef } from 'react'
 import { searchProductsWithImages } from '@/app/admin/actions'
+import { sizedImage } from '@/lib/image-url'
 
 type ProductImage = { id: string; url: string; position: number }
 type Product = { id: string; title: string; product_images: ProductImage[] }
@@ -12,7 +13,7 @@ function Thumb({ url, size }: { url: string | null; size: number }) {
     <div style={{ width: size, height: size, borderRadius: '0.35rem', overflow: 'hidden', flexShrink: 0, background: 'var(--border)' }}>
       {url
         // eslint-disable-next-line @next/next/no-img-element
-        ? <img src={url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+        ? <img src={sizedImage(url, 128)} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
         : <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: 0.2, fontSize: size * 0.4 }}>□</div>
       }
     </div>
@@ -217,7 +218,7 @@ export default function ThumbnailPicker({
                           className="hover:border-[var(--accent)]"
                         >
                           {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={img.url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                          <img src={sizedImage(img.url, 128)} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
                         </button>
                       ))}
                   </div>

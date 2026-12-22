@@ -36,6 +36,7 @@ export default function ProductCard({
   priority = false,
   sizes = CARD_SIZES,
 }: ProductCardProps) {
+  // Links here don't prefetch: a grid of cards would request every product page in view
   const href = `/products/${handle}`
   const [quickViewOpen, setQuickViewOpen] = useState(false)
 
@@ -60,6 +61,7 @@ export default function ProductCard({
       >
         <Link
           href={href}
+          prefetch={false}
           className="no-underline"
           style={{ position: 'absolute', inset: 0, display: 'block', zIndex: 1 }}
           tabIndex={-1}
@@ -153,6 +155,7 @@ export default function ProductCard({
       {/* Info */}
       <Link
         href={href}
+        prefetch={false}
         className="no-underline block"
         style={{ color: 'var(--foreground)', marginTop: '0.75rem' }}
       >

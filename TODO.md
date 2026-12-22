@@ -153,7 +153,7 @@
 - [x] Recovery email template — product thumbnails, item list, CTA button, optional discount code
 - [x] Set `ABANDONED_CART_DISCOUNT_CODE` env var to include a promo code in recovery emails
 
-## Phase 15: Seasonal Homepage Banners ✅
+## Phase 15: Seasonal Homepage Banners ✅ (replaced by the seasonal room banner below)
 - [x] `seasonal_banners` DB table — date ranges, hero overrides, feature section fields, priority, active toggle
 - [x] `getActiveBanner()` — checks today's date server-side on every homepage load, no cron needed
 - [x] Dynamic hero — headline, subtext, CTA label + URL swap automatically when a banner is active
@@ -167,6 +167,15 @@
 - [x] `hidden` field on collections — filters from storefront, nav, and shop page; toggle in admin
 - [x] Banner editor shows "Manage collection →" and "Preview in store ↗" links when a collection URL is set
 
+### Seasonal room banner (copied from Color In Film)
+- [x] Automatic holiday/season calendar (`lib/seasonal-calendar.ts`) — 8 holidays + 4 seasons, covers every day of the year, flips at midnight Pacific
+- [x] 12 room photos with empty frames (`public/banner-*.webp`), frame positions in `lib/banner-backgrounds.ts`
+- [x] `SeasonalBanner` at the top of the homepage — print fills an 11x14 frame, with its name and how it was made beside it, rotates when there's more than one, "order by" date before gift holidays
+- [x] Art picked from the product feed for every holiday/season (prints only, flat art scans, 1–3 per banner)
+- [x] Removed the old admin-edited seasonal hero swap + feature section and `/admin/homepage` — the room banner replaces them
+- [x] 5 illustrated collection banners (`lib/collection-banners.ts`, pictures in `public/collections/`) — take turns with the season's room banner every 3 days when no holiday is on; skipped if any of their prints is hidden
+- [ ] Drop the now-unused `seasonal_banners` and `homepage_settings` tables
+
 ## Phase 16: Pinterest Conversion Tracking
 - [x] Pinterest Tag (ID 2612684174498) on every page, page visit on each navigation
 - [x] `addtocart` event when an item is added to the cart
@@ -176,3 +185,35 @@
 - [x] Product catalog feed at `/feeds/pinterest.csv` (one row per variant, live from Supabase)
 - [ ] Add the feed URL as a catalog data source in Pinterest
 - [ ] After deploy: confirm events show up in Pinterest Ads → Conversions, and that Verified Merchant status is restored
+
+## Site Audit (Dec 2026)
+### Fixed
+- [x] Admin server actions now check the admin login themselves. The public `/unsubscribe` page bundled every newsletter admin action (list subscribers, send campaign, etc.), so they could be called without logging in
+- [x] `/api/admin/sticker-club/coupon` now requires the admin login
+- [x] Migration: `shipping_profiles` is read-only for the public (old policy let anyone with the publishable key edit or delete rates)
+- [x] Removed a duplicate `20260308000001` migration file
+- [x] Product pages now have their own SEO title, description, canonical URL and Open Graph image (metadata query was failing on an ambiguous product_images relationship)
+- [x] Homepage, product pages and sitemap are cached and refresh hourly, or right away after an admin change; a database outage keeps the last good page up
+- [x] Stripe webhook: reads shipping address and subscription period from where newer Stripe API versions put them, uses the shipping name for ship-to, and handles duplicate/retried events without duplicate or stuck orders
+- [x] Checkout rejects zero, negative, or fractional quantities
+- [x] Fixed conditional React hooks in the variant image assigner
+- [x] Product JSON-LD escapes `<`
+- [x] Newsletter unsubscribe links work again (page read the token wrong, so every link said "No unsubscribe token provided")
+- [x] Storefront actions moved to `lib/discount-actions.ts` and `lib/newsletter-actions.ts`, so no admin actions are bundled into public pages
+- [x] Admin changes to products, variants, images, inventory, tags and reviews refresh the cached storefront pages immediately
+- [x] Shop page product lists, search and suggestions are cached (`lib/shop-products.ts`)
+- [x] Sorting the shop by price sorts every product, not only the first 24
+- [x] The product magnifier loads a 1920px image on hover instead of the full original on every product page view
+- [x] Admin thumbnails, order pages, emails and share images use small versions instead of the originals (`lib/image-url.ts`)
+- [x] Newsletter photo picker finds photos again (its query was ambiguous, so it always came back empty), and photos in newsletters link to small versions
+- [x] Product cards and footer links no longer load their pages ahead of a click
+
+### To do / decide
+- [x] Apply `supabase/migrations/20261211000000_shipping_profiles_read_only.sql` to the live database
+- [ ] Check the Stripe webhook endpoint's API version in the Stripe dashboard, and confirm recent orders have shipping addresses
+- [ ] Decide: should checkout block sold-out variants (`inventory_policy = 'deny'` with 0 stock)? It doesn't today, and orders don't reduce inventory
+- [ ] Newsletter signup creates a new Stripe coupon for every new email with no rate limit, and re-subscribes emails that had unsubscribed
+- [ ] Guest-order linking in `/auth/callback` updates `orders` with the user's client; no migration grants users UPDATE on orders, so this likely does nothing (read access by email still works)
+- [ ] Migration files are out of sync with the live database (e.g. `hidden` columns and `discount_codes` / `discount_rules` tables aren't in any migration)
+- [ ] Rename `middleware.ts` to `proxy.ts` (Next.js 16 naming)
+- [ ] Unsubscribe happens on page load (GET). Some email security scanners open links automatically, which could unsubscribe people by accident; a confirm button would prevent that

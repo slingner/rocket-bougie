@@ -230,11 +230,6 @@ export default function ShippingManager({
     })
   }
 
-  // Assign a single product's variants (all at once)
-  function handleProductAssign(group: ProductGroup, profileId: string | null) {
-    assignVariants(group.variants.map(v => v.id), profileId)
-  }
-
   // Assign a single variant
   function handleVariantAssign(variantId: string, profileId: string | null) {
     assignVariants([variantId], profileId)

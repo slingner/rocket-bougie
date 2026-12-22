@@ -1,0 +1,261 @@
+// The automatic homepage banner calendar: which holiday or season is on right now,
+// which artwork it shows, and the last day to order for holiday delivery.
+//
+// It covers the whole year, so the homepage is always on theme without anyone having to
+// remember to update it. Pure date logic, no database: the homepage looks up the products.
+//
+// Copied from Color In Film, with Rocket Boogie art in the frame instead of film prints.
+
+import {
+  CHRISTMAS_BACKGROUND, FALL_BACKGROUND, FATHERS_DAY_BACKGROUND, GROUNDHOG_DAY_BACKGROUND,
+  HALLOWEEN_BACKGROUND, JULY_4_BACKGROUND, MOTHERS_DAY_BACKGROUND, NEW_YEAR_BACKGROUND, SPRING_BACKGROUND,
+  SUMMER_BACKGROUND, VALENTINES_BACKGROUND, WINTER_BACKGROUND, type BannerBackground,
+} from './banner-backgrounds'
+import { COLLECTION_BANNERS } from './collection-banners'
+
+// Worst-case turnaround from the shipping page (app/shipping/page.tsx): "a couple of extra
+// days" to pack the order, then up to 7 business days in transit. Update both together.
+const PROCESSING_DAYS_MAX = 2
+const TRANSIT_DAYS_MAX = 7
+const BUSINESS_DAYS_TO_DELIVER = PROCESSING_DAYS_MAX + TRANSIT_DAYS_MAX
+
+// We're in San Francisco, so the banner flips at midnight Pacific rather than at
+// midnight UTC (which is late afternoon the day before for shoppers).
+const STORE_TIME_ZONE = 'America/Los_Angeles'
+
+// ── Dates ───────────────────────────────────────────────────────────────────
+// A "day" is a Date at midnight UTC, used purely as a calendar date.
+
+const day = (y: number, m: number, d: number) => new Date(Date.UTC(y, m - 1, d))
+const addDays = (date: Date, n: number) => new Date(date.getTime() + n * 86_400_000)
+
+/** The nth given weekday of a month, e.g. the 2nd Sunday of May (weekday 0 = Sunday). */
+function nthWeekday(y: number, m: number, weekday: number, n: number) {
+  const first = day(y, m, 1)
+  return addDays(first, ((weekday - first.getUTCDay() + 7) % 7) + (n - 1) * 7)
+}
+
+/** Last day to order so it arrives the day before `date`, counting only weekdays. */
+function orderByDate(date: Date) {
+  let d = addDays(date, -1)
+  for (let left = BUSINESS_DAYS_TO_DELIVER; left > 0; ) {
+    d = addDays(d, -1)
+    const weekday = d.getUTCDay()
+    if (weekday !== 0 && weekday !== 6) left--
+  }
+  return d
+}
+
+/** Today's calendar date in the store's time zone. */
+export function storeToday(now: Date = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: STORE_TIME_ZONE, year: 'numeric', month: 'numeric', day: 'numeric',
+  }).formatToParts(now)
+  const get = (type: string) => Number(parts.find(p => p.type === type)!.value)
+  return day(get('year'), get('month'), get('day'))
+}
+
+function formatDay(date: Date) {
+  return date.toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' })
+}
+
+// ── The calendar ────────────────────────────────────────────────────────────
+
+interface Season {
+  key: string
+  name: string
+  // Holidays where people buy gifts or decorations: the banner promises delivery
+  // by this date until the order-by day passes.
+  deliverBy?: { label: string; date: (y: number) => Date }
+  // When the banner shows for season-year `y`. It may start in the previous calendar
+  // year (winter, New Year). `cutoff` is the order-by day when there is one.
+  window: (y: number, cutoff: Date | null) => { start: Date; end: Date }
+  // Holidays beat seasons; higher wins when windows overlap.
+  priority: number
+  // Artwork to show in the frame, in order. Hidden or deleted products are skipped.
+  art: Art[]
+  // Room photo behind the art.
+  background: BannerBackground
+}
+
+// A product and one of its images. Use the flat scan of the art (a portrait print on white,
+// logo in the corner), not a photo of the print on a wall. SeasonalBanner crops the scan to
+// the print itself, so the scan has to use that standard template. Prints only: cards and
+// stickers don't belong in a frame, and landscape art doesn't fit.
+interface Art {
+  productId: string
+  image: string
+  madeIn: string // how the original was made, for "An original ___, printed in our San Francisco studio."
+  whiteBorder?: number // extra white around the print, as a fraction of the frame opening
+}
+
+const IMAGES = 'https://blrwnsdqucoudycjkjfq.supabase.co/storage/v1/object/public/product-images/products'
+const art = (productId: string, file: string, madeIn = 'watercolor and gouache painting'): Art =>
+  ({ productId, image: `${IMAGES}/${productId}/${file}`, madeIn })
+
+const CATS_IN_PARIS = art('1b401340-b91a-4556-b8e5-b2efe74f812c', '1772956749010-po8l5ahci2a.png')
+// Painted almost to the edge of the paper, so it needs a little more white inside the frame.
+const LIBRARY_CAT = { ...art('70abca80-1191-4380-9643-156472c7a082', '1772951887592-t81z5ohiaob.png'), whiteBorder: 0.025 }
+const PLANETS = art('d043f6b5-2e6d-456b-a73b-7030621c40e1', '1772944175474-2mro6uas8ox.png')
+const UNICORN_IN_SPACE = art('9a160932-1192-4571-b498-ffbcfc2778ae', '1.jpg')
+const SLEEPY_BUNS = art('1df2f66d-fb04-40b0-b6c1-a2a344a36607', '1773023357126-40fimmgunu5.png', 'artwork')
+const HAPPY_SUN = art('00e5280a-d7e6-441d-a759-282d93c5206e', '1.png')
+const POPPY_BUTTERFLY = art('94bec10d-da55-46cb-9dae-148fc8814589', '1.png')
+const YOSEMITE_BEARS = art('b8197434-f883-4383-8583-9210c0bcca99', '1772874320341-fropx1583l7.png')
+const BIG_SUR = art('554e579b-f448-4474-868a-4526a3f0b154', '1772951710169-oo616by98ah.png')
+const HAPPY_MOON = art('dbc0cb06-ecc3-48f2-b034-e41265ff5b20', '1.png')
+const SEA_CHANGE = art('79c60e08-f3c4-47e0-9028-01ee1832eecc', '1.png')
+const RIVER_OTTERS = art('d2e96eb3-f725-454e-b406-2eae8cbccadb', '1.jpg')
+const DIM_SUM = art('55ac3445-fa24-43e8-8928-dd151c8bd3e6', '1.png')
+const BAKED_GOODS = art('d697a1ab-f43c-4801-8c12-8fa9b784b1af', '1.png')
+
+const SEASONS: Season[] = [
+  // ── Holidays ──
+  {
+    key: 'christmas',
+    name: 'Christmas',
+    deliverBy: { label: 'Christmas', date: y => day(y, 12, 25) },
+    // Right after Halloween through the order-by day; winter takes over after that.
+    window: (y, cutoff) => ({ start: day(y, 11, 1), end: cutoff! }),
+    priority: 2,
+    art: [CATS_IN_PARIS, LIBRARY_CAT],
+    background: CHRISTMAS_BACKGROUND,
+  },
+  {
+    key: 'new-year',
+    name: "New Year's",
+    window: y => ({ start: day(y - 1, 12, 26), end: day(y, 1, 9) }),
+    priority: 2,
+    art: [PLANETS, UNICORN_IN_SPACE],
+    background: NEW_YEAR_BACKGROUND,
+  },
+  {
+    key: 'valentines',
+    name: "Valentine's Day",
+    deliverBy: { label: "Valentine's Day", date: y => day(y, 2, 14) },
+    window: (y, cutoff) => ({ start: day(y, 1, 10), end: cutoff! }),
+    priority: 2,
+    art: [SLEEPY_BUNS],
+    background: VALENTINES_BACKGROUND,
+  },
+  {
+    key: 'groundhog-day',
+    name: 'Groundhog Day',
+    window: y => ({ start: day(y, 1, 31), end: day(y, 2, 2) }),
+    priority: 3,
+    art: [HAPPY_SUN],
+    background: GROUNDHOG_DAY_BACKGROUND,
+  },
+  {
+    key: 'mothers-day',
+    name: "Mother's Day",
+    deliverBy: { label: "Mother's Day", date: y => nthWeekday(y, 5, 0, 2) },
+    window: (y, cutoff) => ({ start: addDays(nthWeekday(y, 5, 0, 2), -35), end: cutoff! }),
+    priority: 2,
+    art: [POPPY_BUTTERFLY, BAKED_GOODS],
+    background: MOTHERS_DAY_BACKGROUND,
+  },
+  {
+    key: 'fathers-day',
+    name: "Father's Day",
+    deliverBy: { label: "Father's Day", date: y => nthWeekday(y, 6, 0, 3) },
+    window: (y, cutoff) => ({ start: addDays(nthWeekday(y, 6, 0, 3), -35), end: cutoff! }),
+    priority: 2,
+    art: [YOSEMITE_BEARS, RIVER_OTTERS],
+    background: FATHERS_DAY_BACKGROUND,
+  },
+  {
+    key: 'july-4',
+    name: 'Fourth of July',
+    window: y => ({ start: day(y, 6, 26), end: day(y, 7, 4) }),
+    priority: 2,
+    art: [BIG_SUR],
+    background: JULY_4_BACKGROUND,
+  },
+  {
+    key: 'halloween',
+    name: 'Halloween',
+    // People decorate for it, so delivery matters — but the theme runs all of October.
+    deliverBy: { label: 'Halloween', date: y => day(y, 10, 31) },
+    window: y => ({ start: day(y, 9, 22), end: day(y, 10, 31) }),
+    priority: 2,
+    art: [HAPPY_MOON, LIBRARY_CAT],
+    background: HALLOWEEN_BACKGROUND,
+  },
+
+  // ── Seasons (cover the whole year, so there's always something on theme) ──
+  {
+    key: 'winter',
+    name: 'Winter',
+    window: y => ({ start: day(y - 1, 12, 1), end: addDays(day(y, 3, 1), -1) }),
+    priority: 1,
+    art: [YOSEMITE_BEARS, SLEEPY_BUNS, HAPPY_MOON],
+    background: WINTER_BACKGROUND,
+  },
+  {
+    key: 'spring',
+    name: 'Spring',
+    window: y => ({ start: day(y, 3, 1), end: day(y, 5, 31) }),
+    priority: 1,
+    art: [POPPY_BUTTERFLY, BAKED_GOODS],
+    background: SPRING_BACKGROUND,
+  },
+  {
+    key: 'summer',
+    name: 'Summer',
+    window: y => ({ start: day(y, 6, 1), end: day(y, 8, 31) }),
+    priority: 1,
+    art: [SEA_CHANGE, BIG_SUR, HAPPY_SUN],
+    background: SUMMER_BACKGROUND,
+  },
+  {
+    key: 'fall',
+    name: 'Fall',
+    window: y => ({ start: day(y, 9, 1), end: day(y, 11, 30) }),
+    priority: 1,
+    art: [DIM_SUM, BAKED_GOODS, LIBRARY_CAT],
+    background: FALL_BACKGROUND,
+  },
+]
+
+// ── Picking ─────────────────────────────────────────────────────────────────
+
+export interface ActiveSeason {
+  season: Season
+  orderBy: Date | null   // last day to order for holiday delivery, while it's still ahead
+}
+
+/** The holiday or season showing on `today` (a storeToday() date). */
+export function activeSeason(today: Date): ActiveSeason | null {
+  const y = today.getUTCFullYear()
+  let best: ActiveSeason | null = null
+  for (const season of SEASONS) {
+    // Next year's occurrence covers windows that start in December (winter, New Year).
+    for (const year of [y, y + 1]) {
+      const cutoff = season.deliverBy ? orderByDate(season.deliverBy.date(year)) : null
+      const { start, end } = season.window(year, cutoff)
+      if (today < start || today > end) continue
+      if (best && best.season.priority >= season.priority) continue
+      best = { season, orderBy: cutoff && today <= cutoff ? cutoff : null }
+    }
+  }
+  return best
+}
+
+const COLLECTION_DAYS = 3
+
+/**
+ * The collection banner to show on `today`, or null to show the holiday or season's own.
+ * Holidays always show theirs. The rest of the year, the season's room banner and the
+ * collections take turns, changing every few days.
+ */
+export function collectionBanner(today: Date, active: ActiveSeason | null) {
+  if (active && active.season.priority > 1) return null
+  const turn = Math.floor(today.getTime() / 86_400_000 / COLLECTION_DAYS)
+  return turn % 2 === 0 ? null : COLLECTION_BANNERS[((turn - 1) / 2) % COLLECTION_BANNERS.length]
+}
+
+export function deliveryNote(active: ActiveSeason) {
+  if (!active.orderBy || !active.season.deliverBy) return null
+  return `Order by ${formatDay(active.orderBy)} for delivery by ${active.season.deliverBy.label}.`
+}

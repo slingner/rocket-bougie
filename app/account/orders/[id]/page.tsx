@@ -2,6 +2,7 @@ import { notFound, redirect } from 'next/navigation'
 import Link from 'next/link'
 import Nav from '@/components/Nav'
 import { createClient } from '@/lib/supabase/server'
+import { sizedImage } from '@/lib/image-url'
 
 export const metadata = { title: 'Order Details | Rocket Boogie' }
 
@@ -215,7 +216,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
                 {item.image_url ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
-                    src={item.image_url}
+                    src={sizedImage(item.image_url, 128)}
                     alt={item.title}
                     style={{
                       width: 56,

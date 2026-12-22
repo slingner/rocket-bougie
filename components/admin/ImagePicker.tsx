@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useTransition, useRef } from 'react'
 import { searchProductImages } from '@/app/admin/newsletter/actions'
+import { sizedImage } from '@/lib/image-url'
 
 type ImageResult = {
   url: string
@@ -173,7 +174,7 @@ export default function ImagePicker({ onInsert, onClose }: Props) {
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={img.url}
+                    src={sizedImage(img.url, 256)}
                     alt={img.alt || img.productTitle}
                     style={{
                       width: '100%',

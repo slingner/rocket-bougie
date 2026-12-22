@@ -3,7 +3,7 @@ import Link from 'next/link'
 import Nav from '@/components/Nav'
 import ClearCart from '@/components/ClearCart'
 import PinterestCheckout from '@/components/PinterestCheckout'
-import { stripe } from '@/lib/stripe'
+import { stripe, getShippingDetails } from '@/lib/stripe'
 import { createClient } from '@/lib/supabase/server'
 
 interface ConfirmationPageProps {
@@ -30,11 +30,7 @@ export default async function ConfirmationPage({ searchParams }: ConfirmationPag
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   const showCreateAccount = !user && !!email
-  // shipping_details is present at runtime but the 'clover' TS types don't declare it
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const addr = (session as any).shipping_details?.address as
-    | { line1?: string; line2?: string; city?: string; state?: string; postal_code?: string }
-    | undefined
+  const addr = getShippingDetails(session)?.address
 
   return (
     <>

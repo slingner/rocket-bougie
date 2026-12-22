@@ -36,3 +36,15 @@ export function createAdminClient() {
     process.env.SUPABASE_SECRET_KEY!
   )
 }
+
+// Public client for storefront pages that only show public data.
+// It doesn't read cookies, which lets Next.js cache those pages instead of
+// rebuilding them on every visit. Uses the same publishable key and RLS rules
+// as a logged-out visitor.
+export function createPublicClient() {
+  return createSupabaseClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+    { auth: { persistSession: false } }
+  )
+}

@@ -1,4 +1,4 @@
-import { createClient } from '@/lib/supabase/server'
+import { createPublicClient } from '@/lib/supabase/server'
 import { toCardVariants } from '@/lib/cardVariants'
 import type { CardVariant } from '@/components/AddToCartButton'
 
@@ -38,10 +38,10 @@ function mapToSearchProduct(p: {
 export async function searchProducts(query: string, limit = 16): Promise<SearchProduct[]> {
   if (query.length < 2) return []
 
-  const supabase = await createClient()
+  const supabase = createPublicClient()
   const q = query.toLowerCase().trim()
 
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('products')
     .select(PRODUCT_SELECT)
     .eq('hidden', false)
@@ -49,18 +49,22 @@ export async function searchProducts(query: string, limit = 16): Promise<SearchP
     .order('title')
     .limit(limit)
 
-  return (data ?? []).map(mapToSearchProduct)
+  if (error) throw new Error(error.message)
+
+  return data.map(mapToSearchProduct)
 }
 
 export async function getSuggestions(limit = 8): Promise<SearchProduct[]> {
-  const supabase = await createClient()
+  const supabase = createPublicClient()
 
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('products')
     .select(PRODUCT_SELECT)
     .eq('hidden', false)
     .order('created_at', { ascending: false })
     .limit(limit)
 
-  return (data ?? []).map(mapToSearchProduct)
+  if (error) throw new Error(error.message)
+
+  return data.map(mapToSearchProduct)
 }

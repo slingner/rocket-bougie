@@ -1,3 +1,7 @@
+import { sizedImage } from '@/lib/image-url'
+
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://rocketboogie.com'
+
 interface ReviewItem {
   productTitle: string
   imageUrl: string | null
@@ -18,7 +22,7 @@ export function reviewRequestHtml(items: ReviewItem[]): string {
           <tr>
             ${item.imageUrl ? `
             <td style="width: 64px; padding-right: 16px;" valign="top">
-              <img src="${item.imageUrl}" alt="${item.productTitle}"
+              <img src="${sizedImage(item.imageUrl, 128, SITE_URL)}" alt="${item.productTitle}"
                 style="width: 64px; height: 64px; object-fit: cover; border-radius: 8px; display: block;" />
             </td>
             ` : ''}
