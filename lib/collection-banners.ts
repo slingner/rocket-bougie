@@ -2,18 +2,20 @@
 // turns with the regular season's room banner when no holiday is on (see
 // lib/seasonal-calendar.ts).
 //
-// The picture is a finished still, one for desktop (2:1) and one for phones. The words and
-// links are real text laid over it by CollectionBanner, which has the position for each key.
+// The picture is a finished still, one for desktop (2:1) and one for phones. California is
+// built from its three paintings instead, so visitors can open each one. The words and links
+// are real text laid over the top by CollectionBanner, which has the position for each key.
 
 export interface CollectionBannerInfo {
   key: 'sun-moon' | 'dim-sum' | 'cats' | 'california' | 'cities'
-  image: string // public/collections/<image>-desktop.webp and -phone.webp
+  image?: string // public/collections/<image>-desktop.webp and -phone.webp
   // Shown as the big heading. Banners split into two halves have none: each half has its
   // print's own name.
   headline?: string
   // In order, left to right (top to bottom on phones). The banner is skipped if any of
   // these is hidden or deleted.
-  prints: { productId: string; label: string }[]
+  // `panel` is the print's painting, for banners built from panels.
+  prints: { productId: string; label: string; panel?: string }[]
 }
 
 export const COLLECTION_BANNERS: CollectionBannerInfo[] = [
@@ -46,12 +48,11 @@ export const COLLECTION_BANNERS: CollectionBannerInfo[] = [
   },
   {
     key: 'california',
-    image: 'california',
     headline: 'Big Sur, Yosemite, and Muir Woods',
     prints: [
-      { productId: '554e579b-f448-4474-868a-4526a3f0b154', label: 'Big Sur' },
-      { productId: 'b8197434-f883-4383-8583-9210c0bcca99', label: 'Yosemite' },
-      { productId: 'd2e96eb3-f725-454e-b406-2eae8cbccadb', label: 'Muir Woods' },
+      { productId: '554e579b-f448-4474-868a-4526a3f0b154', label: 'Big Sur', panel: '/collections/california-big-sur.webp' },
+      { productId: 'b8197434-f883-4383-8583-9210c0bcca99', label: 'Yosemite', panel: '/collections/california-yosemite.webp' },
+      { productId: 'd2e96eb3-f725-454e-b406-2eae8cbccadb', label: 'Muir Woods', panel: '/collections/california-muir-woods.webp' },
     ],
   },
   {
