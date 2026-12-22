@@ -68,8 +68,8 @@ interface Season {
   // by this date until the order-by day passes.
   deliverBy?: { label: string; date: (y: number) => Date }
   // When the banner shows for season-year `y`. It may start in the previous calendar
-  // year (winter, New Year). `cutoff` is the order-by day when there is one.
-  window: (y: number, cutoff: Date | null) => { start: Date; end: Date }
+  // year (winter, New Year).
+  window: (y: number) => { start: Date; end: Date }
   // Holidays beat seasons; higher wins when windows overlap.
   priority: number
   // Artwork to show in the frame, in order. Hidden or deleted products are skipped.
@@ -115,8 +115,8 @@ const SEASONS: Season[] = [
     key: 'christmas',
     name: 'Christmas',
     deliverBy: { label: 'Christmas', date: y => day(y, 12, 25) },
-    // Right after Halloween through the order-by day; winter takes over after that.
-    window: (y, cutoff) => ({ start: day(y, 11, 1), end: cutoff! }),
+    // Right after Halloween through Christmas Day.
+    window: y => ({ start: day(y, 11, 1), end: day(y, 12, 25) }),
     priority: 2,
     art: [CATS_IN_PARIS, LIBRARY_CAT],
     background: CHRISTMAS_BACKGROUND,
@@ -133,7 +133,7 @@ const SEASONS: Season[] = [
     key: 'valentines',
     name: "Valentine's Day",
     deliverBy: { label: "Valentine's Day", date: y => day(y, 2, 14) },
-    window: (y, cutoff) => ({ start: day(y, 1, 10), end: cutoff! }),
+    window: y => ({ start: day(y, 1, 10), end: day(y, 2, 14) }),
     priority: 2,
     art: [SLEEPY_BUNS],
     background: VALENTINES_BACKGROUND,
@@ -150,7 +150,7 @@ const SEASONS: Season[] = [
     key: 'mothers-day',
     name: "Mother's Day",
     deliverBy: { label: "Mother's Day", date: y => nthWeekday(y, 5, 0, 2) },
-    window: (y, cutoff) => ({ start: addDays(nthWeekday(y, 5, 0, 2), -35), end: cutoff! }),
+    window: y => ({ start: addDays(nthWeekday(y, 5, 0, 2), -35), end: nthWeekday(y, 5, 0, 2) }),
     priority: 2,
     art: [POPPY_BUTTERFLY, BAKED_GOODS],
     background: MOTHERS_DAY_BACKGROUND,
@@ -159,7 +159,7 @@ const SEASONS: Season[] = [
     key: 'fathers-day',
     name: "Father's Day",
     deliverBy: { label: "Father's Day", date: y => nthWeekday(y, 6, 0, 3) },
-    window: (y, cutoff) => ({ start: addDays(nthWeekday(y, 6, 0, 3), -35), end: cutoff! }),
+    window: y => ({ start: addDays(nthWeekday(y, 6, 0, 3), -35), end: nthWeekday(y, 6, 0, 3) }),
     priority: 2,
     art: [YOSEMITE_BEARS, RIVER_OTTERS],
     background: FATHERS_DAY_BACKGROUND,
@@ -175,7 +175,7 @@ const SEASONS: Season[] = [
   {
     key: 'halloween',
     name: 'Halloween',
-    // People decorate for it, so delivery matters — but the theme runs all of October.
+    // People decorate for it, so delivery matters.
     deliverBy: { label: 'Halloween', date: y => day(y, 10, 31) },
     window: y => ({ start: day(y, 9, 22), end: day(y, 10, 31) }),
     priority: 2,
@@ -233,7 +233,7 @@ export function activeSeason(today: Date): ActiveSeason | null {
     // Next year's occurrence covers windows that start in December (winter, New Year).
     for (const year of [y, y + 1]) {
       const cutoff = season.deliverBy ? orderByDate(season.deliverBy.date(year)) : null
-      const { start, end } = season.window(year, cutoff)
+      const { start, end } = season.window(year)
       if (today < start || today > end) continue
       if (best && best.season.priority >= season.priority) continue
       best = { season, orderBy: cutoff && today <= cutoff ? cutoff : null }
