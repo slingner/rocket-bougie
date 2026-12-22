@@ -11,13 +11,15 @@ type Review = {
 export default async function Testimonials() {
   const supabase = createAdminClient()
 
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('reviews')
     .select('id, customer_name, rating, body')
     .eq('status', 'approved')
     .not('body', 'is', null)
     .neq('body', '')
     .order('created_at', { ascending: false })
+
+  if (error) throw new Error(error.message)
 
   const reviews = (data ?? []) as Review[]
   if (reviews.length === 0) return null

@@ -193,7 +193,7 @@
 - [x] Migration: `shipping_profiles` is read-only for the public (old policy let anyone with the publishable key edit or delete rates)
 - [x] Removed a duplicate `20260308000001` migration file
 - [x] Product pages now have their own SEO title, description, canonical URL and Open Graph image (metadata query was failing on an ambiguous product_images relationship)
-- [x] Homepage and product pages are cached and refresh every 60s instead of rebuilding on every visit; sitemap refreshes hourly
+- [x] Homepage, product pages and sitemap are cached and refresh hourly, or right away after an admin change; a database outage keeps the last good page up
 - [x] Stripe webhook: reads shipping address and subscription period from where newer Stripe API versions put them, uses the shipping name for ship-to, and handles duplicate/retried events without duplicate or stuck orders
 - [x] Checkout rejects zero, negative, or fractional quantities
 - [x] Fixed conditional React hooks in the variant image assigner
@@ -201,6 +201,11 @@
 - [x] Newsletter unsubscribe links work again (page read the token wrong, so every link said "No unsubscribe token provided")
 - [x] Storefront actions moved to `lib/discount-actions.ts` and `lib/newsletter-actions.ts`, so no admin actions are bundled into public pages
 - [x] Admin changes to products, variants, images, inventory, tags and reviews refresh the cached storefront pages immediately
+- [x] Shop page product lists, search and suggestions are cached (`lib/shop-products.ts`)
+- [x] Sorting the shop by price sorts every product, not only the first 24
+- [x] The product magnifier loads a 1920px image on hover instead of the full original on every product page view
+- [x] Admin thumbnails, order pages, emails and share images use small versions instead of the originals (`lib/image-url.ts`)
+- [x] Product cards and footer links no longer load their pages ahead of a click
 
 ### To do / decide
 - [ ] Apply `supabase/migrations/20261211000000_shipping_profiles_read_only.sql` to the live database

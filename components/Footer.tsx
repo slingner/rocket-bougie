@@ -193,6 +193,7 @@ export default function Footer() {
           <span key={l.label} style={{ display: 'contents' }}>
             <Link
               href={l.href}
+              prefetch={false}
               target={l.external ? '_blank' : undefined}
               rel={l.external ? 'noopener noreferrer' : undefined}
               className="ft-nav-link"

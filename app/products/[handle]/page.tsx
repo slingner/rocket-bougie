@@ -7,6 +7,7 @@ import VariantSelector from '@/components/VariantSelector'
 import { VariantImageProvider } from '@/components/VariantImageContext'
 import StarRating from '@/components/StarRating'
 import ProductCard from '@/components/ProductCard'
+import { sizedImage } from '@/lib/image-url'
 import { toCardVariants } from '@/lib/cardVariants'
 
 interface ProductPageProps {
@@ -15,8 +16,9 @@ interface ProductPageProps {
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://rocketboogie.com'
 
-// Serve a cached copy of each product page and rebuild it in the background at most once a minute
-export const revalidate = 60
+// Serve a cached copy of each product page. Admin changes refresh it right away; the hourly
+// rebuild only catches edits made directly in the database.
+export const revalidate = 3600
 
 // Returning no paths means pages aren't built at deploy time; each one is built
 // on its first visit and then cached
@@ -48,7 +50,7 @@ export async function generateMetadata({ params }: ProductPageProps) {
   const images = [...(data.product_images ?? [])].sort((a, b) => a.position - b.position)
   const firstImage = images[0]
 
-  const ogImageUrl = firstImage?.url ?? null
+  const ogImageUrl = firstImage ? sizedImage(firstImage.url, 1200, siteUrl) : null
 
   return {
     title,
@@ -112,7 +114,10 @@ export default async function ProductPage({ params }: ProductPageProps) {
     .eq('hidden', false)
     .single()
 
-  if (error || !product) notFound()
+  // PGRST116 means no such product. Anything else is a database problem: throwing keeps the
+  // last good copy of the page up instead of caching a 404.
+  if (error && error.code !== 'PGRST116') throw new Error(error.message)
+  if (!product) notFound()
 
   // Related products: same product_type first, fill with tag overlap
   const { data: sameType } = await supabase

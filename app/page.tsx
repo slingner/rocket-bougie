@@ -40,6 +40,10 @@ const PRODUCT_SELECT = `
 const HERO_URL = 'https://blrwnsdqucoudycjkjfq.supabase.co/storage/v1/object/public/product-images/site/hero.jpg'
 const HERO_HEADLINE = 'Handpainted art designed to make you smile.'
 
+// Serve a cached copy. Admin changes refresh it right away; the hourly rebuild catches direct
+// database edits and changes the banner within an hour of midnight.
+export const revalidate = 3600
+
 export default async function HomePage() {
   const supabase = createPublicClient()
   const today = storeToday()
@@ -50,13 +54,17 @@ export default async function HomePage() {
     ...(collection?.prints ?? []).map(p => p.productId),
   ]
 
-  const [{ data: products }, { data: printData }, { data: coverProducts }, { data: dbCollections }, { data: bannerProducts }] = await Promise.all([
+  const results = await Promise.all([
     supabase.from('products').select(PRODUCT_SELECT).eq('hidden', false).order('created_at', { ascending: false }).limit(8),
     supabase.from('products').select(PRODUCT_SELECT).eq('hidden', false).contains('tags', ['print']).limit(8),
     supabase.from('products').select('tags, product_images!product_images_product_id_fkey (url, position)').eq('hidden', false),
     supabase.from('collections').select('name, slug, tags, thumbnail_url').eq('hidden', false).order('sort_order', { ascending: true }),
     supabase.from('products').select('id, handle, title').eq('hidden', false).in('id', bannerProductIds),
   ])
+  // Throwing keeps the last good copy of the page up instead of caching an empty one
+  const failed = results.find(r => r.error)
+  if (failed) throw new Error(failed.error!.message)
+  const [{ data: products }, { data: printData }, { data: coverProducts }, { data: dbCollections }, { data: bannerProducts }] = results
 
   // ── Seasonal room banner (lib/seasonal-calendar.ts) ──
   // The season's art, skipping any product that's been hidden or deleted.

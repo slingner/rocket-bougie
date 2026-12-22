@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { toggleHidden, deleteProducts, duplicateProduct } from '../actions'
+import { sizedImage } from '@/lib/image-url'
 
 type Product = {
   id: string
@@ -193,7 +194,7 @@ export default function ProductTable({ products }: { products: Product[] }) {
                       {thumb ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
-                          src={thumb}
+                          src={sizedImage(thumb, 128)}
                           alt=""
                           loading="lazy"
                           style={{ width: 40, height: 40, objectFit: 'cover', borderRadius: '0.375rem', background: 'var(--border)', display: 'block' }}
@@ -360,7 +361,7 @@ export default function ProductTable({ products }: { products: Product[] }) {
                 {thumb ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
-                    src={thumb}
+                    src={sizedImage(thumb, 128)}
                     alt=""
                     loading="lazy"
                     style={{ width: 48, height: 48, objectFit: 'cover', borderRadius: '0.5rem', background: 'var(--border)', flexShrink: 0 }}

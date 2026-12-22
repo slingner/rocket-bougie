@@ -9,10 +9,12 @@ export const revalidate = 3600
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const supabase = createAdminClient()
 
-  const { data: products } = await supabase
+  const { data: products, error } = await supabase
     .from('products')
     .select('handle, updated_at')
     .eq('hidden', false)
+
+  if (error) throw new Error(error.message)
 
   const productUrls: MetadataRoute.Sitemap = (products ?? []).map(p => ({
     url: `${siteUrl}/products/${p.handle}`,

@@ -7,6 +7,7 @@ import AutocompleteInput from '@/components/admin/AutocompleteInput'
 import ImageUploader from '@/components/admin/ImageUploader'
 import { updateProduct, upsertVariants, deleteVariant } from '../actions'
 import { stripHtml } from '@/lib/formatting'
+import { sizedImage } from '@/lib/image-url'
 
 // Tiptap is client-only, load dynamically to avoid SSR issues
 const RichTextEditor = dynamic(() => import('@/components/admin/RichTextEditor'), {
@@ -513,7 +514,7 @@ export default function ProductForm({
                                 }}
                               >
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img src={img.url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                                <img src={sizedImage(img.url, 128)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
                               </button>
                             )
                           })}
@@ -573,7 +574,7 @@ export default function ProductForm({
                       }}
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={img.url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                      <img src={sizedImage(img.url, 128)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
                     </button>
                   )
                 })}

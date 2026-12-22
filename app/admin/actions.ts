@@ -1,7 +1,7 @@
 'use server'
 
 import { requireAdmin } from '@/lib/admin-auth'
-import { revalidatePath } from 'next/cache'
+import { revalidatePath, updateTag } from 'next/cache'
 import { createAdminClient } from '@/lib/supabase/server'
 import { stripe } from '@/lib/stripe'
 import { resend, FROM_EMAIL } from '@/lib/resend'
@@ -10,8 +10,9 @@ import { reviewRequestHtml, reviewRequestSubject } from '@/emails/review-request
 import { getFaireProduct, updateFaireProduct, createFaireProduct } from '@/lib/faire'
 import { stripHtml } from '@/lib/formatting'
 
-// The homepage and product pages are cached, so refresh them after changes shoppers can see
+// The storefront is cached, so refresh it after changes shoppers can see
 function revalidateStorefront() {
+  updateTag('shop') // the shop page's product lists (lib/shop-products.ts)
   revalidatePath('/', 'layout')
 }
 
@@ -431,7 +432,11 @@ export async function uploadProductImage(productId: string, formData: FormData):
 
   const { error: uploadError } = await supabase.storage
     .from('product-images')
-    .upload(path, buffer, { contentType: file.type, upsert: false })
+    .upload(path, buffer, {
+      contentType: file.type,
+      upsert: false,
+      cacheControl: '31536000', // a year is safe: every upload gets a new filename
+    })
 
   if (uploadError) throw new Error(uploadError.message)
 
@@ -975,7 +980,7 @@ export async function upsertCollection(data: {
       .single()
     if (error) throw new Error(error.message)
     revalidatePath('/admin/collections')
-    revalidatePath('/')
+    revalidateStorefront()
     return row
   } else {
     const { id: _id, ...fields } = data
@@ -986,7 +991,7 @@ export async function upsertCollection(data: {
       .single()
     if (error) throw new Error(error.message)
     revalidatePath('/admin/collections')
-    revalidatePath('/')
+    revalidateStorefront()
     return row
   }
 }
@@ -997,7 +1002,7 @@ export async function deleteCollection(id: string) {
   const { error } = await supabase.from('collections').delete().eq('id', id)
   if (error) throw new Error(error.message)
   revalidatePath('/admin/collections')
-  revalidatePath('/')
+  revalidateStorefront()
 }
 
 export async function searchProductsWithImages(query: string) {
@@ -1040,5 +1045,5 @@ export async function updateCollectionSortOrders(items: { id: string; sort_order
     )
   )
   revalidatePath('/admin/collections')
-  revalidatePath('/')
+  revalidateStorefront()
 }

@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from 'react'
 import Image from 'next/image'
+import { sizedImage } from '@/lib/image-url'
 import { useVariantImage } from './VariantImageContext'
 
 interface ProductImage {
@@ -47,8 +48,9 @@ export default function ProductGallery({ images, title, videoUrl }: ProductGalle
     if (idx !== -1) setActiveIndex(videoUrl ? idx + 1 : idx)
   }, [jumpToId, images, videoUrl])
 
-  // Full-res image for the loupe canvas (loaded with crossOrigin so canvas isn't tainted).
+  // Large image for the loupe canvas
   const [loadedRes, setLoadedRes] = useState<{ url: string; img: HTMLImageElement } | null>(null)
+  const [hovering, setHovering] = useState(false)
   const loupeCanvasRef = useRef<HTMLCanvasElement | null>(null)
 
   // Loupe mouse tracking
@@ -67,19 +69,17 @@ export default function ProductGallery({ images, title, videoUrl }: ProductGalle
 
   const fullRes       = loadedRes && loadedRes.url === activeImage?.url ? loadedRes.img : null
 
-  // Load full-res image for loupe whenever the active image changes. The originals are
-  // large and the loupe needs a mouse, so touch-only devices skip the download.
+  // Load the loupe's image once a mouse is over the art. The loupe draws at most 600px * ZOOM
+  // = 1920px wide, so the 1920px version is as sharp here as the multi-MB original.
   useEffect(() => {
-    if (!activeImage) return
-    if (!window.matchMedia('(any-hover: hover)').matches) return
+    if (!activeImage || !hovering) return
     const { url } = activeImage
     let cancelled = false
     const img = new window.Image()
-    img.crossOrigin = 'anonymous'
     img.onload = () => { if (!cancelled) setLoadedRes({ url, img }) }
-    img.src = url
+    img.src = sizedImage(url, 1920)
     return () => { cancelled = true }
-  }, [activeImage?.url])
+  }, [activeImage?.url, hovering])
 
   // Clear loupe when switching images or video.
   useEffect(() => { setLoupe(null) }, [activeIndex])
@@ -117,6 +117,7 @@ export default function ProductGallery({ images, title, videoUrl }: ProductGalle
   }, [loupe, fullRes])
 
   function handleArtMouseEnter() {
+    if (window.matchMedia('(any-hover: hover)').matches) setHovering(true)
     rectRef.current = artRef.current?.getBoundingClientRect() ?? null
   }
 
@@ -137,6 +138,7 @@ export default function ProductGallery({ images, title, videoUrl }: ProductGalle
   }
 
   function handleArtMouseLeave() {
+    setHovering(false)
     if (rafRef.current !== null) { cancelAnimationFrame(rafRef.current); rafRef.current = null }
     rectRef.current = null
     setLoupe(null)

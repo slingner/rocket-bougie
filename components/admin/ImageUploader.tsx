@@ -2,6 +2,7 @@
 
 import { useState, useRef, useTransition } from 'react'
 import { uploadProductImage, reorderImages, deleteImage } from '@/app/admin/actions'
+import { sizedImage } from '@/lib/image-url'
 
 type Image = {
   id: string
@@ -171,7 +172,7 @@ export default function ImageUploader({
 
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={img.url}
+                  src={sizedImage(img.url, 256)}
                   alt={img.alt_text ?? ''}
                   draggable={false}
                   style={{

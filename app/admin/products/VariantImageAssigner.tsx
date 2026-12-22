@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from 'react'
 import { updateVariantImageId } from '../actions'
+import { sizedImage } from '@/lib/image-url'
 
 type Variant = {
   id: string
@@ -138,7 +139,7 @@ export default function VariantImageAssigner({
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
-                        src={img.url}
+                        src={sizedImage(img.url, 128)}
                         alt=""
                         style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
                       />
