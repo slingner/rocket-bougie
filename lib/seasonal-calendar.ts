@@ -89,7 +89,7 @@ interface Season {
 interface Art {
   productId: string
   image: string
-  madeIn: string // how the original was made, for "An original ___, printed in our San Francisco studio."
+  madeIn: string // how the original was made, for "An original ___, printed in the San Francisco Bay Area."
   whiteBorder?: number // extra white around the print, as a fraction of the frame opening
 }
 
@@ -187,7 +187,6 @@ const SEASONS: Season[] = [
     priority: 2,
     art: [HAPPY_MOON, LIBRARY_CAT],
     background: HALLOWEEN_BACKGROUND,
-    banner: PRODUCT_BANNERS.cat,
   },
 
   // ── Seasons (cover the whole year, so there's always something on theme) ──
@@ -252,15 +251,12 @@ export function activeSeason(today: Date): ActiveSeason | null {
 }
 
 // The banners that take turns when no holiday is on. Collections are groups of prints, and
-// the rest are stickers.
+// the cable car is a sticker.
 type Illustrated = { collection: CollectionBannerInfo; product?: never } | { product: ProductBannerInfo; collection?: never }
 
 const [DIM_SUM_BANNER, SUN_MOON_BANNER, CATS_BANNER, CALIFORNIA_BANNER, CITIES_BANNER] = COLLECTION_BANNERS.map(collection => ({ collection }))
 const OFF_TIME_BANNERS: Illustrated[] = [
-  DIM_SUM_BANNER, { product: PRODUCT_BANNERS.dogs },
-  SUN_MOON_BANNER, { product: PRODUCT_BANNERS['cable-car'] },
-  CATS_BANNER, { product: PRODUCT_BANNERS.safari },
-  CALIFORNIA_BANNER, CITIES_BANNER,
+  DIM_SUM_BANNER, { product: PRODUCT_BANNERS['cable-car'] }, SUN_MOON_BANNER, CATS_BANNER, CALIFORNIA_BANNER, CITIES_BANNER,
 ]
 
 const TURN_DAYS = 3

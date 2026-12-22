@@ -37,33 +37,13 @@ const CSS = `
 .pb-mom { background: #BFE3EC; color: #2E3A33; }
 .pb-mom .product-banner-text { left: 0; right: 0; top: 39.6cqw; align-items: center; text-align: center; }
 .pb-mom p { margin: 0 0 1.1cqw; max-width: none; }
-.pb-cat { background: #F2701D; color: #1E1512; }
-.pb-cat .product-banner-text { left: 6cqw; top: 6cqw; width: 32cqw; }
 .pb-bear { background: #BFE5CB; color: #3B2116; }
 .pb-hedgehogs { background: #011714; color: #FFF1DC; }
 .pb-bear .product-banner-text, .pb-hedgehogs .product-banner-text { left: 6cqw; top: 0; bottom: 0; width: 32cqw; justify-content: center; }
-.pb-safari { background: #0E8F7E; color: #FFF6E4; }
-.pb-safari .product-banner-text { left: 5cqw; top: 5cqw; width: 40cqw; }
 
 /* Cutouts: the link sets the place, the picture inside it moves */
 .product-banner-cutout { position: absolute; }
 .product-banner-cutout img { display: block; width: 100%; height: auto; filter: drop-shadow(0 0.25cqw 0.5cqw rgba(40,20,0,0.22)); }
-
-.pb-dogs { background: #FFCB3D; color: #33210C; }
-.pb-dogs .product-banner-text { left: 0; right: 0; top: 3cqw; align-items: center; text-align: center; }
-.pb-dogs p { margin: 1.3cqw 0 1cqw; max-width: none; }
-.cutout-poodle { left: 24cqw; top: 18.6cqw; width: 27cqw; }
-.cutout-shiba { left: -6cqw; top: 16.5cqw; width: 35cqw; }
-.cutout-klee-kai { left: 79.5cqw; top: 18.5cqw; width: 26cqw; }
-.cutout-golden { left: 60.5cqw; top: 14.2cqw; width: 28.5cqw; }
-.cutout-frenchie { left: 43.5cqw; top: 19.5cqw; width: 26cqw; }
-/* The dogs pop up one at a time, left to right */
-.pb-dogs .product-banner-cutout img { animation: dogUp 0.8s cubic-bezier(0.2, 0.9, 0.3, 1) backwards; }
-.pb-dogs .cutout-poodle img { animation-delay: 0.12s; }
-.pb-dogs .cutout-frenchie img { animation-delay: 0.24s; }
-.pb-dogs .cutout-golden img { animation-delay: 0.36s; }
-.pb-dogs .cutout-klee-kai img { animation-delay: 0.48s; }
-@keyframes dogUp { from { transform: translateY(35%); } }
 
 /* The hill is a band across the banner, and the car rolls a little way up it and stops */
 .pb-cable-car {
@@ -91,12 +71,6 @@ const CSS = `
   .pb-heart p { margin-top: 0; }
   .pb-mom .product-banner-text { left: 0; width: 100%; top: 124cqw; }
   .pb-mom p { margin: 0 0 2.4cqw; font-size: 14px; max-width: none; }
-  .pb-dogs .product-banner-text { left: 0; width: 100%; }
-  .pb-dogs .cutout-poodle { left: -9cqw; top: 89cqw; width: 55cqw; z-index: 2; }
-  .pb-dogs .cutout-shiba { left: -22cqw; top: 48cqw; width: 74cqw; }
-  .pb-dogs .cutout-klee-kai { left: 62cqw; top: 93cqw; width: 50cqw; z-index: 2; }
-  .pb-dogs .cutout-golden { left: 47cqw; top: 43cqw; width: 62cqw; }
-  .pb-dogs .cutout-frenchie { left: 27cqw; top: 92cqw; width: 54cqw; z-index: 2; }
   .cutout-cable-car { left: 2cqw; top: 69cqw; width: 97cqw; }
   .pb-cable-car::before { clip-path: polygon(0 76.5%, 100% 91%, 100% 100%, 0 100%); }
   .pb-cable-car::after { clip-path: polygon(0 77.7%, 100% 92.2%, 100% 100%, 0 100%); }
@@ -109,7 +83,7 @@ const CSS = `
 `
 
 export default function ProductBanner({ banner, handles, note }: ProductBannerProps) {
-  const links = banner.links.map(l => ({ label: l.label, href: l.href ?? `/products/${handles[l.productId!]}` }))
+  const links = banner.links.map(l => ({ label: l.label, href: `/products/${handles[l.productId]}` }))
 
   return (
     <section className={`product-banner pb-${banner.key}`}>

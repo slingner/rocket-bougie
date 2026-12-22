@@ -63,7 +63,7 @@ function CopyBlock({
         {art.map((a, i) => (
           <div key={a.handle} className={`seasonal-banner-label${i === index ? ' active' : ''}`} aria-hidden={i !== index}>
             <h2>{a.title}</h2>
-            <p>An original {a.madeIn}, printed in our San Francisco studio.</p>
+            <p>An original {a.madeIn}, printed in the San Francisco Bay Area.</p>
           </div>
         ))}
       </div>
