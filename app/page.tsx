@@ -7,7 +7,9 @@ import { createPublicClient } from '@/lib/supabase/server'
 import { toCardVariants } from '@/lib/cardVariants'
 import SeasonalBanner, { type BannerArt } from '@/components/SeasonalBanner'
 import CollectionBanner from '@/components/CollectionBanner'
-import { activeSeason, collectionBanner, deliveryNote, storeToday } from '@/lib/seasonal-calendar'
+import ProductBanner from '@/components/ProductBanner'
+import { bannerProductIds } from '@/lib/product-banners'
+import { activeSeason, deliveryNote, illustratedBanner, storeToday } from '@/lib/seasonal-calendar'
 
 type RawVariant = { id: string; price: number; option1_name: string | null; option1_value: string | null; option2_value: string | null }
 
@@ -46,18 +48,17 @@ export default async function HomePage() {
   const supabase = createPublicClient()
   const today = storeToday()
   const season = activeSeason(today)
-  const collection = collectionBanner(today, season)
-  const bannerProductIds = [
-    ...(season?.season.art ?? []).map(a => a.productId),
-    ...(collection?.prints ?? []).map(p => p.productId),
-  ]
+  const illustrated = illustratedBanner(today, season)
+  const illustratedIds = illustrated?.collection
+    ? illustrated.collection.prints.map(p => p.productId)
+    : illustrated ? bannerProductIds(illustrated.product) : []
 
   const results = await Promise.all([
     supabase.from('products').select(PRODUCT_SELECT).eq('hidden', false).order('created_at', { ascending: false }).limit(8),
     supabase.from('products').select(PRODUCT_SELECT).eq('hidden', false).contains('tags', ['print']).limit(8),
     supabase.from('products').select('tags, product_images!product_images_product_id_fkey (url, position)').eq('hidden', false),
     supabase.from('collections').select('name, slug, tags, thumbnail_url').eq('hidden', false).order('sort_order', { ascending: true }),
-    supabase.from('products').select('id, handle, title').eq('hidden', false).in('id', bannerProductIds),
+    supabase.from('products').select('id, handle, title').eq('hidden', false).in('id', [...(season?.season.art ?? []).map(a => a.productId), ...illustratedIds]),
   ])
   // Throwing keeps the last good copy of the page up instead of caching an empty one
   const failed = results.find(r => r.error)
@@ -71,10 +72,10 @@ export default async function HomePage() {
     return p ? [{ title: p.title.replace(/ Print$/, ''), handle: p.handle, imageUrl: a.image, madeIn: a.madeIn, whiteBorder: a.whiteBorder }] : []
   })
 
-  // ── Collection banner (lib/collection-banners.ts) ──
-  // Takes the season banner's place on its days, as long as all of its prints are for sale.
-  const collectionHandles = (collection?.prints ?? []).flatMap(p => bannerProducts?.find(b => b.id === p.productId)?.handle ?? [])
-  const showCollection = collection && collectionHandles.length === collection.prints.length
+  // ── Illustrated banner (lib/collection-banners.ts and lib/product-banners.ts) ──
+  // Takes the room banner's place on its days, as long as everything in it is for sale.
+  const handles = Object.fromEntries((bannerProducts ?? []).map(p => [p.id, p.handle as string]))
+  const showIllustrated = illustrated && illustratedIds.every(id => handles[id])
 
   const collections = (dbCollections ?? []).map(c => ({
     label: c.name as string,
@@ -104,9 +105,11 @@ export default async function HomePage() {
             visual headline, and it changes with the season. */}
         <h1 className="sr-only">Rocket Boogie Co. Handpainted art designed to make you smile.</h1>
 
-        {/* ── Collection banner, or the seasonal room banner ── */}
-        {showCollection ? (
-          <CollectionBanner banner={collection} handles={collectionHandles} />
+        {/* ── Illustrated banner, or the seasonal room banner ── */}
+        {showIllustrated ? (
+          illustrated.collection
+            ? <CollectionBanner banner={illustrated.collection} handles={illustratedIds.map(id => handles[id])} />
+            : <ProductBanner banner={illustrated.product} handles={handles} note={illustrated.product === season?.season.banner ? deliveryNote(season!) : null} />
         ) : season && seasonArt.length > 0 && (
           <SeasonalBanner
             note={deliveryNote(season)}

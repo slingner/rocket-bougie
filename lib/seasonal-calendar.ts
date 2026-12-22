@@ -11,7 +11,8 @@ import {
   HALLOWEEN_BACKGROUND, JULY_4_BACKGROUND, MOTHERS_DAY_BACKGROUND, NEW_YEAR_BACKGROUND, SPRING_BACKGROUND,
   SUMMER_BACKGROUND, VALENTINES_BACKGROUND, WINTER_BACKGROUND, type BannerBackground,
 } from './banner-backgrounds'
-import { COLLECTION_BANNERS } from './collection-banners'
+import { COLLECTION_BANNERS, type CollectionBannerInfo } from './collection-banners'
+import { PRODUCT_BANNERS, type ProductBannerInfo } from './product-banners'
 
 // Worst-case turnaround from the shipping page (app/shipping/page.tsx): "a couple of extra
 // days" to pack the order, then up to 7 business days in transit. Update both together.
@@ -33,6 +34,33 @@ const addDays = (date: Date, n: number) => new Date(date.getTime() + n * 86_400_
 function nthWeekday(y: number, m: number, weekday: number, n: number) {
   const first = day(y, m, 1)
   return addDays(first, ((weekday - first.getUTCDay() + 7) % 7) + (n - 1) * 7)
+}
+
+// Lunar holidays move every year, so their dates are listed here as [month, day]. After the
+// last year the banners for them stop showing until more years are added.
+const LUNAR_DATES: Record<number, { newYear: [number, number]; midAutumn: [number, number] }> = {
+  2027: { newYear: [2, 6], midAutumn: [9, 15] },
+  2028: { newYear: [1, 26], midAutumn: [10, 3] },
+  2029: { newYear: [2, 13], midAutumn: [9, 22] },
+  2030: { newYear: [2, 3], midAutumn: [9, 12] },
+  2031: { newYear: [1, 23], midAutumn: [10, 1] },
+  2032: { newYear: [2, 11], midAutumn: [9, 19] },
+  2033: { newYear: [1, 31], midAutumn: [9, 8] },
+  2034: { newYear: [2, 19], midAutumn: [9, 27] },
+  2035: { newYear: [2, 8], midAutumn: [9, 16] },
+  2036: { newYear: [1, 28], midAutumn: [10, 4] },
+  2037: { newYear: [2, 15], midAutumn: [9, 24] },
+  2038: { newYear: [2, 4], midAutumn: [9, 13] },
+  2039: { newYear: [1, 24], midAutumn: [10, 2] },
+  2040: { newYear: [2, 12], midAutumn: [9, 20] },
+}
+
+/** The two weeks up to and including a lunar holiday. */
+function lunarWindow(y: number, holiday: 'newYear' | 'midAutumn') {
+  const dates = LUNAR_DATES[y]
+  if (!dates) return null
+  const end = day(y, ...dates[holiday])
+  return { start: addDays(end, -14), end }
 }
 
 /** Last day to order so it arrives the day before `date`, counting only weekdays. */
@@ -68,14 +96,17 @@ interface Season {
   // by this date until the order-by day passes.
   deliverBy?: { label: string; date: (y: number) => Date }
   // When the banner shows for season-year `y`. It may start in the previous calendar
-  // year (winter, New Year). `cutoff` is the order-by day when there is one.
-  window: (y: number, cutoff: Date | null) => { start: Date; end: Date }
+  // year (winter, New Year). Null if the date for that year isn't known.
+  window: (y: number) => { start: Date; end: Date } | null
   // Holidays beat seasons; higher wins when windows overlap.
   priority: number
   // Artwork to show in the frame, in order. Hidden or deleted products are skipped.
   art: Art[]
   // Room photo behind the art.
   background: BannerBackground
+  // Illustrated banner shown in place of the room. The room is the backup if its product is
+  // hidden or deleted.
+  banner?: ProductBannerInfo
 }
 
 // A product and one of its images. Use the flat scan of the art (a portrait print on white,
@@ -85,7 +116,7 @@ interface Season {
 interface Art {
   productId: string
   image: string
-  madeIn: string // how the original was made, for "An original ___, printed in our San Francisco studio."
+  madeIn: string // how the original was made, for "An original ___, printed in the San Francisco Bay Area."
   whiteBorder?: number // extra white around the print, as a fraction of the frame opening
 }
 
@@ -115,8 +146,8 @@ const SEASONS: Season[] = [
     key: 'christmas',
     name: 'Christmas',
     deliverBy: { label: 'Christmas', date: y => day(y, 12, 25) },
-    // Right after Halloween through the order-by day; winter takes over after that.
-    window: (y, cutoff) => ({ start: day(y, 11, 1), end: cutoff! }),
+    // Right after Halloween through Christmas Day.
+    window: y => ({ start: day(y, 11, 1), end: day(y, 12, 25) }),
     priority: 2,
     art: [CATS_IN_PARIS, LIBRARY_CAT],
     background: CHRISTMAS_BACKGROUND,
@@ -133,10 +164,11 @@ const SEASONS: Season[] = [
     key: 'valentines',
     name: "Valentine's Day",
     deliverBy: { label: "Valentine's Day", date: y => day(y, 2, 14) },
-    window: (y, cutoff) => ({ start: day(y, 1, 10), end: cutoff! }),
+    window: y => ({ start: day(y, 1, 10), end: day(y, 2, 14) }),
     priority: 2,
     art: [SLEEPY_BUNS],
     background: VALENTINES_BACKGROUND,
+    banner: PRODUCT_BANNERS.heart,
   },
   {
     key: 'groundhog-day',
@@ -147,22 +179,48 @@ const SEASONS: Season[] = [
     background: GROUNDHOG_DAY_BACKGROUND,
   },
   {
+    key: 'lunar-new-year',
+    name: 'Lunar New Year',
+    // When it lands after Valentine's Day, wait until Valentine's Day is over.
+    window: y => {
+      const window = lunarWindow(y, 'newYear')
+      const valentines = day(y, 2, 14)
+      return window && window.end > valentines ? { start: addDays(valentines, 1), end: window.end } : window
+    },
+    priority: 4,
+    art: [DIM_SUM, BAKED_GOODS],
+    background: WINTER_BACKGROUND,
+    banner: PRODUCT_BANNERS['lunar-new-year'],
+  },
+  {
     key: 'mothers-day',
     name: "Mother's Day",
     deliverBy: { label: "Mother's Day", date: y => nthWeekday(y, 5, 0, 2) },
-    window: (y, cutoff) => ({ start: addDays(nthWeekday(y, 5, 0, 2), -35), end: cutoff! }),
+    window: y => ({ start: addDays(nthWeekday(y, 5, 0, 2), -35), end: nthWeekday(y, 5, 0, 2) }),
     priority: 2,
     art: [POPPY_BUTTERFLY, BAKED_GOODS],
     background: MOTHERS_DAY_BACKGROUND,
+    banner: PRODUCT_BANNERS.mom,
+  },
+  {
+    key: 'aapi-heritage-month',
+    name: 'AAPI Heritage Month',
+    // May, once Mother's Day is over.
+    window: y => ({ start: addDays(nthWeekday(y, 5, 0, 2), 1), end: day(y, 5, 31) }),
+    priority: 3,
+    art: [DIM_SUM, BAKED_GOODS],
+    background: SPRING_BACKGROUND,
+    banner: PRODUCT_BANNERS['dim-sum-pack'],
   },
   {
     key: 'fathers-day',
     name: "Father's Day",
     deliverBy: { label: "Father's Day", date: y => nthWeekday(y, 6, 0, 3) },
-    window: (y, cutoff) => ({ start: addDays(nthWeekday(y, 6, 0, 3), -35), end: cutoff! }),
+    window: y => ({ start: addDays(nthWeekday(y, 6, 0, 3), -35), end: nthWeekday(y, 6, 0, 3) }),
     priority: 2,
     art: [YOSEMITE_BEARS, RIVER_OTTERS],
     background: FATHERS_DAY_BACKGROUND,
+    banner: PRODUCT_BANNERS['muir-woods'],
   },
   {
     key: 'july-4',
@@ -173,9 +231,18 @@ const SEASONS: Season[] = [
     background: JULY_4_BACKGROUND,
   },
   {
+    key: 'mid-autumn',
+    name: 'Mid-Autumn Festival',
+    window: y => lunarWindow(y, 'midAutumn'),
+    priority: 3,
+    art: [HAPPY_MOON],
+    background: FALL_BACKGROUND,
+    banner: PRODUCT_BANNERS['moon-rabbit'],
+  },
+  {
     key: 'halloween',
     name: 'Halloween',
-    // People decorate for it, so delivery matters — but the theme runs all of October.
+    // People decorate for it, so delivery matters.
     deliverBy: { label: 'Halloween', date: y => day(y, 10, 31) },
     window: y => ({ start: day(y, 9, 22), end: day(y, 10, 31) }),
     priority: 2,
@@ -199,6 +266,7 @@ const SEASONS: Season[] = [
     priority: 1,
     art: [POPPY_BUTTERFLY, BAKED_GOODS],
     background: SPRING_BACKGROUND,
+    banner: PRODUCT_BANNERS.poppy,
   },
   {
     key: 'summer',
@@ -207,6 +275,7 @@ const SEASONS: Season[] = [
     priority: 1,
     art: [SEA_CHANGE, BIG_SUR, HAPPY_SUN],
     background: SUMMER_BACKGROUND,
+    banner: PRODUCT_BANNERS['cali-bear'],
   },
   {
     key: 'fall',
@@ -233,8 +302,8 @@ export function activeSeason(today: Date): ActiveSeason | null {
     // Next year's occurrence covers windows that start in December (winter, New Year).
     for (const year of [y, y + 1]) {
       const cutoff = season.deliverBy ? orderByDate(season.deliverBy.date(year)) : null
-      const { start, end } = season.window(year, cutoff)
-      if (today < start || today > end) continue
+      const window = season.window(year)
+      if (!window || today < window.start || today > window.end) continue
       if (best && best.season.priority >= season.priority) continue
       best = { season, orderBy: cutoff && today <= cutoff ? cutoff : null }
     }
@@ -242,17 +311,29 @@ export function activeSeason(today: Date): ActiveSeason | null {
   return best
 }
 
-const COLLECTION_DAYS = 3
+// The banners that take turns when no holiday is on. Collections are groups of prints, and
+// the rest are single products and sticker packs.
+type Illustrated = { collection: CollectionBannerInfo; product?: never } | { product: ProductBannerInfo; collection?: never }
+
+const [DIM_SUM_BANNER, SUN_MOON_BANNER, CATS_BANNER, CALIFORNIA_BANNER, CITIES_BANNER] = COLLECTION_BANNERS.map(collection => ({ collection }))
+const OFF_TIME_BANNERS: Illustrated[] = [
+  DIM_SUM_BANNER, { product: PRODUCT_BANNERS['san-francisco'] }, SUN_MOON_BANNER,
+  { product: PRODUCT_BANNERS['white-rabbit'] }, { product: PRODUCT_BANNERS['muir-woods'] }, CATS_BANNER,
+  { product: PRODUCT_BANNERS['cable-car'] }, CALIFORNIA_BANNER, CITIES_BANNER,
+]
+
+const TURN_DAYS = 3
 
 /**
- * The collection banner to show on `today`, or null to show the holiday or season's own.
- * Holidays always show theirs. The rest of the year, the season's room banner and the
- * collections take turns, changing every few days.
+ * The illustrated banner to show on `today`, or null to show the holiday or season's room.
+ * Holidays always show their own. The rest of the year, the season's banner and the off-time
+ * banners take turns, changing every few days.
  */
-export function collectionBanner(today: Date, active: ActiveSeason | null) {
-  if (active && active.season.priority > 1) return null
-  const turn = Math.floor(today.getTime() / 86_400_000 / COLLECTION_DAYS)
-  return turn % 2 === 0 ? null : COLLECTION_BANNERS[((turn - 1) / 2) % COLLECTION_BANNERS.length]
+export function illustratedBanner(today: Date, active: ActiveSeason | null): Illustrated | null {
+  const turn = Math.floor(today.getTime() / 86_400_000 / TURN_DAYS)
+  const seasonsTurn = turn % 2 === 0 || (active && active.season.priority > 1)
+  if (!seasonsTurn) return OFF_TIME_BANNERS[((turn - 1) / 2) % OFF_TIME_BANNERS.length]
+  return active?.season.banner ? { product: active.season.banner } : null
 }
 
 export function deliveryNote(active: ActiveSeason) {

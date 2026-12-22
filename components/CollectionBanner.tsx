@@ -147,7 +147,7 @@ export default function CollectionBanner({ banner, handles }: CollectionBannerPr
           )}
           <div className="collection-banner-text">
             <h2>{before}{after && <><em> and </em>{after}</>}</h2>
-            <p>Original art, printed in our San Francisco studio.</p>
+            <p>Original art, printed in the San Francisco Bay Area.</p>
             <div className="collection-banner-links">
               {banner.prints.map((p, i) => (
                 <Link key={p.productId} className="collection-banner-cta" href={`/products/${handles[i]}`}>{p.label} →</Link>
