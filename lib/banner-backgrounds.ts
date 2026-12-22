@@ -24,7 +24,7 @@ export const CHRISTMAS_BACKGROUND: BannerBackground = {
   src: '/banner-christmas.webp',
   width: 1672,
   height: 941,
-  box: { left: 0.1788, top: 0.0797, width: 0.2554, height: 0.6015 },
+  box: { left: 0.1788, top: 0.0797, width: 0.2655, height: 0.6015 },
   // The frame sits close to the top edge, so trim from the bottom (just the drawers).
   desktopFocusY: 0,
   // Clears the lit ceramic houses on the console.
@@ -98,7 +98,7 @@ export const MOTHERS_DAY_BACKGROUND: BannerBackground = {
   src: '/banner-mothers-day.webp',
   width: 1672,
   height: 941,
-  box: { left: 0.2093, top: 0.0670, width: 0.2356, height: 0.5505 },
+  box: { left: 0.2093, top: 0.0670, width: 0.2430, height: 0.5505 },
   desktopFocusY: 0,
   // The bouquet overlaps the frame's bottom-left corner.
   foreground: '/banner-mothers-day-front.webp',
@@ -109,7 +109,7 @@ export const FATHERS_DAY_BACKGROUND: BannerBackground = {
   src: '/banner-fathers-day.webp',
   width: 1672,
   height: 941,
-  box: { left: 0.1681, top: 0.0680, width: 0.2620, height: 0.5739 },
+  box: { left: 0.1681, top: 0.0680, width: 0.2533, height: 0.5739 },
   desktopFocusY: 0,
 }
 
@@ -136,7 +136,7 @@ export const SPRING_BACKGROUND: BannerBackground = {
   src: '/banner-spring.webp',
   width: 1672,
   height: 941,
-  box: { left: 0.2063, top: 0.1031, width: 0.2350, height: 0.5654 },
+  box: { left: 0.2063, top: 0.1031, width: 0.2496, height: 0.5654 },
   desktopFocusY: 0,
 }
 
@@ -145,7 +145,7 @@ export const SUMMER_BACKGROUND: BannerBackground = {
   src: '/banner-summer.webp',
   width: 1672,
   height: 941,
-  box: { left: 0.1645, top: 0.0967, width: 0.2404, height: 0.5866 },
+  box: { left: 0.1645, top: 0.0967, width: 0.2589, height: 0.5866 },
   desktopFocusY: 0,
   // A few palm fronds cross the frame's lower-left edge.
   foreground: '/banner-summer-front.webp',
@@ -165,7 +165,7 @@ export const WINTER_BACKGROUND: BannerBackground = {
   src: '/banner-winter.webp',
   width: 1672,
   height: 941,
-  box: { left: 0.2022, top: 0.0935, width: 0.2494, height: 0.5792 },
+  box: { left: 0.2022, top: 0.0935, width: 0.2557, height: 0.5792 },
   desktopFocusY: 0,
 }
 
@@ -174,7 +174,7 @@ export const JULY_4_BACKGROUND: BannerBackground = {
   src: '/banner-july-4.webp',
   width: 1672,
   height: 941,
-  box: { left: 0.1968, top: 0.0786, width: 0.2344, height: 0.5579 },
+  box: { left: 0.1968, top: 0.0786, width: 0.2463, height: 0.5579 },
   desktopFocusY: 0,
   // Two bottle tops rise in front of the frame's bottom edge.
   foreground: '/banner-july-4-front.webp',
