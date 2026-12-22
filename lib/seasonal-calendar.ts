@@ -11,7 +11,8 @@ import {
   HALLOWEEN_BACKGROUND, JULY_4_BACKGROUND, MOTHERS_DAY_BACKGROUND, NEW_YEAR_BACKGROUND, SPRING_BACKGROUND,
   SUMMER_BACKGROUND, VALENTINES_BACKGROUND, WINTER_BACKGROUND, type BannerBackground,
 } from './banner-backgrounds'
-import { COLLECTION_BANNERS } from './collection-banners'
+import { COLLECTION_BANNERS, type CollectionBannerInfo } from './collection-banners'
+import { PRODUCT_BANNERS, type ProductBannerInfo } from './product-banners'
 
 // Worst-case turnaround from the shipping page (app/shipping/page.tsx): "a couple of extra
 // days" to pack the order, then up to 7 business days in transit. Update both together.
@@ -76,6 +77,9 @@ interface Season {
   art: Art[]
   // Room photo behind the art.
   background: BannerBackground
+  // Illustrated banner shown in place of the room. The room is the backup if its product is
+  // hidden or deleted.
+  banner?: ProductBannerInfo
 }
 
 // A product and one of its images. Use the flat scan of the art (a portrait print on white,
@@ -137,6 +141,7 @@ const SEASONS: Season[] = [
     priority: 2,
     art: [SLEEPY_BUNS],
     background: VALENTINES_BACKGROUND,
+    banner: PRODUCT_BANNERS.heart,
   },
   {
     key: 'groundhog-day',
@@ -154,6 +159,7 @@ const SEASONS: Season[] = [
     priority: 2,
     art: [POPPY_BUTTERFLY, BAKED_GOODS],
     background: MOTHERS_DAY_BACKGROUND,
+    banner: PRODUCT_BANNERS.mom,
   },
   {
     key: 'fathers-day',
@@ -181,6 +187,7 @@ const SEASONS: Season[] = [
     priority: 2,
     art: [HAPPY_MOON, LIBRARY_CAT],
     background: HALLOWEEN_BACKGROUND,
+    banner: PRODUCT_BANNERS.cat,
   },
 
   // ── Seasons (cover the whole year, so there's always something on theme) ──
@@ -207,6 +214,7 @@ const SEASONS: Season[] = [
     priority: 1,
     art: [SEA_CHANGE, BIG_SUR, HAPPY_SUN],
     background: SUMMER_BACKGROUND,
+    banner: PRODUCT_BANNERS.bear,
   },
   {
     key: 'fall',
@@ -215,6 +223,7 @@ const SEASONS: Season[] = [
     priority: 1,
     art: [DIM_SUM, BAKED_GOODS, LIBRARY_CAT],
     background: FALL_BACKGROUND,
+    banner: PRODUCT_BANNERS.hedgehogs,
   },
 ]
 
@@ -242,17 +251,30 @@ export function activeSeason(today: Date): ActiveSeason | null {
   return best
 }
 
-const COLLECTION_DAYS = 3
+// The banners that take turns when no holiday is on. Collections are groups of prints, and
+// the rest are stickers.
+type Illustrated = { collection: CollectionBannerInfo; product?: never } | { product: ProductBannerInfo; collection?: never }
+
+const [DIM_SUM_BANNER, SUN_MOON_BANNER, CATS_BANNER, CALIFORNIA_BANNER, CITIES_BANNER] = COLLECTION_BANNERS.map(collection => ({ collection }))
+const OFF_TIME_BANNERS: Illustrated[] = [
+  DIM_SUM_BANNER, { product: PRODUCT_BANNERS.dogs },
+  SUN_MOON_BANNER, { product: PRODUCT_BANNERS['cable-car'] },
+  CATS_BANNER, { product: PRODUCT_BANNERS.safari },
+  CALIFORNIA_BANNER, CITIES_BANNER,
+]
+
+const TURN_DAYS = 3
 
 /**
- * The collection banner to show on `today`, or null to show the holiday or season's own.
- * Holidays always show theirs. The rest of the year, the season's room banner and the
- * collections take turns, changing every few days.
+ * The illustrated banner to show on `today`, or null to show the holiday or season's room.
+ * Holidays always show their own. The rest of the year, the season's banner and the off-time
+ * banners take turns, changing every few days.
  */
-export function collectionBanner(today: Date, active: ActiveSeason | null) {
-  if (active && active.season.priority > 1) return null
-  const turn = Math.floor(today.getTime() / 86_400_000 / COLLECTION_DAYS)
-  return turn % 2 === 0 ? null : COLLECTION_BANNERS[((turn - 1) / 2) % COLLECTION_BANNERS.length]
+export function illustratedBanner(today: Date, active: ActiveSeason | null): Illustrated | null {
+  const turn = Math.floor(today.getTime() / 86_400_000 / TURN_DAYS)
+  const seasonsTurn = turn % 2 === 0 || (active && active.season.priority > 1)
+  if (!seasonsTurn) return OFF_TIME_BANNERS[((turn - 1) / 2) % OFF_TIME_BANNERS.length]
+  return active?.season.banner ? { product: active.season.banner } : null
 }
 
 export function deliveryNote(active: ActiveSeason) {
