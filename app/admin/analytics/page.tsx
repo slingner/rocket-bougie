@@ -122,6 +122,7 @@ export default async function AnalyticsPage() {
       <section style={{ marginBottom: '2rem' }}>
         <h2
           style={{
+            fontFamily: 'var(--font-sans)',
             fontSize: '0.75rem',
             fontWeight: 600,
             letterSpacing: '0.06em',
@@ -139,6 +140,7 @@ export default async function AnalyticsPage() {
       <section>
         <h2
           style={{
+            fontFamily: 'var(--font-sans)',
             fontSize: '0.75rem',
             fontWeight: 600,
             letterSpacing: '0.06em',

@@ -142,6 +142,7 @@ const headline: React.CSSProperties = {
 }
 
 const sectionHeading: React.CSSProperties = {
+  fontFamily: 'var(--font-sans)',
   fontSize: '0.7rem',
   fontWeight: 600,
   letterSpacing: '0.1em',

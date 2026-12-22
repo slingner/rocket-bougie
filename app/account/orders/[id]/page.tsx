@@ -190,6 +190,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
         <section style={{ marginBottom: '1.5rem' }}>
           <h2
             style={{
+              fontFamily: 'var(--font-sans)',
               fontSize: '0.75rem',
               fontWeight: 600,
               letterSpacing: '0.06em',
@@ -267,6 +268,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
           <section>
             <h2
               style={{
+                fontFamily: 'var(--font-sans)',
                 fontSize: '0.75rem',
                 fontWeight: 600,
                 letterSpacing: '0.06em',
@@ -336,6 +338,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
             <section>
               <h2
                 style={{
+                  fontFamily: 'var(--font-sans)',
                   fontSize: '0.75rem',
                   fontWeight: 600,
                   letterSpacing: '0.06em',

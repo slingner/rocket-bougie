@@ -173,7 +173,8 @@ const SEASONS: Season[] = [
   {
     key: 'groundhog-day',
     name: 'Groundhog Day',
-    window: y => ({ start: day(y, 1, 31), end: day(y, 2, 2) }),
+    // Just the day itself, because people are still ordering for Valentine's Day.
+    window: y => ({ start: day(y, 2, 2), end: day(y, 2, 2) }),
     priority: 3,
     art: [HAPPY_SUN],
     background: GROUNDHOG_DAY_BACKGROUND,
@@ -181,11 +182,17 @@ const SEASONS: Season[] = [
   {
     key: 'lunar-new-year',
     name: 'Lunar New Year',
-    // When it lands after Valentine's Day, wait until Valentine's Day is over.
     window: y => {
       const window = lunarWindow(y, 'newYear')
+      if (!window) return null
+      const { start, end } = window
       const valentines = day(y, 2, 14)
-      return window && window.end > valentines ? { start: addDays(valentines, 1), end: window.end } : window
+      const orderBy = orderByDate(valentines)
+      // After Valentine's Day: wait until it's over.
+      if (end > valentines) return { start: addDays(valentines, 1), end }
+      // Just before it: wait until the last day to order for it, but always show at least 4 days.
+      if (end > orderBy) return { start: new Date(Math.min(+addDays(orderBy, 1), +addDays(end, -3))), end }
+      return { start, end }
     },
     priority: 4,
     art: [DIM_SUM, BAKED_GOODS],

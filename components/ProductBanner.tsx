@@ -14,13 +14,13 @@ interface ProductBannerProps {
 const CSS = `
 .product-banner {
   position: relative; overflow: hidden; width: 100%; aspect-ratio: 2; container-type: inline-size;
-  font-family: var(--font-instrument-sans), sans-serif;
+  font-family: var(--font-sans), sans-serif;
 }
 .product-banner a { color: inherit; text-decoration: none; }
 .product-banner-picture, .product-banner-picture img { position: absolute; inset: 0; width: 100%; height: 100%; }
 .product-banner-text { position: absolute; z-index: 3; display: flex; flex-direction: column; align-items: flex-start; pointer-events: none; }
 .product-banner h2 {
-  font-family: var(--font-instrument-serif), Georgia, serif;
+  font-family: var(--font-serif), Georgia, serif;
   font-weight: 400; font-size: 7.6cqw; line-height: 0.92; letter-spacing: -0.03em; margin: 0; text-wrap: balance;
 }
 .product-banner p { font-size: max(14px, 1.3cqw); line-height: 1.45; margin: 1.6cqw 0 1.7cqw; max-width: 27cqw; text-wrap: balance; }

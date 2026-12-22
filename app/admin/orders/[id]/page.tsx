@@ -118,7 +118,7 @@ export default async function OrderDetailPage({
             padding: '1.25rem 1.5rem',
           }}
         >
-          <h2 style={{ fontSize: '0.8rem', fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase', opacity: 0.4, margin: '0 0 1rem' }}>
+          <h2 style={{ fontFamily: 'var(--font-sans)', fontSize: '0.8rem', fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase', opacity: 0.4, margin: '0 0 1rem' }}>
             Order info
           </h2>
           <dl style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '0.4rem 1rem', fontSize: '0.875rem', margin: 0 }}>
@@ -149,7 +149,7 @@ export default async function OrderDetailPage({
             padding: '1.25rem 1.5rem',
           }}
         >
-          <h2 style={{ fontSize: '0.8rem', fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase', opacity: 0.4, margin: '0 0 1rem' }}>
+          <h2 style={{ fontFamily: 'var(--font-sans)', fontSize: '0.8rem', fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase', opacity: 0.4, margin: '0 0 1rem' }}>
             Ship to
           </h2>
           {order.shipping_name ? (
@@ -170,6 +170,7 @@ export default async function OrderDetailPage({
       <section style={{ marginTop: '1.5rem' }}>
         <h2
           style={{
+            fontFamily: 'var(--font-sans)',
             fontSize: '0.8rem',
             fontWeight: 600,
             letterSpacing: '0.05em',
@@ -243,6 +244,7 @@ export default async function OrderDetailPage({
       <section style={{ marginTop: '1.5rem' }}>
         <h2
           style={{
+            fontFamily: 'var(--font-sans)',
             fontSize: '0.8rem',
             fontWeight: 600,
             letterSpacing: '0.05em',
