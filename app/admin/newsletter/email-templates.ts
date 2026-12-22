@@ -127,7 +127,16 @@ export type TemplateBuildOpts = {
   isPreview?: boolean
 }
 
-export function buildTemplateHtml(templateId: TemplateId, opts: TemplateBuildOpts): string {
+export function buildTemplateHtml(templateId: TemplateId, rawOpts: TemplateBuildOpts): string {
+  // Link to small versions of the photos, never the multi-MB originals. Emails are 600px wide,
+  // so 1200px stays sharp on phones; the admin preview and the narrow split photo need less.
+  const bodyWidth = rawOpts.isPreview ? 640 : 1200
+  const opts: TemplateBuildOpts = {
+    ...rawOpts,
+    imageUrl: rawOpts.imageUrl && sizedImage(rawOpts.imageUrl, templateId === 'split' ? 640 : bodyWidth, rawOpts.siteUrl),
+    bodyContent: rawOpts.bodyContent.replace(/(<img[^>]*? src=")([^"]+)"/g, (_, start, url) => `${start}${sizedImage(url, bodyWidth, rawOpts.siteUrl)}"`),
+  }
+
   switch (templateId) {
     case 'hero':         return heroTemplate(opts)
     case 'editorial':    return editorialTemplate(opts)
@@ -218,7 +227,7 @@ function heroTemplate({ subject, previewText, bodyContent, imageUrl, siteUrl, un
           <tr>
             <td style="background:#f0ebe3;line-height:0;font-size:0;">
               ${imageUrl
-                ? `<img src="${sizedImage(imageUrl, 1200, siteUrl)}" alt="" width="600" style="display:block;width:100%;max-width:600px;height:320px;object-fit:cover;border:none;">`
+                ? `<img src="${imageUrl}" alt="" width="600" style="display:block;width:100%;max-width:600px;height:320px;object-fit:cover;border:none;">`
                 : `<table cellpadding="0" cellspacing="0" border="0" width="100%"><tr><td align="center" style="height:280px;background:linear-gradient(135deg,#ffaaaa 0%,#fac0a8 50%,#f9d4b8 100%);font-family:Georgia,serif;font-size:14px;color:#1a1a1a;opacity:0.6;padding:20px;">← Pick an image above to fill this area</td></tr></table>`
               }
             </td>
@@ -420,7 +429,7 @@ function splitTemplate({ subject, previewText, bodyContent, imageUrl, siteUrl, u
                   <!-- Image column -->
                   <td class="split-image" width="260" valign="top" style="width:260px;line-height:0;font-size:0;">
                     ${imageUrl
-                      ? `<img src="${sizedImage(imageUrl, 640, siteUrl)}" alt="" width="260" style="display:block;width:260px;min-height:300px;object-fit:cover;border:none;">`
+                      ? `<img src="${imageUrl}" alt="" width="260" style="display:block;width:260px;min-height:300px;object-fit:cover;border:none;">`
                       : `<table cellpadding="0" cellspacing="0" border="0" width="260"><tr><td align="center" style="width:260px;height:300px;background:linear-gradient(160deg,#ffaaaa 0%,#fdd5c0 100%);font-family:Georgia,serif;font-size:12px;color:#1a1a1a;padding:20px;vertical-align:middle;">← Pick an image above</td></tr></table>`
                     }
                   </td>

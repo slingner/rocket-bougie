@@ -210,7 +210,7 @@ export async function searchProductImages(query: string) {
 
   const q = supabase
     .from('product_images')
-    .select('url, alt_text, product_id, products!inner(title)')
+    .select('url, alt_text, product_id, products!product_images_product_id_fkey!inner(title)')
     .order('position', { ascending: true })
     .limit(query.trim() ? 48 : 24)
 

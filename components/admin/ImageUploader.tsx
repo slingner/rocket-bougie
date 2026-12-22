@@ -172,7 +172,8 @@ export default function ImageUploader({
 
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={sizedImage(img.url, 256)}
+                  src={sizedImage(img.url, 128)}
+                  loading="lazy"
                   alt={img.alt_text ?? ''}
                   draggable={false}
                   style={{

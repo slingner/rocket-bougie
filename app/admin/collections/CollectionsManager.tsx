@@ -376,7 +376,7 @@ function ThumbnailPicker({ url, onChange }: { url: string; onChange: (url: strin
                     title="Use this photo"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={sizedImage(img.url, 256)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                    <img src={sizedImage(img.url, 128)} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
                   </button>
                 ))}
               </div>
@@ -517,7 +517,7 @@ function Thumb({ url, size }: { url: string | null; size: number }) {
     <div style={{ width: size, height: size, borderRadius: '0.35rem', overflow: 'hidden', flexShrink: 0, background: 'var(--border)' }}>
       {url
         // eslint-disable-next-line @next/next/no-img-element
-        ? <img src={sizedImage(url, 256)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+        ? <img src={sizedImage(url, 128)} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
         : <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: 0.2, fontSize: size * 0.4 }}>□</div>
       }
     </div>

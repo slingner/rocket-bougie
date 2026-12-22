@@ -274,7 +274,7 @@ export default function CampaignComposer({ mode, campaign, subscriberCount }: Pr
           {imageUrl && (
             /* eslint-disable-next-line @next/next/no-img-element */
             <img
-              src={sizedImage(imageUrl, 256)}
+              src={sizedImage(imageUrl, 128)}
               alt="Template image preview"
               style={{ width: 120, height: 80, objectFit: 'cover', borderRadius: '0.375rem', border: '1px solid var(--border)' }}
               onError={e => { (e.target as HTMLImageElement).style.display = 'none' }}

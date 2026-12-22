@@ -205,6 +205,7 @@
 - [x] Sorting the shop by price sorts every product, not only the first 24
 - [x] The product magnifier loads a 1920px image on hover instead of the full original on every product page view
 - [x] Admin thumbnails, order pages, emails and share images use small versions instead of the originals (`lib/image-url.ts`)
+- [x] Newsletter photo picker finds photos again (its query was ambiguous, so it always came back empty), and photos in newsletters link to small versions
 - [x] Product cards and footer links no longer load their pages ahead of a click
 
 ### To do / decide
