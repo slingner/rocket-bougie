@@ -34,50 +34,40 @@ export interface BannerArt {
   title: string
   handle: string
   imageUrl: string
+  madeIn: string // e.g. "watercolor and gouache painting"
 }
 
 interface SeasonalBannerProps {
-  headline: string
-  subhead?: string | null
+  // Order-by date before gift holidays.
+  note?: string | null
   // Auto-advances when there's more than one.
   art: BannerArt[]
   background: BannerBackground
 }
 
+// Reads like the label beside a painting: the print's name, then how it was made.
 function CopyBlock({
-  headline, subhead, current, art, index, onSelect,
+  note, art, index, onSelect,
 }: {
-  headline: string
-  subhead?: string | null
-  current: BannerArt
+  note?: string | null
   art: BannerArt[]
   index: number
   onSelect: (i: number) => void
 }) {
   return (
     <div className="seasonal-banner-copy-inner">
-      <h2 style={{
-        fontFamily: 'var(--font-serif)',
-        fontSize: 'clamp(1.85rem, 4vw, 3.25rem)',
-        fontWeight: 400,
-        letterSpacing: '-0.02em',
-        lineHeight: 1.05,
-        margin: '0 0 0.6rem',
-        color: '#18140F',
-      }}>
-        {headline}
-      </h2>
-      {subhead && (
-        <p style={{ fontSize: '1rem', lineHeight: 1.6, opacity: 0.7, margin: '0 0 1.25rem', color: '#18140F' }}>
-          {subhead}
-        </p>
-      )}
-
-      {/* How it's made, then which print is showing. Only the title crossfades. */}
-      <div className="seasonal-banner-nowplaying">
-        <span className="seasonal-banner-nowplaying-label">Handpainted in watercolor and gouache</span>
-        <span key={current.handle} className="seasonal-banner-nowplaying-title">{current.title}</span>
+      {/* Every print's label sits in the same spot and only the current one shows, so the
+          banner keeps one height while names of different lengths rotate through. */}
+      <div className="seasonal-banner-labels">
+        {art.map((a, i) => (
+          <div key={a.handle} className={`seasonal-banner-label${i === index ? ' active' : ''}`} aria-hidden={i !== index}>
+            <h2>{a.title}</h2>
+            <p>An original {a.madeIn}, printed in our San Francisco studio.</p>
+          </div>
+        ))}
       </div>
+
+      {note && <p className="seasonal-banner-note">{note}</p>}
 
       <span className="seasonal-banner-cta" style={{
         display: 'inline-block',
@@ -87,7 +77,6 @@ function CopyBlock({
         borderBottom: '1px solid currentColor',
         paddingBottom: '0.1rem',
         color: '#18140F',
-        marginTop: '1.1rem',
       }}>
         Shop now →
       </span>
@@ -113,7 +102,7 @@ function CopyBlock({
   )
 }
 
-export default function SeasonalBanner({ headline, subhead, art, background }: SeasonalBannerProps) {
+export default function SeasonalBanner({ note, art, background }: SeasonalBannerProps) {
   const desktop = bannerLayout(background, DESKTOP_RATIO, false)
   const mobile = bannerLayout(background, MOBILE_RATIO, true)
   const [index, setIndex] = useState(0)
@@ -133,7 +122,7 @@ export default function SeasonalBanner({ headline, subhead, art, background }: S
   } as const
 
   return (
-    <Link href={`/products/${current.handle}`} aria-label={headline} style={{ display: 'block', width: '100%', textDecoration: 'none', color: 'inherit' }}>
+    <Link href={`/products/${current.handle}`} aria-label={`Shop the ${current.title} print`} style={{ display: 'block', width: '100%', textDecoration: 'none', color: 'inherit' }}>
       <style>{`
         .seasonal-banner-image {
           position: relative;
@@ -169,35 +158,55 @@ export default function SeasonalBanner({ headline, subhead, art, background }: S
           padding: 0 6% 0 8%;
           max-width: 560px;
         }
-        @keyframes seasonalBannerFadeIn {
-          from { opacity: 0; transform: translateY(6px); }
-          to   { opacity: 1; transform: translateY(0); }
-        }
         .seasonal-banner-art { animation: seasonalBannerArtFade 0.6s ease both; }
         @keyframes seasonalBannerArtFade {
           from { opacity: 0; }
           to   { opacity: 1; }
         }
-        .seasonal-banner-nowplaying {
-          display: flex;
-          flex-direction: column;
-          gap: 0.3rem;
-          margin-top: 1rem;
+        /* The site's --font-serif/--font-sans don't resolve (set on :root, but the fonts are
+           loaded on body), so the banner uses the font variables directly. */
+        .seasonal-banner-copy-inner {
+          font-family: var(--font-instrument-sans), sans-serif;
+          color: #18140F;
         }
-        .seasonal-banner-nowplaying-label {
-          font-size: clamp(0.95rem, 1.3vw, 1.15rem);
-          font-weight: 600;
-          color: #7A5B1E;
+        .seasonal-banner-labels { display: grid; }
+        .seasonal-banner-label {
+          grid-area: 1 / 1;
+          align-self: end;
+          opacity: 0;
+          visibility: hidden;
+        }
+        .seasonal-banner-label.active {
+          opacity: 1;
+          visibility: visible;
+          transition: opacity 0.6s ease;
+        }
+        .seasonal-banner-label h2 {
+          font-family: var(--font-instrument-serif), Georgia, serif;
+          font-size: clamp(2.4rem, 4.6vw, 4rem);
+          font-weight: 400;
+          letter-spacing: -0.02em;
+          line-height: 1.02;
+          margin: 0 0 0.9rem;
           text-wrap: balance;
         }
-        .seasonal-banner-nowplaying-title {
-          display: block;
-          font-size: 1rem;
-          font-weight: 500;
-          color: #18140F;
-          opacity: 0.75;
-          animation: seasonalBannerFadeIn 0.5s ease both;
+        .seasonal-banner-label p {
+          font-size: 1.1rem;
+          line-height: 1.55;
+          opacity: 0.8;
+          max-width: 21rem;
+          margin: 0;
+          text-wrap: balance;
         }
+        .seasonal-banner-note {
+          font-size: 0.95rem;
+          font-weight: 500;
+          line-height: 1.5;
+          color: #7A5B1E;
+          margin: 0.9rem 0 0;
+          text-wrap: balance;
+        }
+        .seasonal-banner-cta { margin-top: 1.4rem; }
         .seasonal-banner-dots {
           display: flex;
           gap: 0.4rem;
@@ -238,17 +247,8 @@ export default function SeasonalBanner({ headline, subhead, art, background }: S
           .seasonal-banner-copy-mobile .seasonal-banner-copy-inner { padding: 0; }
           /* On phones the copy sits on a dark strip under the photo, so it flips to
              light-on-dark text. */
-          .seasonal-banner-copy-mobile h2,
-          .seasonal-banner-copy-mobile .seasonal-banner-nowplaying-title {
-            color: #F5F0E8 !important;
-          }
-          .seasonal-banner-copy-mobile p {
-            color: #F5F0E8 !important;
-            opacity: 0.6 !important;
-          }
-          .seasonal-banner-copy-mobile .seasonal-banner-nowplaying-label {
-            color: #D9A756 !important;
-          }
+          .seasonal-banner-copy-mobile .seasonal-banner-copy-inner { color: #F5F0E8; }
+          .seasonal-banner-copy-mobile .seasonal-banner-note { color: #D9A756; }
           /* CTA becomes a filled pill (thumb-friendly tap target) instead of the
              desktop underline, which only worked as a subtle accent over the photo. */
           .seasonal-banner-copy-mobile .seasonal-banner-cta {
@@ -257,7 +257,6 @@ export default function SeasonalBanner({ headline, subhead, art, background }: S
             color: #18140F !important;
             padding: 0.6rem 1.1rem !important;
             border-radius: 100px !important;
-            margin-top: 1.25rem !important;
           }
           .seasonal-banner-copy-mobile .seasonal-banner-dot::after {
             background: rgba(245,240,232,0.25);
@@ -293,11 +292,11 @@ export default function SeasonalBanner({ headline, subhead, art, background }: S
           <img src={background.foreground} alt="" aria-hidden style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'var(--banner-object-position)', pointerEvents: 'none' }} />
         )}
         <div className="seasonal-banner-copy">
-          <CopyBlock headline={headline} subhead={subhead} current={current} art={art} index={index} onSelect={setIndex} />
+          <CopyBlock note={note} art={art} index={index} onSelect={setIndex} />
         </div>
       </div>
       <div className="seasonal-banner-copy-mobile">
-        <CopyBlock headline={headline} subhead={subhead} current={current} art={art} index={index} onSelect={setIndex} />
+        <CopyBlock note={note} art={art} index={index} onSelect={setIndex} />
       </div>
     </Link>
   )

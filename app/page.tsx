@@ -6,7 +6,7 @@ import Testimonials from '@/components/Testimonials'
 import { createClient } from '@/lib/supabase/server'
 import { toCardVariants } from '@/lib/cardVariants'
 import SeasonalBanner, { type BannerArt } from '@/components/SeasonalBanner'
-import { activeSeason, deliverySubhead, headlineForYear, storeToday } from '@/lib/seasonal-calendar'
+import { activeSeason, deliveryNote, storeToday } from '@/lib/seasonal-calendar'
 
 type RawVariant = { id: string; price: number; option1_name: string | null; option1_value: string | null; option2_value: string | null }
 
@@ -57,7 +57,7 @@ export default async function HomePage() {
   // The season's art, skipping any product that's been hidden or deleted.
   const seasonArt: BannerArt[] = (season?.season.art ?? []).flatMap(a => {
     const p = seasonProducts?.find(p => p.id === a.productId)
-    return p ? [{ title: p.title, handle: p.handle, imageUrl: a.image }] : []
+    return p ? [{ title: p.title.replace(/ Print$/, ''), handle: p.handle, imageUrl: a.image, madeIn: a.madeIn }] : []
   })
 
   const collections = (dbCollections ?? []).map(c => ({
@@ -88,8 +88,7 @@ export default async function HomePage() {
         {/* ── Seasonal room banner ── */}
         {season && seasonArt.length > 0 && (
           <SeasonalBanner
-            headline={headlineForYear(season)}
-            subhead={deliverySubhead(season)}
+            note={deliveryNote(season)}
             art={seasonArt}
             background={season.season.background}
           />
