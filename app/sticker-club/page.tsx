@@ -1,4 +1,6 @@
+import { redirect } from 'next/navigation'
 import Nav from '@/components/Nav'
+import { STICKER_CLUB_ENABLED } from '@/lib/features'
 import SubscribeButton from './SubscribeButton'
 
 export const metadata = {
@@ -22,6 +24,7 @@ const images = [1,2,3,4,5,6,7,8,9].map((n, i) => ({
 }))
 
 export default async function StickerClubPage() {
+  if (!STICKER_CLUB_ENABLED) redirect('/shop?type=stickers')
 
   return (
     <>

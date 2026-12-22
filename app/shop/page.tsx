@@ -4,6 +4,7 @@ import Nav from '@/components/Nav'
 import ProductGrid from '@/components/ProductGrid'
 import ProductCard from '@/components/ProductCard'
 import StickerClubPromo from '@/components/StickerClubPromo'
+import { STICKER_CLUB_ENABLED } from '@/lib/features'
 import ShopControls from '@/components/ShopControls'
 import { toCardVariants } from '@/lib/cardVariants'
 
@@ -338,7 +339,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
               }}
               columns={showCardSidebar ? 'three' : 'four'}
             >
-              {activeType === 'stickers' && (
+              {STICKER_CLUB_ENABLED && activeType === 'stickers' && (
                 <div style={{ marginTop: '3rem' }}>
                   <StickerClubPromo />
                 </div>
