@@ -185,3 +185,29 @@
 - [x] Product catalog feed at `/feeds/pinterest.csv` (one row per variant, live from Supabase)
 - [ ] Add the feed URL as a catalog data source in Pinterest
 - [ ] After deploy: confirm events show up in Pinterest Ads → Conversions, and that Verified Merchant status is restored
+
+## Site Audit (Dec 2026)
+### Fixed
+- [x] Admin server actions now check the admin login themselves. The public `/unsubscribe` page bundled every newsletter admin action (list subscribers, send campaign, etc.), so they could be called without logging in
+- [x] `/api/admin/sticker-club/coupon` now requires the admin login
+- [x] Migration: `shipping_profiles` is read-only for the public (old policy let anyone with the publishable key edit or delete rates)
+- [x] Removed a duplicate `20260308000001` migration file
+- [x] Product pages now have their own SEO title, description, canonical URL and Open Graph image (metadata query was failing on an ambiguous product_images relationship)
+- [x] Homepage and product pages are cached and refresh every 60s instead of rebuilding on every visit; sitemap refreshes hourly
+- [x] Stripe webhook: reads shipping address and subscription period from where newer Stripe API versions put them, uses the shipping name for ship-to, and handles duplicate/retried events without duplicate or stuck orders
+- [x] Checkout rejects zero, negative, or fractional quantities
+- [x] Fixed conditional React hooks in the variant image assigner
+- [x] Product JSON-LD escapes `<`
+- [x] Newsletter unsubscribe links work again (page read the token wrong, so every link said "No unsubscribe token provided")
+- [x] Storefront actions moved to `lib/discount-actions.ts` and `lib/newsletter-actions.ts`, so no admin actions are bundled into public pages
+- [x] Admin changes to products, variants, images, inventory, tags and reviews refresh the cached storefront pages immediately
+
+### To do / decide
+- [ ] Apply `supabase/migrations/20261211000000_shipping_profiles_read_only.sql` to the live database
+- [ ] Check the Stripe webhook endpoint's API version in the Stripe dashboard, and confirm recent orders have shipping addresses
+- [ ] Decide: should checkout block sold-out variants (`inventory_policy = 'deny'` with 0 stock)? It doesn't today, and orders don't reduce inventory
+- [ ] Newsletter signup creates a new Stripe coupon for every new email with no rate limit, and re-subscribes emails that had unsubscribed
+- [ ] Guest-order linking in `/auth/callback` updates `orders` with the user's client; no migration grants users UPDATE on orders, so this likely does nothing (read access by email still works)
+- [ ] Migration files are out of sync with the live database (e.g. `hidden` columns and `discount_codes` / `discount_rules` tables aren't in any migration)
+- [ ] Rename `middleware.ts` to `proxy.ts` (Next.js 16 naming)
+- [ ] Unsubscribe happens on page load (GET). Some email security scanners open links automatically, which could unsubscribe people by accident; a confirm button would prevent that

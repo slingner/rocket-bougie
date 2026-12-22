@@ -3,7 +3,7 @@ import Image from 'next/image'
 import Nav from '@/components/Nav'
 import ProductCard from '@/components/ProductCard'
 import Testimonials from '@/components/Testimonials'
-import { createClient } from '@/lib/supabase/server'
+import { createPublicClient } from '@/lib/supabase/server'
 import { toCardVariants } from '@/lib/cardVariants'
 import SeasonalBanner, { type BannerArt } from '@/components/SeasonalBanner'
 import CollectionBanner from '@/components/CollectionBanner'
@@ -41,7 +41,7 @@ const HERO_URL = 'https://blrwnsdqucoudycjkjfq.supabase.co/storage/v1/object/pub
 const HERO_HEADLINE = 'Handpainted art designed to make you smile.'
 
 export default async function HomePage() {
-  const supabase = await createClient()
+  const supabase = createPublicClient()
   const today = storeToday()
   const season = activeSeason(today)
   const collection = collectionBanner(today, season)

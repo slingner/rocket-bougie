@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useTransition } from 'react'
-import { publicSubscribe } from '@/app/admin/newsletter/actions'
+import { publicSubscribe } from '@/lib/newsletter-actions'
 
 export default function NewsletterForm() {
   const [email, setEmail] = useState('')
