@@ -1,4 +1,4 @@
-import { notFound } from 'next/navigation'
+import { notFound, permanentRedirect } from 'next/navigation'
 import Link from 'next/link'
 import { createPublicClient } from '@/lib/supabase/server'
 import Nav from '@/components/Nav'
@@ -9,6 +9,7 @@ import StarRating from '@/components/StarRating'
 import ProductCard from '@/components/ProductCard'
 import { sizedImage } from '@/lib/image-url'
 import { toCardVariants } from '@/lib/cardVariants'
+import { OLD_PRODUCT_ADDRESSES } from '@/lib/old-product-addresses'
 
 interface ProductPageProps {
   params: Promise<{ handle: string }>
@@ -117,7 +118,19 @@ export default async function ProductPage({ params }: ProductPageProps) {
   // PGRST116 means no such product. Anything else is a database problem: throwing keeps the
   // last good copy of the page up instead of caching a 404.
   if (error && error.code !== 'PGRST116') throw new Error(error.message)
-  if (!product) notFound()
+  if (!product) {
+    const movedId = OLD_PRODUCT_ADDRESSES[handle]
+    if (!movedId) notFound()
+    const { data: moved, error: movedError } = await supabase
+      .from('products')
+      .select('handle')
+      .eq('id', movedId)
+      .eq('hidden', false)
+      .maybeSingle()
+    if (movedError) throw new Error(movedError.message)
+    if (!moved) notFound()
+    permanentRedirect(`/products/${moved.handle}`)
+  }
 
   // Related products: same product_type first, fill with tag overlap
   const { data: sameType } = await supabase
