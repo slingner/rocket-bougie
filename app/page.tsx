@@ -100,6 +100,9 @@ export default async function HomePage() {
     <>
       <Nav />
       <main>
+        {/* The page's main heading, for search engines and screen readers. The banner is the
+            visual headline, and it changes with the season. */}
+        <h1 className="sr-only">Rocket Boogie Co. Handpainted art designed to make you smile.</h1>
 
         {/* ── Collection banner, or the seasonal room banner ── */}
         {showCollection ? (
@@ -111,50 +114,6 @@ export default async function HomePage() {
             background={season.season.background}
           />
         )}
-
-        {/* ── Headline ── */}
-        <section
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '1rem 2rem',
-            padding: '1.75rem 1.5rem',
-            textAlign: 'center',
-          }}
-        >
-          <h1
-            style={{
-              fontFamily: 'var(--font-instrument-serif), Georgia, serif',
-              fontSize: 'clamp(1.5rem, 2.4vw, 2rem)',
-              fontWeight: 400,
-              letterSpacing: '-0.01em',
-              lineHeight: 1.2,
-              margin: 0,
-              textWrap: 'balance',
-            }}
-          >
-            Handpainted art designed to make you smile.
-          </h1>
-          <Link
-            href="/shop"
-            style={{
-              background: 'var(--accent)',
-              border: '1.5px solid var(--accent-border)',
-              color: 'var(--foreground)',
-              padding: '0.65rem 1.5rem',
-              borderRadius: '0.625rem',
-              fontSize: '0.9rem',
-              fontWeight: 600,
-              textDecoration: 'none',
-              transition: 'opacity 0.15s',
-            }}
-            className="hover:opacity-80"
-          >
-            Shop All
-          </Link>
-        </section>
 
         {/* ── Collections ── */}
         <section style={{ background: 'var(--muted)', padding: 'clamp(2.5rem, 5vw, 4rem) 1.5rem' }}>

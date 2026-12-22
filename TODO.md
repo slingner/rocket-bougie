@@ -174,7 +174,7 @@
 - [x] Art picked from the product feed for every holiday/season (prints only, flat art scans, 1–3 per banner)
 - [x] Removed the old admin-edited seasonal hero swap + feature section and `/admin/homepage` — the room banner replaces them
 - [x] 5 illustrated collection banners (`lib/collection-banners.ts`, pictures in `public/collections/`) — take turns with the season's room banner every 3 days when no holiday is on; skipped if any of their prints is hidden
-- [x] Removed the old sticker photo hero; its headline and Shop All button sit in a slim row under the banner
+- [x] Removed the old sticker photo hero, so the banner leads straight into the collections
 - [ ] Drop the now-unused `seasonal_banners` and `homepage_settings` tables
 
 ## Phase 16: Pinterest Conversion Tracking
