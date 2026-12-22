@@ -174,8 +174,8 @@
 - [x] Art picked from the product feed for every holiday/season (prints only, flat art scans, 1–3 per banner)
 - [x] Removed the old admin-edited seasonal hero swap + feature section and `/admin/homepage` — the room banner replaces them
 - [x] 5 illustrated collection banners (`lib/collection-banners.ts`, pictures in `public/collections/`) — take turns with the season's own banner every 3 days when no holiday is on; skipped if any of their prints is hidden
-- [x] Illustrated banners for stickers, cards and mini prints (`lib/product-banners.ts`, pictures in `public/banners/`) — Valentine's Day, Mother's Day, summer and fall use one in place of the room; the cable car takes turns with the collection banners
-- [ ] Build the new AAPI and Bay Area banners once the designs are approved
+- [x] 11 illustrated banners for stickers, cards and prints (`lib/product-banners.ts`, pictures in `public/banners/`) — Lunar New Year, Valentine's Day, Mother's Day, AAPI Heritage Month, Father's Day, the Mid-Autumn Festival, spring and summer use one in place of the room; the San Francisco pack, White Rabbit, River Otters and the cable car take turns with the collection banners
+- [ ] Add lunar holiday dates after 2040 (`LUNAR_DATES` in `lib/seasonal-calendar.ts`)
 - [x] Removed the old sticker photo hero, so the banner leads straight into the collections
 - [ ] Drop the now-unused `seasonal_banners` and `homepage_settings` tables
 

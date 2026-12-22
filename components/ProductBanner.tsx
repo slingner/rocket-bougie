@@ -24,9 +24,8 @@ const CSS = `
   font-weight: 400; font-size: 7.6cqw; line-height: 0.92; letter-spacing: -0.03em; margin: 0; text-wrap: balance;
 }
 .product-banner p { font-size: max(14px, 1.3cqw); line-height: 1.45; margin: 1.6cqw 0 1.7cqw; max-width: 27cqw; text-wrap: balance; }
-.product-banner-links { display: flex; flex-wrap: wrap; gap: 0.6em 1.5em; pointer-events: auto; }
 .product-banner-cta {
-  font-weight: 600; font-size: max(14px, 1.2cqw); white-space: nowrap;
+  pointer-events: auto; font-weight: 600; font-size: max(14px, 1.2cqw); white-space: nowrap;
   border-bottom: 1.5px solid; padding-bottom: 0.12em; transition: opacity 0.2s;
 }
 .product-banner-cta:hover { opacity: 0.65; }
@@ -37,9 +36,22 @@ const CSS = `
 .pb-mom { background: #BFE3EC; color: #2E3A33; }
 .pb-mom .product-banner-text { left: 0; right: 0; top: 39.6cqw; align-items: center; text-align: center; }
 .pb-mom p { margin: 0 0 1.1cqw; max-width: none; }
-.pb-bear { background: #BFE5CB; color: #3B2116; }
-.pb-hedgehogs { background: #011714; color: #FFF1DC; }
-.pb-bear .product-banner-text, .pb-hedgehogs .product-banner-text { left: 6cqw; top: 0; bottom: 0; width: 32cqw; justify-content: center; }
+
+.pb-lunar-new-year { background: #D3261C; color: #FFE9B8; }
+.pb-dim-sum-pack { background: #17806A; color: #FFF4DC; }
+.pb-poppy { background: #F8E3EC; color: #3A2A1C; }
+.pb-cali-bear { background: #8CCFDD; color: #3B2116; }
+.pb-lunar-new-year .product-banner-text, .pb-dim-sum-pack .product-banner-text,
+.pb-poppy .product-banner-text, .pb-cali-bear .product-banner-text { left: 6cqw; top: 6cqw; width: 42cqw; }
+.pb-poppy .product-banner-text, .pb-cali-bear .product-banner-text { width: 31cqw; }
+.pb-white-rabbit { background: #FFD648; color: #1D3F8F; }
+.pb-moon-rabbit { background: #093D82; color: #F3EBB0; }
+.pb-muir-woods { background: #F6E58A; color: #2C2A12; }
+.pb-white-rabbit .product-banner-text, .pb-moon-rabbit .product-banner-text,
+.pb-muir-woods .product-banner-text { left: 6cqw; top: 0; bottom: 0; width: 38cqw; justify-content: center; }
+.pb-san-francisco { background: #8FD6EE; color: #17324A; }
+.pb-san-francisco .product-banner-text { left: 0; right: 0; top: 2cqw; align-items: center; text-align: center; }
+.pb-san-francisco p { margin: 1cqw 0 0.8cqw; max-width: none; }
 
 /* Cutouts: the link sets the place, the picture inside it moves */
 .product-banner-cutout { position: absolute; }
@@ -71,6 +83,8 @@ const CSS = `
   .pb-heart p { margin-top: 0; }
   .pb-mom .product-banner-text { left: 0; width: 100%; top: 124cqw; }
   .pb-mom p { margin: 0 0 2.4cqw; font-size: 14px; max-width: none; }
+  .pb-san-francisco .product-banner-text { align-items: center; }
+  .pb-san-francisco p { margin: 3cqw 0 3.4cqw; max-width: 80cqw; }
   .cutout-cable-car { left: 2cqw; top: 69cqw; width: 97cqw; }
   .pb-cable-car::before { clip-path: polygon(0 76.5%, 100% 91%, 100% 100%, 0 100%); }
   .pb-cable-car::after { clip-path: polygon(0 77.7%, 100% 92.2%, 100% 100%, 0 100%); }
@@ -83,14 +97,14 @@ const CSS = `
 `
 
 export default function ProductBanner({ banner, handles, note }: ProductBannerProps) {
-  const links = banner.links.map(l => ({ label: l.label, href: `/products/${handles[l.productId]}` }))
+  const href = banner.link.href ?? `/products/${handles[banner.link.productId]}`
 
   return (
     <section className={`product-banner pb-${banner.key}`}>
       <style>{CSS}</style>
       {banner.image && (
         // The words have the same link, so this one is only for clicking on the picture
-        <Link className="product-banner-picture" href={links[0].href} tabIndex={-1} aria-hidden>
+        <Link className="product-banner-picture" href={href} tabIndex={-1} aria-hidden>
           <picture>
             <source media="(max-width: 700px)" srcSet={`/banners/${banner.image}-phone.webp`} />
             <img src={`/banners/${banner.image}-desktop.webp`} alt="" />
@@ -105,9 +119,7 @@ export default function ProductBanner({ banner, handles, note }: ProductBannerPr
       <div className="product-banner-text">
         <h2 className={banner.headlineInArt ? 'sr-only' : undefined}>{banner.headline}</h2>
         <p>{note ?? banner.line}</p>
-        <div className="product-banner-links">
-          {links.map(l => <Link key={l.href} className="product-banner-cta" href={l.href}>{l.label} →</Link>)}
-        </div>
+        <Link className="product-banner-cta" href={href}>{banner.link.label} →</Link>
       </div>
     </section>
   )
