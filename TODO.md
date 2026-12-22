@@ -153,7 +153,7 @@
 - [x] Recovery email template — product thumbnails, item list, CTA button, optional discount code
 - [x] Set `ABANDONED_CART_DISCOUNT_CODE` env var to include a promo code in recovery emails
 
-## Phase 15: Seasonal Homepage Banners ✅
+## Phase 15: Seasonal Homepage Banners ✅ (replaced by the seasonal room banner below)
 - [x] `seasonal_banners` DB table — date ranges, hero overrides, feature section fields, priority, active toggle
 - [x] `getActiveBanner()` — checks today's date server-side on every homepage load, no cron needed
 - [x] Dynamic hero — headline, subtext, CTA label + URL swap automatically when a banner is active
@@ -166,6 +166,14 @@
 - [x] 8 matching seasonal collections created (valentines, mothers-day, spring, summer, halloween, thanksgiving, christmas, new-year) — hidden by default until populated
 - [x] `hidden` field on collections — filters from storefront, nav, and shop page; toggle in admin
 - [x] Banner editor shows "Manage collection →" and "Preview in store ↗" links when a collection URL is set
+
+### Seasonal room banner (copied from Color In Film)
+- [x] Automatic holiday/season calendar (`lib/seasonal-calendar.ts`) — 8 holidays + 4 seasons, covers every day of the year, flips at midnight Pacific
+- [x] 12 room photos with empty frames (`public/banner-*.webp`), frame positions in `lib/banner-backgrounds.ts`
+- [x] `SeasonalBanner` at the top of the homepage — product art inside the frame, rotates when there's more than one, "order by" date before gift holidays
+- [x] Art picked from the product feed for every holiday/season (prints only, flat art scans, 1–3 per banner)
+- [x] Removed the old admin-edited seasonal hero swap + feature section and `/admin/homepage` — the room banner replaces them
+- [ ] Drop the now-unused `seasonal_banners` and `homepage_settings` tables
 
 ## Phase 16: Pinterest Conversion Tracking
 - [x] Pinterest Tag (ID 2612684174498) on every page, page visit on each navigation
