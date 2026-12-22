@@ -209,7 +209,7 @@
 - [x] Product cards and footer links no longer load their pages ahead of a click
 
 ### To do / decide
-- [ ] Apply `supabase/migrations/20261211000000_shipping_profiles_read_only.sql` to the live database
+- [x] Apply `supabase/migrations/20261211000000_shipping_profiles_read_only.sql` to the live database
 - [ ] Check the Stripe webhook endpoint's API version in the Stripe dashboard, and confirm recent orders have shipping addresses
 - [ ] Decide: should checkout block sold-out variants (`inventory_policy = 'deny'` with 0 stock)? It doesn't today, and orders don't reduce inventory
 - [ ] Newsletter signup creates a new Stripe coupon for every new email with no rate limit, and re-subscribes emails that had unsubscribed
