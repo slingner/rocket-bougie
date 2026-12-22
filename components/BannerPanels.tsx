@@ -9,31 +9,24 @@ interface Panel {
   image: string
 }
 
-// Paintings side by side with one open wide. Clicking a narrow one slides it open; clicking
-// the open one goes to its print. The banner's text links reach every print too, so this is
-// hidden from keyboards and screen readers.
+// Paintings side by side with one open wide. A narrow one is only a button that slides it
+// open; the link to its print is added once it's open. The banner's text links reach every
+// print too, so this is hidden from keyboards and screen readers.
 export default function BannerPanels({ panels }: { panels: Panel[] }) {
   const [open, setOpen] = useState(0)
 
   return (
     <div className="banner-panels" aria-hidden>
       {panels.map((p, i) => (
-        <Link
-          key={p.handle}
-          href={`/products/${p.handle}`}
-          tabIndex={-1}
-          className={`banner-panel${i === open ? ' open' : ''}`}
-          onClick={e => {
-            if (i === open) return
-            e.preventDefault()
-            setOpen(i)
-          }}
-        >
+        <div key={p.handle} className={`banner-panel${i === open ? ' open' : ''}`}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={p.image} alt="" />
           <span className="banner-panel-label">{p.label}<span className="banner-panel-shop"> →</span></span>
           <span className="banner-panel-plus" />
-        </Link>
+          {i === open
+            ? <Link className="banner-panel-hit" href={`/products/${p.handle}`} tabIndex={-1} />
+            : <button type="button" className="banner-panel-hit" tabIndex={-1} onClick={() => setOpen(i)} />}
+        </div>
       ))}
     </div>
   )

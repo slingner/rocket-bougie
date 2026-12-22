@@ -70,6 +70,11 @@ const CSS = `
 .banner-panel-shop { opacity: 0; transition: opacity 0.4s ease; }
 .banner-panel.open .banner-panel-shop { opacity: 1; }
 .banner-panel-plus { display: none; }
+/* Covers the painting: a button while it's narrow, a link once open. The link waits for the
+   slide to finish, so a double tap doesn't leave the page. */
+.banner-panel-hit { position: absolute; inset: 0; z-index: 2; padding: 0; border: none; background: transparent; cursor: pointer; }
+a.banner-panel-hit { animation: bannerPanelLink 0.8s step-end; }
+@keyframes bannerPanelLink { from { visibility: hidden; } to { visibility: visible; } }
 @media (hover: hover) {
   .banner-panel:not(.open):hover { flex-grow: 1.2; }
 }
