@@ -37,8 +37,6 @@ const PRODUCT_SELECT = `
   product_variants (id, price, option1_name, option1_value, option2_value),
   product_images!product_images_product_id_fkey (id, url, alt_text, position)
 `
-const HERO_URL = 'https://blrwnsdqucoudycjkjfq.supabase.co/storage/v1/object/public/product-images/site/hero.jpg'
-const HERO_HEADLINE = 'Handpainted art designed to make you smile.'
 
 // Serve a cached copy. Admin changes refresh it right away; the hourly rebuild catches direct
 // database edits and changes the banner within an hour of midnight.
@@ -114,117 +112,48 @@ export default async function HomePage() {
           />
         )}
 
-        {/* ── Hero ── */}
+        {/* ── Headline ── */}
         <section
           style={{
-            position: 'relative',
-            width: '100%',
-            height: 'clamp(480px, 72vh, 780px)',
-            overflow: 'hidden',
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '1rem 2rem',
+            padding: '1.75rem 1.5rem',
+            textAlign: 'center',
           }}
         >
-          <Image
-            src={HERO_URL}
-            alt={HERO_HEADLINE}
-            fill
-            priority
-            sizes="100vw"
-            style={{ objectFit: 'cover', objectPosition: 'center', transform: 'scale(1.08)' }}
-          />
-          <div
+          <h1
             style={{
-              position: 'absolute',
-              inset: 0,
-              background: 'linear-gradient(to right, rgba(0,0,0,0.52) 0%, rgba(0,0,0,0.18) 100%)',
-            }}
-          />
-          <div
-            style={{
-              position: 'relative',
-              zIndex: 1,
-              height: '100%',
-              maxWidth: 1400,
-              margin: '0 auto',
-              padding: '0 1.5rem',
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'center',
+              fontFamily: 'var(--font-instrument-serif), Georgia, serif',
+              fontSize: 'clamp(1.5rem, 2.4vw, 2rem)',
+              fontWeight: 400,
+              letterSpacing: '-0.01em',
+              lineHeight: 1.2,
+              margin: 0,
+              textWrap: 'balance',
             }}
           >
-            <p
-              style={{
-                fontSize: '0.75rem',
-                fontWeight: 600,
-                letterSpacing: '0.12em',
-                textTransform: 'uppercase',
-                color: 'rgba(255,255,255,0.6)',
-                margin: '0 0 1.25rem',
-              }}
-            >
-              Handmade in San Francisco
-            </p>
-            <h1
-              style={{
-                fontFamily: 'var(--font-serif)',
-                fontSize: 'clamp(2.75rem, 6vw, 5.5rem)',
-                fontWeight: 400,
-                letterSpacing: '-0.03em',
-                lineHeight: 1.05,
-                color: '#fff',
-                margin: '0 0 1.5rem',
-                maxWidth: 640,
-              }}
-            >
-              {HERO_HEADLINE}
-            </h1>
-            <p
-              style={{
-                fontSize: '1rem',
-                color: 'rgba(255,255,255,0.72)',
-                lineHeight: 1.65,
-                margin: '0 0 2rem',
-                maxWidth: 400,
-              }}
-            >
-              Stickers, prints, and cards created in our studio, using watercolor, gouache, and a whole lot of love.
-            </p>
-            <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-              <Link
-                href="/shop"
-                style={{
-                  background: 'var(--accent)',
-                  border: '1.5px solid var(--accent-border)',
-                  color: 'var(--foreground)',
-                  padding: '0.875rem 2rem',
-                  borderRadius: '0.625rem',
-                  fontSize: '0.95rem',
-                  fontWeight: 600,
-                  textDecoration: 'none',
-                  transition: 'opacity 0.15s',
-                }}
-                className="hover:opacity-80"
-              >
-                Shop All
-              </Link>
-              <Link
-                href="/about"
-                style={{
-                  background: 'rgba(255,255,255,0.15)',
-                  color: '#fff',
-                  padding: '0.875rem 2rem',
-                  borderRadius: '0.625rem',
-                  fontSize: '0.95rem',
-                  fontWeight: 600,
-                  textDecoration: 'none',
-                  transition: 'opacity 0.15s',
-                  backdropFilter: 'blur(8px)',
-                }}
-                className="hover:opacity-80"
-              >
-                Our story
-              </Link>
-            </div>
-          </div>
+            Handpainted art designed to make you smile.
+          </h1>
+          <Link
+            href="/shop"
+            style={{
+              background: 'var(--accent)',
+              border: '1.5px solid var(--accent-border)',
+              color: 'var(--foreground)',
+              padding: '0.65rem 1.5rem',
+              borderRadius: '0.625rem',
+              fontSize: '0.9rem',
+              fontWeight: 600,
+              textDecoration: 'none',
+              transition: 'opacity 0.15s',
+            }}
+            className="hover:opacity-80"
+          >
+            Shop All
+          </Link>
         </section>
 
         {/* ── Collections ── */}
