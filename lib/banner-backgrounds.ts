@@ -91,6 +91,8 @@ export const VALENTINES_BACKGROUND: BannerBackground = {
   box: { left: 0.1699, top: 0.0701, width: 0.2578, height: 0.5898 },
   // The frame sits close to the top edge, so trim from the bottom (just the nightstand).
   desktopFocusY: 0,
+  // The top rose just overlaps the frame opening.
+  foreground: '/banner-valentines-front.webp',
 }
 
 // Sunroom with peonies and a teacup. Frame opening measured by script.
