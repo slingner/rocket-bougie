@@ -11,6 +11,7 @@ import {
   HALLOWEEN_BACKGROUND, JULY_4_BACKGROUND, MOTHERS_DAY_BACKGROUND, NEW_YEAR_BACKGROUND, SPRING_BACKGROUND,
   SUMMER_BACKGROUND, VALENTINES_BACKGROUND, WINTER_BACKGROUND, type BannerBackground,
 } from './banner-backgrounds'
+import { COLLECTION_BANNERS } from './collection-banners'
 
 // Worst-case turnaround from the shipping page (app/shipping/page.tsx): "a couple of extra
 // days" to pack the order, then up to 7 business days in transit. Update both together.
@@ -239,6 +240,19 @@ export function activeSeason(today: Date): ActiveSeason | null {
     }
   }
   return best
+}
+
+const COLLECTION_DAYS = 3
+
+/**
+ * The collection banner to show on `today`, or null to show the holiday or season's own.
+ * Holidays always show theirs. The rest of the year, the season's room banner and the
+ * collections take turns, changing every few days.
+ */
+export function collectionBanner(today: Date, active: ActiveSeason | null) {
+  if (active && active.season.priority > 1) return null
+  const turn = Math.floor(today.getTime() / 86_400_000 / COLLECTION_DAYS)
+  return turn % 2 === 0 ? null : COLLECTION_BANNERS[((turn - 1) / 2) % COLLECTION_BANNERS.length]
 }
 
 export function deliveryNote(active: ActiveSeason) {

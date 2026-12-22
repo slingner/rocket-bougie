@@ -6,7 +6,8 @@ import Testimonials from '@/components/Testimonials'
 import { createClient } from '@/lib/supabase/server'
 import { toCardVariants } from '@/lib/cardVariants'
 import SeasonalBanner, { type BannerArt } from '@/components/SeasonalBanner'
-import { activeSeason, deliveryNote, storeToday } from '@/lib/seasonal-calendar'
+import CollectionBanner from '@/components/CollectionBanner'
+import { activeSeason, collectionBanner, deliveryNote, storeToday } from '@/lib/seasonal-calendar'
 
 type RawVariant = { id: string; price: number; option1_name: string | null; option1_value: string | null; option2_value: string | null }
 
@@ -41,24 +42,33 @@ const HERO_HEADLINE = 'Handpainted art designed to make you smile.'
 
 export default async function HomePage() {
   const supabase = await createClient()
-  const season = activeSeason(storeToday())
+  const today = storeToday()
+  const season = activeSeason(today)
+  const collection = collectionBanner(today, season)
+  const bannerProductIds = [
+    ...(season?.season.art ?? []).map(a => a.productId),
+    ...(collection?.prints ?? []).map(p => p.productId),
+  ]
 
-  const [{ data: products }, { data: printData }, { data: coverProducts }, { data: dbCollections }, { data: seasonProducts }] = await Promise.all([
+  const [{ data: products }, { data: printData }, { data: coverProducts }, { data: dbCollections }, { data: bannerProducts }] = await Promise.all([
     supabase.from('products').select(PRODUCT_SELECT).eq('hidden', false).order('created_at', { ascending: false }).limit(8),
     supabase.from('products').select(PRODUCT_SELECT).eq('hidden', false).contains('tags', ['print']).limit(8),
     supabase.from('products').select('tags, product_images!product_images_product_id_fkey (url, position)').eq('hidden', false),
     supabase.from('collections').select('name, slug, tags, thumbnail_url').eq('hidden', false).order('sort_order', { ascending: true }),
-    season
-      ? supabase.from('products').select('id, handle, title').eq('hidden', false).in('id', season.season.art.map(a => a.productId))
-      : Promise.resolve({ data: [] }),
+    supabase.from('products').select('id, handle, title').eq('hidden', false).in('id', bannerProductIds),
   ])
 
   // ── Seasonal room banner (lib/seasonal-calendar.ts) ──
   // The season's art, skipping any product that's been hidden or deleted.
   const seasonArt: BannerArt[] = (season?.season.art ?? []).flatMap(a => {
-    const p = seasonProducts?.find(p => p.id === a.productId)
+    const p = bannerProducts?.find(p => p.id === a.productId)
     return p ? [{ title: p.title.replace(/ Print$/, ''), handle: p.handle, imageUrl: a.image, madeIn: a.madeIn, whiteBorder: a.whiteBorder }] : []
   })
+
+  // ── Collection banner (lib/collection-banners.ts) ──
+  // Takes the season banner's place on its days, as long as all of its prints are for sale.
+  const collectionHandles = (collection?.prints ?? []).flatMap(p => bannerProducts?.find(b => b.id === p.productId)?.handle ?? [])
+  const showCollection = collection && collectionHandles.length === collection.prints.length
 
   const collections = (dbCollections ?? []).map(c => ({
     label: c.name as string,
@@ -85,8 +95,10 @@ export default async function HomePage() {
       <Nav />
       <main>
 
-        {/* ── Seasonal room banner ── */}
-        {season && seasonArt.length > 0 && (
+        {/* ── Collection banner, or the seasonal room banner ── */}
+        {showCollection ? (
+          <CollectionBanner banner={collection} handles={collectionHandles} />
+        ) : season && seasonArt.length > 0 && (
           <SeasonalBanner
             note={deliveryNote(season)}
             art={seasonArt}
