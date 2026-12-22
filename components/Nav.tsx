@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import Image from 'next/image'
+import logo from '@/assets/logo.webp'
 import { useState, useEffect, useRef } from 'react'
 import { useCart } from '@/lib/cart'
 import { createClient } from '@/lib/supabase/client'
@@ -104,7 +105,7 @@ export default function Nav() {
         {/* Mobile bar */}
         <div className="flex md:hidden items-center justify-between h-16">
           <Link href="/" className="shrink-0" style={{ lineHeight: 0 }}>
-            <Image src="/logo.png" alt="Rocket Boogie Co." width={560} height={312} style={{ height: 44, width: 'auto' }} priority />
+            <Image src={logo} unoptimized alt="Rocket Boogie Co." style={{ height: 44, width: 'auto' }} priority />
           </Link>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
             <Link
@@ -139,7 +140,7 @@ export default function Nav() {
 
           {/* Logo */}
           <Link href="/" className="shrink-0" style={{ lineHeight: 0 }}>
-            <Image src="/logo.png" alt="Rocket Boogie Co." width={560} height={312} style={{ height: 52, width: 'auto' }} priority />
+            <Image src={logo} unoptimized alt="Rocket Boogie Co." style={{ height: 52, width: 'auto' }} priority />
           </Link>
 
           {/* Desktop nav — triggers only, no dropdown panels here */}

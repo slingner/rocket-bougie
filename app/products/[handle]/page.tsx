@@ -419,6 +419,8 @@ export default async function ProductPage({ params }: ProductPageProps) {
                     productId={p.id}
                     variants={toCardVariants(relVariants)}
                     tags={p.tags ?? []}
+                    // All related cards share one row at every screen width
+                    sizes={`(max-width: 1400px) ${Math.round(88 / related.length)}vw, ${Math.round(1280 / related.length)}px`}
                   />
                 )
               })}

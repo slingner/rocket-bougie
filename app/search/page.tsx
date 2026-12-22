@@ -98,6 +98,7 @@ function SuggestionsGrid({ products }: { products: SearchProduct[] }) {
           productId={p.productId}
           variants={p.variants}
           tags={p.tags}
+          sizes="(max-width: 463px) calc(100vw - 48px), (max-width: 680px) 48vw, 285px"
         />
       ))}
     </div>

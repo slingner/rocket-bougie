@@ -111,7 +111,9 @@
 - `rocketboogieco.com` redirects to `rocketboogie.com` via Vercel
 
 ## Temporary / Pending
-- [ ] **Re-enable Next.js image optimization on ProductCard** — remove `unoptimized` prop once Vercel image transformation quota resets (check vercel.com/dashboard/usage). Search codebase for `TEMP:` to find it.
+- [x] Re-enable Next.js image optimization on ProductCard
+- [x] Restore `sizes` on ProductCard (lost in the March quota workaround) so cards stop downloading oversized images, and serve the logo and rocket as pre-sized files that skip the optimizer
+- [ ] Check Vercel image cache reads about a week after the `sizes` fix deploys (vercel.com/dashboard/usage)
 
 ## Post-Launch Performance & Security
 - [x] Submit sitemap in Google Search Console (`https://www.rocketboogie.com/sitemap.xml`)

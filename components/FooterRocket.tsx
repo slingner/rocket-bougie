@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
+import rocket from '@/assets/rocket.webp'
 
 const RW = 96
 const RH = 124
@@ -243,7 +244,7 @@ export default function FooterRocket() {
               <div className="fr-f fr-f-core" />
             </div>
 
-            <Image src="/rbc-milo.png" alt="" width={RW} height={RH} style={{ display: 'block', position: 'relative', zIndex: 1 }} />
+            <Image src={rocket} unoptimized alt="" width={RW} height={RH} style={{ display: 'block', position: 'relative', zIndex: 1 }} />
           </div>
         )}
 
@@ -287,7 +288,7 @@ export default function FooterRocket() {
                 <div className="fr-f fr-f-mid" />
                 <div className="fr-f fr-f-core" />
               </div>
-              <Image src="/rbc-milo.png" alt="" width={RW} height={RH} style={{ display: 'block', position: 'relative', zIndex: 1 }} />
+              <Image src={rocket} unoptimized alt="" width={RW} height={RH} style={{ display: 'block', position: 'relative', zIndex: 1 }} />
             </div>
           </>
         )}

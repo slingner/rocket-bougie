@@ -333,6 +333,7 @@ export default function AboutPage() {
             alt="Scott and Tammy at a Rocket Boogie Co. market booth"
             width={2400}
             height={1600}
+            sizes="(max-width: 1280px) 100vw, 1232px"
             className="ab-booth-img"
             priority
           />
@@ -381,6 +382,7 @@ export default function AboutPage() {
                 alt="Illustrated portrait of Scott and Tammy"
                 width={780}
                 height={780}
+                sizes="300px"
                 className="ab-team-portrait-img"
               />
             </div>

@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import Image from 'next/image'
+import rocket from '@/assets/rocket.webp'
 import Nav from '@/components/Nav'
 
 const RW = 130
@@ -141,7 +142,8 @@ export default function NotFound() {
             </div>
 
             <Image
-              src="/rbc-milo.png"
+              src={rocket}
+              unoptimized
               alt=""
               width={RW}
               height={RH}
