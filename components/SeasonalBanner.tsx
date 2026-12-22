@@ -21,6 +21,13 @@ const BANNER_INSET_SHADOW =
   'linear-gradient(to right, rgba(20,16,10,0.16), rgba(20,16,10,0) 3%), ' +
   'linear-gradient(to bottom, rgba(20,16,10,0.16), rgba(20,16,10,0) 3%)'
 
+// The art scans are square: the print lies on white with a drop shadow, always centered and
+// always this fraction of the square's height. Enlarging the square by 1 / PRINT_HEIGHT makes
+// the print itself fill the frame, and pushes the white, shadow and logo out of sight. (Prints
+// are slightly wider than the frame openings, so a sliver of each side is trimmed.) It's set a
+// touch under the measured 0.777 so no edge of the shadow shows.
+const PRINT_HEIGHT = 0.77
+
 const ROTATE_MS = 4500
 
 export interface BannerArt {
@@ -264,16 +271,21 @@ export default function SeasonalBanner({ headline, subhead, art, background }: S
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={background.src} alt="" aria-hidden style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'var(--banner-object-position)' }} />
         <div style={{ ...box, background: '#fff', overflow: 'hidden' }}>
-          <Image
-            key={current.handle}
-            className="seasonal-banner-art"
-            src={current.imageUrl}
-            alt={current.title}
-            fill
-            priority
-            sizes="(max-width: 700px) 60vw, 30vw"
-            style={{ objectFit: 'cover' }}
-          />
+          <div style={{
+            position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%, -50%)',
+            height: `${100 / PRINT_HEIGHT}%`, aspectRatio: 1,
+          }}>
+            <Image
+              key={current.handle}
+              className="seasonal-banner-art"
+              src={current.imageUrl}
+              alt={current.title}
+              fill
+              priority
+              sizes="(max-width: 700px) 110vw, 45vw"
+              style={{ objectFit: 'cover' }}
+            />
+          </div>
         </div>
         <div aria-hidden style={{ ...box, background: BANNER_INSET_SHADOW, pointerEvents: 'none' }} />
         {background.foreground && (

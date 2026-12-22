@@ -79,10 +79,10 @@ interface Season {
   background: BannerBackground
 }
 
-// A product and one of its images. Use the flat scan of the art (art on white, logo in the
-// corner) — not a photo of the print on a wall. Prints only: cards and stickers don't
-// belong in a frame. The frame is portrait and crops the sides of the square scan, which
-// also trims off the logo, so landscape art doesn't fit.
+// A product and one of its images. Use the flat scan of the art (a portrait print on white,
+// logo in the corner), not a photo of the print on a wall. SeasonalBanner crops the scan to
+// the print itself, so the scan has to use that standard template. Prints only: cards and
+// stickers don't belong in a frame, and landscape art doesn't fit.
 interface Art {
   productId: string
   image: string

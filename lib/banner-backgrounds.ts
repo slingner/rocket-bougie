@@ -40,7 +40,12 @@ const pct = (n: number) => `${(n * 100).toFixed(2)}%`
  */
 export function bannerLayout(bg: BannerBackground, ratio: number, mobile: boolean) {
   const photoRatio = bg.width / bg.height
-  let { left, top, width, height } = bg.box
+  // Run the art slightly past the measured opening, in photo pixels, to cover the pale lip
+  // around it. Otherwise dark art shows a thin white line at the frame's edge.
+  let left = bg.box.left - 2 / bg.width
+  let top = bg.box.top - 2 / bg.height
+  let width = bg.box.width + 3.5 / bg.width
+  let height = bg.box.height + 3.5 / bg.height
   let focusX = 0.5
   const focusY = mobile ? 0.5 : bg.desktopFocusY ?? 0.5
 
