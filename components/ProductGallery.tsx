@@ -47,8 +47,8 @@ export default function ProductGallery({ images, title, videoUrl }: ProductGalle
     if (idx !== -1) setActiveIndex(videoUrl ? idx + 1 : idx)
   }, [jumpToId, images, videoUrl])
 
-  // Full-res image ref for the loupe canvas (loaded with crossOrigin so canvas isn't tainted).
-  const imgRef = useRef<HTMLImageElement | null>(null)
+  // Full-res image for the loupe canvas (loaded with crossOrigin so canvas isn't tainted).
+  const [loadedRes, setLoadedRes] = useState<{ url: string; img: HTMLImageElement } | null>(null)
   const loupeCanvasRef = useRef<HTMLCanvasElement | null>(null)
 
   // Loupe mouse tracking
@@ -65,14 +65,20 @@ export default function ProductGallery({ images, title, videoUrl }: ProductGalle
   const imageIndex    = videoUrl ? activeIndex - 1 : activeIndex
   const activeImage   = !isVideoActive ? images[imageIndex] : null
 
-  // Load full-res image for loupe whenever the active image changes.
+  const fullRes       = loadedRes && loadedRes.url === activeImage?.url ? loadedRes.img : null
+
+  // Load full-res image for loupe whenever the active image changes. The originals are
+  // large and the loupe needs a mouse, so touch-only devices skip the download.
   useEffect(() => {
-    imgRef.current = null
     if (!activeImage) return
+    if (!window.matchMedia('(any-hover: hover)').matches) return
+    const { url } = activeImage
+    let cancelled = false
     const img = new window.Image()
     img.crossOrigin = 'anonymous'
-    img.onload = () => { imgRef.current = img }
-    img.src = activeImage.url
+    img.onload = () => { if (!cancelled) setLoadedRes({ url, img }) }
+    img.src = url
+    return () => { cancelled = true }
   }, [activeImage?.url])
 
   // Clear loupe when switching images or video.
@@ -90,7 +96,7 @@ export default function ProductGallery({ images, title, videoUrl }: ProductGalle
   // Draw the zoomed view onto the loupe canvas whenever the cursor moves.
   useEffect(() => {
     const canvas = loupeCanvasRef.current
-    const img    = imgRef.current
+    const img    = fullRes
     if (!canvas || !img || !loupe) return
 
     const size = LOUPE_R * 2
@@ -108,7 +114,7 @@ export default function ProductGallery({ images, title, videoUrl }: ProductGalle
     ctx.translate(LOUPE_R / ZOOM - loupe.local.x, LOUPE_R / ZOOM - loupe.local.y)
     ctx.drawImage(img, sx, sy, sw, sh, 0, 0, loupe.w, loupe.h)
     ctx.restore()
-  }, [loupe])
+  }, [loupe, fullRes])
 
   function handleArtMouseEnter() {
     rectRef.current = artRef.current?.getBoundingClientRect() ?? null
@@ -151,7 +157,7 @@ export default function ProductGallery({ images, title, videoUrl }: ProductGalle
           overflow: 'hidden',
           aspectRatio: '1 / 1',
           position: 'relative',
-          cursor: loupe ? 'none' : 'default',
+          cursor: loupe && fullRes ? 'none' : 'default',
         }}
       >
         {isVideoActive ? (
@@ -169,7 +175,7 @@ export default function ProductGallery({ images, title, videoUrl }: ProductGalle
             src={activeImage.url}
             alt={activeImage.alt_text ?? title}
             fill
-            sizes="(max-width: 768px) 100vw, 50vw"
+            sizes="(max-width: 850px) calc(100vw - 48px), (max-width: 1280px) 45vw, 600px"
             priority
             style={{ objectFit: 'cover' }}
           />
@@ -191,7 +197,7 @@ export default function ProductGallery({ images, title, videoUrl }: ProductGalle
       </div>
 
       {/* Loupe overlay */}
-      {loupe && activeImage && (
+      {loupe && fullRes && activeImage && (
         <div style={{
           position: 'fixed',
           left: loupe.client.x - LOUPE_R,

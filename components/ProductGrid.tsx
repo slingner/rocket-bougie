@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import ProductCard from '@/components/ProductCard'
+import ProductCard, { CARD_SIZES } from '@/components/ProductCard'
 import type { CardVariant } from '@/components/AddToCartButton'
 
 type Product = {
@@ -22,6 +22,9 @@ type FilterParams = {
   cardCategory?: string
   sort?: string
 }
+
+// Three wider columns next to the greeting card sidebar
+const THREE_COLUMN_SIZES = '(max-width: 639px) calc(50vw - 36px), (max-width: 1400px) 26vw, 362px'
 
 export default function ProductGrid({
   initialProducts,
@@ -81,7 +84,7 @@ export default function ProductGrid({
     <>
       <div className={gridClass}>
         {products.map((p, i) => (
-          <ProductCard key={p.id} {...p} priority={i < 8} />
+          <ProductCard key={p.id} {...p} priority={i < 8} sizes={columns === 'three' ? THREE_COLUMN_SIZES : CARD_SIZES} />
         ))}
       </div>
 

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
+import rocket from '@/assets/rocket.webp'
 
 // Flame dimensions — sized for the 70×90 rocket display (≈ 0.35× original 200×255)
 const FLAME_BOTTOM = 4
@@ -602,7 +603,8 @@ export default function RocketHero() {
         </div>
 
         <Image
-          src="/rbc-milo.png"
+          src={rocket}
+          unoptimized
           alt=""
           width={RW}
           height={RH}

@@ -6,6 +6,11 @@ import Image from 'next/image'
 import { type CardVariant } from './AddToCartButton'
 import QuickViewModal from './QuickViewModal'
 
+// Tells the browser how wide a card really is, so it downloads a matching image.
+// Without this it assumes full screen width and pulls images several times too big,
+// which burns through Vercel's image cache read quota. Matches the 2/3/4-column grid.
+export const CARD_SIZES = '(max-width: 639px) calc(50vw - 36px), (max-width: 1023px) 30vw, 320px'
+
 interface ProductCardProps {
   handle: string
   title: string
@@ -16,6 +21,7 @@ interface ProductCardProps {
   variants: CardVariant[]
   tags: string[]
   priority?: boolean
+  sizes?: string // override when the card sits in a different grid
 }
 
 export default function ProductCard({
@@ -28,6 +34,7 @@ export default function ProductCard({
   variants,
   tags,
   priority = false,
+  sizes = CARD_SIZES,
 }: ProductCardProps) {
   const href = `/products/${handle}`
   const [quickViewOpen, setQuickViewOpen] = useState(false)
@@ -65,6 +72,7 @@ export default function ProductCard({
             src={imageUrl}
             alt={imageAlt ?? title}
             fill
+            sizes={sizes}
             priority={priority}
             className="group-hover:scale-105"
             style={{ objectFit: 'cover', transition: 'transform 0.4s ease', transform: `scale(${imgScale})` }}

@@ -1,4 +1,5 @@
 import { stripe } from '@/lib/stripe'
+import { STICKER_CLUB_ENABLED } from '@/lib/features'
 
 const STICKER_CLUB_PRICE_CENTS = 900 // $9.00
 const STICKER_CLUB_LOOKUP_KEY = 'sticker-club-monthly-v2'
@@ -30,6 +31,8 @@ async function getStickerClubPrice() {
 }
 
 export async function POST(req: Request) {
+  if (!STICKER_CLUB_ENABLED) return Response.json({ error: 'Sticker Club is not available right now.' }, { status: 404 })
+
   try {
     const price = await getStickerClubPrice()
     const origin = req.headers.get('origin') ?? process.env.NEXT_PUBLIC_SITE_URL!
