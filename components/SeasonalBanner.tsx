@@ -164,10 +164,8 @@ export default function SeasonalBanner({ note, art, background }: SeasonalBanner
           from { opacity: 0; }
           to   { opacity: 1; }
         }
-        /* The site's --font-serif/--font-sans don't resolve (set on :root, but the fonts are
-           loaded on body), so the banner uses the font variables directly. */
         .seasonal-banner-copy-inner {
-          font-family: var(--font-instrument-sans), sans-serif;
+          font-family: var(--font-sans), sans-serif;
           color: #18140F;
         }
         .seasonal-banner-labels { display: grid; }
@@ -183,7 +181,7 @@ export default function SeasonalBanner({ note, art, background }: SeasonalBanner
           transition: opacity 0.6s ease;
         }
         .seasonal-banner-label h2 {
-          font-family: var(--font-instrument-serif), Georgia, serif;
+          font-family: var(--font-serif), Georgia, serif;
           font-size: clamp(2.4rem, 4.6vw, 4rem);
           font-weight: 400;
           letter-spacing: -0.02em;

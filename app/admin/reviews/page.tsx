@@ -196,6 +196,7 @@ function ReviewCard({
 }
 
 const sectionHeading: React.CSSProperties = {
+  fontFamily: 'var(--font-sans)',
   fontSize: '0.75rem',
   fontWeight: 600,
   letterSpacing: '0.06em',

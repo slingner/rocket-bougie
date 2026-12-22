@@ -285,7 +285,7 @@ export default function LabelPurchaser({
 
   return (
     <section style={{ marginTop: '1.5rem' }}>
-      <h2 style={{ fontSize: '0.8rem', fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase', opacity: 0.4, margin: '0 0 0.75rem' }}>
+      <h2 style={{ fontFamily: 'var(--font-sans)', fontSize: '0.8rem', fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase', opacity: 0.4, margin: '0 0 0.75rem' }}>
         Shipping Label
       </h2>
 

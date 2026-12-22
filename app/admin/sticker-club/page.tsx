@@ -39,7 +39,7 @@ export default function StickerClubAdminPage() {
 
   return (
     <div style={{ maxWidth: 560 }}>
-      <h1 style={{ fontSize: '1.5rem', fontWeight: 600, margin: '0 0 0.375rem', letterSpacing: '-0.02em' }}>
+      <h1 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.5rem', fontWeight: 400, margin: '0 0 0.375rem', letterSpacing: '-0.02em' }}>
         Sticker Club
       </h1>
       <p style={{ fontSize: '0.875rem', opacity: 0.5, margin: '0 0 2.5rem' }}>

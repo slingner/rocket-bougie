@@ -624,6 +624,7 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
   return (
     <h2
       style={{
+        fontFamily: 'var(--font-sans)',
         fontSize: '0.75rem',
         fontWeight: 600,
         letterSpacing: '0.06em',

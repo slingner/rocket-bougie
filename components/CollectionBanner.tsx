@@ -13,12 +13,12 @@ interface CollectionBannerProps {
 const CSS = `
 .collection-banner {
   position: relative; overflow: hidden; width: 100%; aspect-ratio: 2; container-type: inline-size;
-  font-family: var(--font-instrument-sans), sans-serif;
+  font-family: var(--font-sans), sans-serif;
 }
 .collection-banner a { color: inherit; text-decoration: none; }
 .collection-banner picture, .collection-banner picture img { position: absolute; inset: 0; width: 100%; height: 100%; }
 .collection-banner h2 {
-  font-family: var(--font-instrument-serif), Georgia, serif;
+  font-family: var(--font-serif), Georgia, serif;
   font-weight: 400; letter-spacing: -0.025em; line-height: 0.95; margin: 0; text-wrap: balance;
 }
 .collection-banner p { font-size: max(14px, 1.2cqw); line-height: 1.5; margin: 1.7cqw 0 2cqw; text-wrap: balance; }
@@ -66,7 +66,7 @@ const CSS = `
 /* Always as wide as an open panel, so the painting is uncovered without moving or stretching */
 .banner-panel img { position: absolute; top: 0; left: 50%; width: var(--open); max-width: none; height: 100%; object-fit: cover; transform: translateX(-50%); }
 .banner-panel::after { content: ''; position: absolute; inset: 72% 0 0; background: linear-gradient(transparent, rgba(16,24,10,0.7)); }
-.banner-panel-label { position: absolute; z-index: 1; left: 1.3cqw; bottom: 1.5cqw; color: #FFF; white-space: nowrap; font-family: var(--font-instrument-serif), Georgia, serif; font-size: 2.15cqw; line-height: 1; }
+.banner-panel-label { position: absolute; z-index: 1; left: 1.3cqw; bottom: 1.5cqw; color: #FFF; white-space: nowrap; font-family: var(--font-serif), Georgia, serif; font-size: 2.15cqw; line-height: 1; }
 .banner-panel-shop { opacity: 0; transition: opacity 0.4s ease; }
 .banner-panel.open .banner-panel-shop { opacity: 1; }
 .banner-panel-plus { display: none; }

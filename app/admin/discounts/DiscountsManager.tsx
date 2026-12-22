@@ -192,7 +192,7 @@ export default function DiscountsManager({
         </button>
       ) : (
         <section style={{ background: 'var(--muted)', borderRadius: '0.875rem', padding: '1.5rem' }}>
-          <h2 style={{ fontSize: '0.8rem', fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase', opacity: 0.4, margin: '0 0 1.25rem' }}>
+          <h2 style={{ fontFamily: 'var(--font-sans)', fontSize: '0.8rem', fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase', opacity: 0.4, margin: '0 0 1.25rem' }}>
             New discount code
           </h2>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
@@ -442,7 +442,7 @@ export default function DiscountsManager({
       )}
       {/* ── Newsletter Welcome ── */}
       <div style={{ marginTop: '3rem' }}>
-        <h2 style={{ fontSize: '0.8rem', fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase', opacity: 0.4, margin: '0 0 1rem' }}>
+        <h2 style={{ fontFamily: 'var(--font-sans)', fontSize: '0.8rem', fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase', opacity: 0.4, margin: '0 0 1rem' }}>
           Newsletter Welcome Discount
         </h2>
 
@@ -512,7 +512,7 @@ export default function DiscountsManager({
 
       {/* ── Volume Deals ── */}
       <div style={{ marginTop: '3rem' }}>
-        <h2 style={{ fontSize: '0.8rem', fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase', opacity: 0.4, margin: '0 0 1rem' }}>
+        <h2 style={{ fontFamily: 'var(--font-sans)', fontSize: '0.8rem', fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase', opacity: 0.4, margin: '0 0 1rem' }}>
           Volume Deals
         </h2>
         <p style={{ fontSize: '0.8rem', opacity: 0.45, margin: '0 0 1.25rem' }}>
@@ -542,7 +542,7 @@ export default function DiscountsManager({
           </button>
         ) : (
           <section style={{ background: 'var(--muted)', borderRadius: '0.875rem', padding: '1.5rem', marginBottom: '1rem' }}>
-            <h3 style={{ fontSize: '0.8rem', fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase', opacity: 0.4, margin: '0 0 1.25rem' }}>
+            <h3 style={{ fontFamily: 'var(--font-sans)', fontSize: '0.8rem', fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase', opacity: 0.4, margin: '0 0 1.25rem' }}>
               New volume deal
             </h3>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
