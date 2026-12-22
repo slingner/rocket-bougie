@@ -73,9 +73,9 @@ function CopyBlock({
         </p>
       )}
 
-      {/* Rotating art indicator — the label stays put, only the title crossfades */}
+      {/* How it's made, then which print is showing. Only the title crossfades. */}
       <div className="seasonal-banner-nowplaying">
-        <span className="seasonal-banner-nowplaying-label">From the studio</span>
+        <span className="seasonal-banner-nowplaying-label">Handpainted in watercolor and gouache</span>
         <span key={current.handle} className="seasonal-banner-nowplaying-title">{current.title}</span>
       </div>
 
@@ -181,22 +181,21 @@ export default function SeasonalBanner({ headline, subhead, art, background }: S
         .seasonal-banner-nowplaying {
           display: flex;
           flex-direction: column;
-          gap: 0.2rem;
+          gap: 0.3rem;
+          margin-top: 1rem;
         }
         .seasonal-banner-nowplaying-label {
-          font-size: 0.65rem;
-          font-weight: 700;
-          letter-spacing: 0.14em;
-          text-transform: uppercase;
-          color: #8A6A2A;
-          opacity: 0.9;
+          font-size: clamp(0.95rem, 1.3vw, 1.15rem);
+          font-weight: 600;
+          color: #7A5B1E;
+          text-wrap: balance;
         }
         .seasonal-banner-nowplaying-title {
           display: block;
-          font-size: 1.1rem;
+          font-size: 1rem;
           font-weight: 500;
           color: #18140F;
-          opacity: 0.85;
+          opacity: 0.75;
           animation: seasonalBannerFadeIn 0.5s ease both;
         }
         .seasonal-banner-dots {
@@ -236,6 +235,7 @@ export default function SeasonalBanner({ headline, subhead, art, background }: S
             background: #18140F;
             padding: 1.6rem 1.5rem 1.75rem;
           }
+          .seasonal-banner-copy-mobile .seasonal-banner-copy-inner { padding: 0; }
           /* On phones the copy sits on a dark strip under the photo, so it flips to
              light-on-dark text. */
           .seasonal-banner-copy-mobile h2,
