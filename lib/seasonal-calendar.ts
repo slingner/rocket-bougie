@@ -85,6 +85,7 @@ interface Art {
   productId: string
   image: string
   madeIn: string // how the original was made, for "An original ___, printed in our San Francisco studio."
+  whiteBorder?: number // extra white around the print, as a fraction of the frame opening
 }
 
 const IMAGES = 'https://blrwnsdqucoudycjkjfq.supabase.co/storage/v1/object/public/product-images/products'
@@ -92,7 +93,8 @@ const art = (productId: string, file: string, madeIn = 'watercolor and gouache p
   ({ productId, image: `${IMAGES}/${productId}/${file}`, madeIn })
 
 const CATS_IN_PARIS = art('1b401340-b91a-4556-b8e5-b2efe74f812c', '1772956749010-po8l5ahci2a.png')
-const LIBRARY_CAT = art('70abca80-1191-4380-9643-156472c7a082', '1772951887592-t81z5ohiaob.png')
+// Painted almost to the edge of the paper, so it needs a little more white inside the frame.
+const LIBRARY_CAT = { ...art('70abca80-1191-4380-9643-156472c7a082', '1772951887592-t81z5ohiaob.png'), whiteBorder: 0.025 }
 const PLANETS = art('d043f6b5-2e6d-456b-a73b-7030621c40e1', '1772944175474-2mro6uas8ox.png')
 const UNICORN_IN_SPACE = art('9a160932-1192-4571-b498-ffbcfc2778ae', '1.jpg')
 const SLEEPY_BUNS = art('1df2f66d-fb04-40b0-b6c1-a2a344a36607', '1773023357126-40fimmgunu5.png', 'artwork')
@@ -103,8 +105,8 @@ const BIG_SUR = art('554e579b-f448-4474-868a-4526a3f0b154', '1772951710169-oo616
 const HAPPY_MOON = art('dbc0cb06-ecc3-48f2-b034-e41265ff5b20', '1.png')
 const SEA_CHANGE = art('79c60e08-f3c4-47e0-9028-01ee1832eecc', '1.png')
 const RIVER_OTTERS = art('d2e96eb3-f725-454e-b406-2eae8cbccadb', '1.jpg')
-const TREES = art('9eedee04-180d-43d8-8c0e-60644afb7d79', '1.png')
-const DEER_FOREST = art('94f5297e-3c55-4c5c-834a-9d676920c959', '1.png')
+const DIM_SUM = art('55ac3445-fa24-43e8-8928-dd151c8bd3e6', '1.png')
+const BAKED_GOODS = art('d697a1ab-f43c-4801-8c12-8fa9b784b1af', '1.png')
 
 const SEASONS: Season[] = [
   // ── Holidays ──
@@ -149,7 +151,7 @@ const SEASONS: Season[] = [
     deliverBy: { label: "Mother's Day", date: y => nthWeekday(y, 5, 0, 2) },
     window: (y, cutoff) => ({ start: addDays(nthWeekday(y, 5, 0, 2), -35), end: cutoff! }),
     priority: 2,
-    art: [POPPY_BUTTERFLY, DEER_FOREST],
+    art: [POPPY_BUTTERFLY, BAKED_GOODS],
     background: MOTHERS_DAY_BACKGROUND,
   },
   {
@@ -194,7 +196,7 @@ const SEASONS: Season[] = [
     name: 'Spring',
     window: y => ({ start: day(y, 3, 1), end: day(y, 5, 31) }),
     priority: 1,
-    art: [POPPY_BUTTERFLY, DEER_FOREST],
+    art: [POPPY_BUTTERFLY, BAKED_GOODS],
     background: SPRING_BACKGROUND,
   },
   {
@@ -210,7 +212,7 @@ const SEASONS: Season[] = [
     name: 'Fall',
     window: y => ({ start: day(y, 9, 1), end: day(y, 11, 30) }),
     priority: 1,
-    art: [RIVER_OTTERS, TREES, LIBRARY_CAT],
+    art: [DIM_SUM, BAKED_GOODS, LIBRARY_CAT],
     background: FALL_BACKGROUND,
   },
 ]

@@ -35,6 +35,7 @@ export interface BannerArt {
   handle: string
   imageUrl: string
   madeIn: string // e.g. "watercolor and gouache painting"
+  whiteBorder?: number // extra white around the print, as a fraction of the frame opening
 }
 
 interface SeasonalBannerProps {
@@ -270,20 +271,22 @@ export default function SeasonalBanner({ note, art, background }: SeasonalBanner
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={background.src} alt="" aria-hidden style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'var(--banner-object-position)' }} />
         <div style={{ ...box, background: '#fff', overflow: 'hidden' }}>
-          <div style={{
-            position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%, -50%)',
-            height: `${100 / PRINT_HEIGHT}%`, aspectRatio: 1,
-          }}>
-            <Image
-              key={current.handle}
-              className="seasonal-banner-art"
-              src={current.imageUrl}
-              alt={current.title}
-              fill
-              priority
-              sizes="(max-width: 700px) 110vw, 45vw"
-              style={{ objectFit: 'cover' }}
-            />
+          <div style={{ position: 'absolute', inset: `${(current.whiteBorder ?? 0) * 100}%`, overflow: 'hidden' }}>
+            <div style={{
+              position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%, -50%)',
+              height: `${100 / PRINT_HEIGHT}%`, aspectRatio: 1,
+            }}>
+              <Image
+                key={current.handle}
+                className="seasonal-banner-art"
+                src={current.imageUrl}
+                alt={current.title}
+                fill
+                priority
+                sizes="(max-width: 700px) 110vw, 45vw"
+                style={{ objectFit: 'cover' }}
+              />
+            </div>
           </div>
         </div>
         <div aria-hidden style={{ ...box, background: BANNER_INSET_SHADOW, pointerEvents: 'none' }} />
