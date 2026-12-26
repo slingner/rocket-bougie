@@ -4,7 +4,7 @@ import { toCardVariants } from '@/lib/cardVariants'
 
 // Product lists for the shop page and its infinite scroll. The shop page reads the URL's
 // filters, so the page itself can't be cached, but these lists can. Admin changes refresh
-// them right away (revalidateStorefront in app/admin/actions.ts).
+// them right away (revalidateStorefront in lib/revalidate.ts).
 const CACHE = { tags: ['shop'], revalidate: 3600 }
 
 export const PAGE_SIZE = 24

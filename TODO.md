@@ -135,11 +135,15 @@
 - [ ] Sync Faire orders into orders dashboard
 
 
-## Phase 12: Etsy Integration
-- [ ] Connect Etsy API (OAuth 2.0 — Etsy v3 API)
-- [ ] Create/update Etsy listings from admin product page (similar to Faire draft button)
-- [ ] Sync title, description, price, images to Etsy listing
-- [ ] Pull Etsy orders into orders dashboard
+## Phase 12: Etsy Integration (in progress)
+- [x] Connect Etsy API (OAuth 2.0 — Etsy v3 API)
+- [x] Create draft Etsy listings from the admin product page, with options, stock and photos
+- [x] Import Etsy listings, link them to products, and sync title, description and prices both ways
+- [x] Audit against Etsy's API docs (Dec 2026)
+- [ ] Run the three Etsy migrations in Supabase (`20260325000000`, `20261226000000`, `20261226000001`)
+- [ ] Set the `ETSY_*` variables in Vercel, connect the shop, and test one draft against the real Etsy account
+- [ ] Sync photos to listings that already exist on Etsy
+- [ ] Pull Etsy orders into orders dashboard (needs the `transactions_r` scope, so the shop has to reconnect)
 - [ ] Show Etsy sync status on product list (like Faire column)
 
 ## Phase 14: GA4 Admin Integration
