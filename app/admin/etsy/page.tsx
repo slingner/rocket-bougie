@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { isEtsyConnected, getActiveListings } from '@/lib/etsy'
 import { etsyPriceToDecimal } from '@/lib/etsy-utils'
 import { decodeEntities } from '@/lib/formatting'
@@ -132,6 +133,30 @@ export default async function EtsyPage({
       {!fetchError && (
         <EtsyManager listings={rows} linkedMap={linkedMap} unlinkedProducts={unlinkedProducts} />
       )}
+
+      <section style={{ marginTop: '3rem' }}>
+        <h2 style={{ fontFamily: 'var(--font-serif)', fontWeight: 400, fontSize: '1.2rem', margin: '0 0 0.35rem' }}>
+          On your site, not linked to Etsy ({unlinkedProducts.length})
+        </h2>
+        <p style={{ fontSize: '0.8rem', opacity: 0.6, margin: '0 0 1rem' }}>
+          If a product is already on Etsy, link it in the table above and it will leave this list. If it isn&apos;t,
+          open it here and use Publish to Etsy to create a draft. Hidden products aren&apos;t shown.
+        </p>
+        <ul style={{ listStyle: 'none', margin: 0, padding: 0, fontSize: '0.875rem' }}>
+          {unlinkedProducts.map(({ id, title }) => (
+            <li key={id} style={{ borderTop: '1px solid var(--border)' }}>
+              <Link
+                href={`/admin/products/${id}`}
+                prefetch={false}
+                style={{ display: 'block', padding: '0.6rem 0', color: 'inherit', textDecoration: 'none' }}
+                className="hover:opacity-60"
+              >
+                {title}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
     </div>
   )
 }
