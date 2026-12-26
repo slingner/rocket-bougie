@@ -12,7 +12,7 @@ export type Review = {
 const INITIAL_COUNT = 4
 
 // Sticker characters peeking over the first row of cards: public/homepage/<name>.webp
-const CHARACTERS = ['ice-cream-bear', 'dancing-poppy', 'giraffe', 'egg-tart']
+const CHARACTERS = ['golden-gate-bridge', 'twin-peaks', 'cable-car', 'egg-tart']
 
 export default function TestimonialsGrid({ reviews }: { reviews: Review[] }) {
   const [expanded, setExpanded] = useState(false)

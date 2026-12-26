@@ -7,6 +7,7 @@ import OurStory from '@/components/OurStory'
 import { createPublicClient } from '@/lib/supabase/server'
 import { toCardVariants } from '@/lib/cardVariants'
 import SeasonalBanner, { type BannerArt } from '@/components/SeasonalBanner'
+import ScrollHint from '@/components/ScrollHint'
 import CollectionBanner from '@/components/CollectionBanner'
 import ProductBanner from '@/components/ProductBanner'
 import { bannerProductIds } from '@/lib/product-banners'
@@ -119,8 +120,10 @@ export default async function HomePage() {
           />
         )}
 
+        <ScrollHint />
+
         {/* ── Collections ── */}
-        <section style={{ background: 'var(--muted)', padding: 'clamp(2.5rem, 5vw, 4rem) 1.5rem' }}>
+        <section id="collections" style={{ scrollMarginTop: 60, background: 'var(--muted)', padding: 'clamp(2.5rem, 5vw, 4rem) 1.5rem' }}>
           <div style={{ maxWidth: 1400, margin: '0 auto' }}>
             <h2
               style={{
