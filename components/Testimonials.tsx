@@ -28,7 +28,7 @@ const CSS = `
 .testimonial-character { position: absolute; left: 50%; bottom: 100%; height: auto; }
 .character-golden-gate-bridge { width: 12rem; transform: translate(-50%, 14%); }
 .character-twin-peaks { width: 14.5rem; transform: translate(-50%, 12%); }
-.character-cable-car { width: 14.5rem; transform: translate(-50%, 14%); }
+.character-cable-car { width: 14.5rem; transform: translate(-50%, 2%); }
 .character-egg-tart { width: 13rem; transform: translate(-50%, 25%); }
 
 .testimonials-more {
