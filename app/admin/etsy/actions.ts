@@ -1,304 +1,326 @@
 'use server'
 
+import { revalidatePath } from 'next/cache'
+import { requireAdmin } from '@/lib/admin-auth'
 import { createAdminClient } from '@/lib/supabase/server'
-import { getListing, updateListing, createListing, updateListingInventory, uploadListingImages, etsyPriceToDecimal } from '@/lib/etsy'
-import { generateEtsyTagsAndMaterials, stripHtml } from '@/lib/etsy-seo'
+import {
+  createDraftListing, getListing, getListingInventory, getProcessingProfiles, getReturnPolicies, getShippingProfiles,
+  updateListing, updateListingInventory, uploadListingImages, MAX_IMAGES,
+} from '@/lib/etsy'
+import {
+  buildEtsyInventory, cleanEtsyTitle, etsyDescriptionToHtml, etsyPriceToDecimal, inventoryWithSitePrices, matchVariants,
+} from '@/lib/etsy-utils'
+import type { EtsyListing, EtsyProcessingProfile, EtsyReturnPolicy, EtsyShippingProfile, SiteVariant } from '@/lib/etsy-utils'
+import { generateEtsyTagsAndMaterials } from '@/lib/etsy-seo'
+import { decodeEntities, stripHtml } from '@/lib/formatting'
+import { revalidateStorefront } from '@/lib/revalidate'
 
+/** `warning` means the main step worked but something smaller didn't. */
+type Result<T = object> = ({ ok: true; warning?: string } & T) | { ok: false; error: string }
 
-// Import an Etsy listing as a new local product
-export async function importEtsyListing(listingId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+const VARIANT_COLUMNS = `id, sku, option1_name, option1_value, option2_name, option2_value,
+  option3_name, option3_value, price, inventory_quantity, inventory_policy`
+
+// Etsy category for each product type (checked against the live API, 2026-03-25)
+const TAXONOMY_BY_TYPE: Record<string, number> = {
+  'Print':         119,  // Art & Collectibles > Prints
+  'Mini Print':    119,
+  'Sticker':       1326, // Paper & Party Supplies > Paper > Stickers, Labels & Tags > Stickers
+  'Sticker Pack':  1326,
+  'Greeting Card': 1261, // Paper & Party Supplies > Paper > Greeting Cards
+}
+
+const messageFrom = (err: unknown) => (err instanceof Error ? err.message : 'Unknown error')
+
+async function getLinkedProduct(productId: string) {
+  const { data, error } = await createAdminClient()
+    .from('products')
+    .select(`id, title, description, etsy_listing_id, product_variants ( ${VARIANT_COLUMNS} )`)
+    .eq('id', productId)
+    .single()
+  if (error) throw new Error('Product not found')
+  if (!data.etsy_listing_id) throw new Error('This product is not linked to an Etsy listing')
+  return { ...data, listingId: data.etsy_listing_id as string, variants: data.product_variants as SiteVariant[] }
+}
+
+/** Copy a listing's photos into our own storage, since the site can only show images from there. */
+async function copyImages(productId: string, listing: EtsyListing): Promise<number> {
+  const db = createAdminClient()
+  const images = [...(listing.images ?? [])].sort((a, b) => a.rank - b.rank)
+
+  const copies = await Promise.allSettled(images.map(async (image, i) => {
+    const resp = await fetch(image.url_fullxfull)
+    if (!resp.ok) throw new Error(`Photo download failed (${resp.status})`)
+    const file = await resp.blob()
+    const path = `products/${productId}/etsy-${i + 1}.${file.type.split('/')[1] || 'jpg'}`
+    const { error } = await db.storage.from('product-images').upload(path, file, {
+      contentType: file.type,
+      cacheControl: '31536000',
+    })
+    if (error) throw new Error(error.message)
+    return {
+      product_id: productId,
+      url: db.storage.from('product-images').getPublicUrl(path).data.publicUrl,
+      position: i + 1,
+      alt_text: image.alt_text || decodeEntities(listing.title),
+    }
+  }))
+
+  const rows = copies.flatMap(copy => (copy.status === 'fulfilled' ? [copy.value] : []))
+  if (rows.length > 0) {
+    const { error } = await db.from('product_images').insert(rows)
+    if (error) return images.length
+  }
+  return images.length - rows.length
+}
+
+/** Import an Etsy listing as a new product. It starts hidden so it can be checked first. */
+export async function importEtsyListing(listingId: string): Promise<Result> {
+  await requireAdmin()
   try {
-    const listing = await getListing(listingId)
     const db = createAdminClient()
+    const { data: existing } = await db.from('products').select('id').eq('etsy_listing_id', listingId).limit(1)
+    if (existing?.length) return { ok: false, error: 'This listing is already imported' }
 
-    // Check if already imported
-    const { data: existing } = await db
-      .from('products')
-      .select('id')
-      .eq('etsy_listing_id', String(listing.listing_id))
-      .single()
+    const [listing, inventory] = await Promise.all([getListing(listingId), getListingInventory(listingId)])
+    const title = decodeEntities(listing.title)
 
-    if (existing) return { ok: false, error: 'This listing is already imported' }
+    const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 80).replace(/^-|-$/g, '')
+    const { data: sameHandle } = await db.from('products').select('id').eq('handle', slug).limit(1)
+    const handle = !slug || sameHandle?.length ? `${slug || 'etsy'}-${listingId}` : slug
 
-    // Build a URL-friendly handle from the title
-    const handle = listing.title
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '')
-      .substring(0, 80)
-
-    // Check handle uniqueness — append listing ID if taken
-    const { data: handleExists } = await db
-      .from('products')
-      .select('id')
-      .eq('handle', handle)
-      .single()
-
-    const finalHandle = handleExists ? `${handle}-${listing.listing_id}` : handle
-
-    const basePrice = listing.price ? etsyPriceToDecimal(listing.price) : 0
-
-    // Create product
     const { data: product, error: productError } = await db
       .from('products')
       .insert({
-        handle: finalHandle,
-        title: listing.title,
-        description: listing.description ?? '',
-        tags: listing.tags ?? [],
-        published: listing.state === 'active',
-        hidden: false,
-        etsy_listing_id: String(listing.listing_id),
+        handle,
+        title,
+        description: etsyDescriptionToHtml(listing.description),
+        hidden: true,
+        etsy_listing_id: listingId,
       })
       .select('id')
       .single()
+    if (productError) return { ok: false, error: productError.message }
 
-    if (productError || !product) {
-      return { ok: false, error: productError?.message ?? 'Failed to create product' }
+    const rows = (inventory?.products ?? []).map(({ sku, property_values, offerings }) => {
+      const options = property_values.map(p => [decodeEntities(p.property_name), decodeEntities(p.values.join(', '))])
+      const [option1 = ['Title', 'Default Title'], option2 = [null, null], option3 = [null, null]] = options
+      const offering = offerings[0]
+      return {
+        product_id: product.id,
+        sku: sku || null,
+        option1_name: option1[0], option1_value: option1[1],
+        option2_name: option2[0], option2_value: option2[1],
+        option3_name: option3[0], option3_value: option3[1],
+        price: etsyPriceToDecimal(offering?.price ?? listing.price),
+        inventory_quantity: offering?.is_enabled ? offering.quantity : 0,
+        inventory_policy: 'deny',
+      }
+    })
+    const { error: variantError } = await db.from('product_variants').insert(rows.length > 0 ? rows : {
+      product_id: product.id,
+      option1_name: 'Title',
+      option1_value: 'Default Title',
+      price: etsyPriceToDecimal(listing.price),
+    })
+    if (variantError) {
+      // Without variants the product can't be sold, so don't leave half of it behind
+      await db.from('products').delete().eq('id', product.id)
+      return { ok: false, error: variantError.message }
     }
 
-    const inventory = listing.inventory
-    const variantRows = inventory?.products?.length
-      ? inventory.products.map((inv) => {
-          const offering = inv.offerings?.[0]
-          const propVal = inv.property_values?.[0]
-          return {
-            product_id: product.id,
-            option1_name: propVal?.property_name ?? null,
-            option1_value: propVal?.values?.[0] ?? null,
-            price: offering ? etsyPriceToDecimal(offering.price) : basePrice,
-            inventory_quantity: offering?.quantity ?? 0,
-            inventory_policy: 'deny',
-            requires_shipping: true,
-            taxable: true,
-          }
-        })
-      : [{
-          product_id: product.id,
-          option1_name: null,
-          option1_value: 'Default Title',
-          price: basePrice,
-          inventory_quantity: listing.quantity ?? 0,
-          inventory_policy: 'deny',
-          requires_shipping: true,
-          taxable: true,
-        }]
-
-    await db.from('product_variants').insert(variantRows)
-
-    // Import images
-    if (listing.images?.length) {
-      const imageRows = listing.images
-        .sort((a, b) => a.rank - b.rank)
-        .map((img, i) => ({
-          product_id: product.id,
-          url: img.url_fullxfull,
-          position: i + 1,
-          alt_text: listing.title,
-        }))
-      await db.from('product_images').insert(imageRows)
-    }
-
-    return { ok: true }
+    const failedImages = await copyImages(product.id, listing)
+    revalidatePath('/admin/products')
+    revalidatePath('/admin/etsy')
+    return { ok: true, warning: failedImages ? `${failedImages} photo(s) could not be copied` : undefined }
   } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : 'Unknown error' }
+    return { ok: false, error: messageFrom(err) }
   }
 }
 
-// Link an existing local product to an Etsy listing
-export async function linkProductToEtsyListing(
-  productId: string,
-  listingId: string
-): Promise<{ ok: true } | { ok: false; error: string }> {
-  try {
-    const db = createAdminClient()
-    const { error } = await db
-      .from('products')
-      .update({ etsy_listing_id: listingId })
-      .eq('id', productId)
+/** Link a product on this site to a listing that already exists on Etsy. */
+export async function linkProductToEtsyListing(productId: string, listingId: string): Promise<Result> {
+  await requireAdmin()
+  const db = createAdminClient()
+  const { data: existing } = await db.from('products').select('title').eq('etsy_listing_id', listingId).neq('id', productId).limit(1)
+  if (existing?.length) return { ok: false, error: `Already linked to ${existing[0].title}` }
 
-    if (error) return { ok: false, error: error.message }
-    return { ok: true }
-  } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : 'Unknown error' }
-  }
+  const { error } = await db.from('products').update({ etsy_listing_id: listingId }).eq('id', productId)
+  if (error) return { ok: false, error: error.message }
+  revalidatePath('/admin/etsy')
+  revalidatePath(`/admin/products/${productId}`)
+  return { ok: true }
 }
 
-// Push local product changes to Etsy
-export async function syncProductToEtsy(
-  productId: string
-): Promise<{ ok: true } | { ok: false; error: string }> {
+/**
+ * Send a product's title, description and prices to its Etsy listing. Tags stay as they are on
+ * Etsy: ours sort products into collections, and Etsy's are search phrases for shoppers.
+ */
+export async function syncProductToEtsy(productId: string): Promise<Result> {
+  await requireAdmin()
   try {
-    const db = createAdminClient()
-
-    const { data: product, error } = await db
-      .from('products')
-      .select('*, product_variants(*)')
-      .eq('id', productId)
-      .single()
-
-    if (error || !product) return { ok: false, error: 'Product not found' }
-    if (!product.etsy_listing_id) return { ok: false, error: 'No Etsy listing linked' }
-
-    const variants = product.product_variants ?? []
-    // Use lowest price across variants
-    const price = variants.length > 0 ? Math.min(...variants.map((v: { price: number }) => v.price)) : null
-
-    await updateListing(product.etsy_listing_id, {
-      title: product.title,
-      description: stripHtml(product.description ?? ''),
-      ...(price !== null ? { price } : {}),
-      tags: (product.tags ?? []).slice(0, ETSY_MAX_TAGS),
+    const { title, description, listingId, variants } = await getLinkedProduct(productId)
+    await updateListing(listingId, {
+      title: cleanEtsyTitle(title),
+      description: stripHtml(description ?? ''),
     })
 
-    return { ok: true }
-  } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : 'Unknown error' }
-  }
-}
-
-// Pull Etsy listing details into a local product (title, description, price, tags)
-export async function pullFromEtsy(
-  productId: string
-): Promise<{ ok: true } | { ok: false; error: string }> {
-  try {
-    const db = createAdminClient()
-
-    const { data: product, error } = await db
-      .from('products')
-      .select('id, etsy_listing_id, product_variants(*)')
-      .eq('id', productId)
-      .single()
-
-    if (error || !product) return { ok: false, error: 'Product not found' }
-    if (!product.etsy_listing_id) return { ok: false, error: 'No Etsy listing linked' }
-
-    const listing = await getListing(product.etsy_listing_id)
-
-    // Update local product
-    await db.from('products').update({
-      title: listing.title,
-      description: listing.description ?? '',
-      tags: listing.tags ?? [],
-    }).eq('id', productId)
-
-    // Update price on variants if it changed
-    const newPrice = listing.price ? etsyPriceToDecimal(listing.price) : null
-    if (newPrice !== null && product.product_variants?.length) {
-      // Only update variants that have a single price (not multi-variant with different prices)
-      const variants = product.product_variants as { id: string; price: number }[]
-      const allSamePrice = variants.every((v) => v.price === variants[0].price)
-      if (allSamePrice) {
-        await db.from('product_variants')
-          .update({ price: newPrice })
-          .eq('product_id', productId)
-      }
+    try {
+      const inventory = await getListingInventory(listingId)
+      if (!inventory?.products.length) throw new Error('Etsy has no inventory for this listing')
+      const update = inventoryWithSitePrices(inventory, variants)
+      if (update) await updateListingInventory(listingId, update)
+    } catch (err) {
+      return { ok: true, warning: `Title and description updated, but not prices: ${messageFrom(err)}` }
     }
-
     return { ok: true }
   } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : 'Unknown error' }
+    return { ok: false, error: messageFrom(err) }
   }
 }
 
-// Create a new Etsy draft listing from a local product
-export async function publishProductToEtsy(
-  productId: string,
-  opts: {
-    shipping_profile_id: number
-    when_made: string
-    taxonomy_id?: number
-    return_policy_id?: number
+/** Replace a product's title, description and prices with the ones on Etsy. */
+export async function pullFromEtsy(productId: string): Promise<Result> {
+  await requireAdmin()
+  try {
+    const { listingId, variants } = await getLinkedProduct(productId)
+    const [listing, inventory] = await Promise.all([getListing(listingId), getListingInventory(listingId)])
+    const db = createAdminClient()
+    const updated_at = new Date().toISOString()
+
+    const { error } = await db.from('products').update({
+      title: decodeEntities(listing.title),
+      description: etsyDescriptionToHtml(listing.description),
+      updated_at,
+    }).eq('id', productId)
+    if (error) return { ok: false, error: error.message }
+
+    const matches = matchVariants(variants, inventory ?? { products: [] })
+    const results = await Promise.all(matches.flatMap(({ variant, product }) => {
+      const offering = product?.offerings[0]
+      if (!offering) return []
+      const price = etsyPriceToDecimal(offering.price)
+      if (price === Number(variant.price)) return []
+      return [db.from('product_variants').update({ price, updated_at }).eq('id', variant.id)]
+    }))
+
+    revalidatePath('/admin/etsy')
+    revalidatePath(`/admin/products/${productId}`)
+    revalidateStorefront()
+
+    const missed = matches.filter(m => !m.product).length + results.filter(r => r.error).length
+    return { ok: true, warning: missed ? `Updated, but ${missed} variant price(s) could not be matched to Etsy` : undefined }
+  } catch (err) {
+    return { ok: false, error: messageFrom(err) }
   }
-): Promise<{ ok: true; listing_id: number; warning?: string } | { ok: false; error: string }> {
+}
+
+/** The shop's own settings to choose from when creating a listing. */
+export async function getEtsyPublishOptions(): Promise<Result<{
+  shippingProfiles: EtsyShippingProfile[]
+  returnPolicies: EtsyReturnPolicy[]
+  processingProfiles: EtsyProcessingProfile[]
+}>> {
+  await requireAdmin()
+  try {
+    const [shippingProfiles, returnPolicies, processingProfiles] = await Promise.all([
+      getShippingProfiles(), getReturnPolicies(), getProcessingProfiles(),
+    ])
+    return { ok: true, shippingProfiles, returnPolicies, processingProfiles }
+  } catch (err) {
+    return { ok: false, error: messageFrom(err) }
+  }
+}
+
+/** Create a draft Etsy listing from a product. It isn't public until it's published on Etsy. */
+export async function publishProductToEtsy(productId: string, opts: {
+  shipping_profile_id: number
+  readiness_state_id: number
+  return_policy_id?: number
+  when_made: string
+  untracked_quantity: number
+}): Promise<Result<{ listing_id: number }>> {
+  await requireAdmin()
   try {
     const db = createAdminClient()
-
     const { data: product, error } = await db
       .from('products')
-      .select('*, product_variants(*)')
+      .select(`
+        title, description, product_type, tags, etsy_listing_id,
+        product_variants ( ${VARIANT_COLUMNS} ),
+        product_images!product_images_product_id_fkey ( url, alt_text, position )
+      `)
       .eq('id', productId)
       .single()
-
-    if (error || !product) return { ok: false, error: `Product not found: ${error?.message ?? ''}` }
-
-    const { data: productImages } = await db
-      .from('product_images')
-      .select('url, position')
-      .eq('product_id', productId)
-      .order('position', { ascending: true })
+    if (error) return { ok: false, error: 'Product not found' }
     if (product.etsy_listing_id) return { ok: false, error: 'Already linked to an Etsy listing' }
 
-    const variants = (product.product_variants ?? []) as {
-      sku?: string | null
-      price: number
-      inventory_quantity?: number | null
-      option1_name?: string | null; option1_value?: string | null
-      option2_name?: string | null; option2_value?: string | null
-      option3_name?: string | null; option3_value?: string | null
-    }[]
-    const price = variants.length > 0 ? Math.min(...variants.map((v) => v.price)) : 0
-    const quantity = variants.reduce((sum, v) => sum + (v.inventory_quantity ?? 0), 0)
+    const taxonomy_id = TAXONOMY_BY_TYPE[product.product_type ?? '']
+    if (!taxonomy_id) {
+      return { ok: false, error: `No Etsy category is set up for the product type "${product.product_type || 'none'}"` }
+    }
 
-    if (!price) return { ok: false, error: 'Product has no price set' }
+    // Check everything we can before creating anything on Etsy
+    const variants = product.product_variants as SiteVariant[]
+    if (variants.length === 0) return { ok: false, error: 'This product has no price' }
+    const inventory = buildEtsyInventory(variants, opts.readiness_state_id, opts.untracked_quantity)
+    const forSale = inventory.products.map(p => p.offerings[0]).filter(o => o.is_enabled)
+    if (forSale.length === 0) return { ok: false, error: 'This product is sold out' }
+    if (forSale.some(o => !(o.price > 0))) return { ok: false, error: 'Every variant needs a price' }
+
+    const description = stripHtml(product.description ?? '')
+    if (!description) return { ok: false, error: 'Etsy needs a description' }
 
     const { tags, materials } = await generateEtsyTagsAndMaterials(
-      product.title,
-      product.product_type ?? '',
-      product.tags ?? [],
-      product.description ?? '',
+      product.title, product.product_type ?? '', product.tags ?? [], description,
     )
-
-    const { listing_id } = await createListing({
-      title: product.title,
-      description: stripHtml(product.description ?? ''),
-      price,
-      quantity: Math.max(quantity, 1),
-      who_made: 'i_did',
+    const { listing_id } = await createDraftListing({
+      title: cleanEtsyTitle(product.title),
+      description,
+      price: Math.min(...forSale.map(o => o.price)),
+      quantity: Math.min(forSale.reduce((sum, o) => sum + o.quantity, 0), 999),
+      taxonomy_id,
       when_made: opts.when_made,
-      taxonomy_id: opts.taxonomy_id,
       shipping_profile_id: opts.shipping_profile_id,
+      readiness_state_id: opts.readiness_state_id,
       return_policy_id: opts.return_policy_id,
       tags,
       materials,
     })
 
-    await updateListingInventory(listing_id, variants)
+    // Save the link right away, so trying again after a problem below can't make a second draft
+    const warnings: string[] = []
+    const { error: linkError } = await db.from('products').update({ etsy_listing_id: String(listing_id) }).eq('id', productId)
+    if (linkError) warnings.push(`the link could not be saved here (${linkError.message})`)
 
-    const images = (productImages ?? []).map((img) => img.url)
-    let imageWarning: string | undefined
-    if (images.length > 0) {
-      try {
-        await uploadListingImages(listing_id, images)
-      } catch (imgErr) {
-        imageWarning = `Listing created (id: ${listing_id}) but images failed to upload: ${imgErr instanceof Error ? imgErr.message : String(imgErr)}`
-        console.error('[etsy] image upload failed:', imgErr)
-      }
+    try {
+      await updateListingInventory(String(listing_id), inventory)
+    } catch (err) {
+      console.error('[etsy] inventory failed:', err)
+      warnings.push(`the options and stock were not added (${messageFrom(err)})`)
     }
 
-    await db.from('products').update({ etsy_listing_id: String(listing_id) }).eq('id', productId)
+    const images = [...product.product_images].sort((a, b) => a.position - b.position)
+    const { failed, firstError } = await uploadListingImages(
+      listing_id,
+      images.map(image => ({ url: image.url, altText: image.alt_text || product.title })),
+    )
+    if (failed) warnings.push(`${failed} photo(s) did not upload (${firstError})`)
+    if (images.length > MAX_IMAGES) warnings.push(`only the first ${MAX_IMAGES} photos were sent`)
 
-    return { ok: true, listing_id, warning: imageWarning }
+    revalidatePath(`/admin/products/${productId}`)
+    return { ok: true, listing_id, warning: warnings.length ? `Draft created, but ${warnings.join(', and ')}.` : undefined }
   } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : 'Unknown error' }
+    return { ok: false, error: messageFrom(err) }
   }
 }
 
-export async function unlinkEtsyListing(productId: string): Promise<void> {
-  const db = createAdminClient()
-  await db.from('products').update({ etsy_listing_id: null }).eq('id', productId)
-}
-
-// Fetch local products without an Etsy listing (for the "link" dropdown)
-export async function getUnlinkedLocalProducts(): Promise<{ id: string; title: string; handle: string }[]> {
-  const db = createAdminClient()
-  const { data } = await db
-    .from('products')
-    .select('id, title, handle')
-    .is('etsy_listing_id', null)
-    .eq('hidden', false)
-    .order('title')
-    .limit(500)
-
-  return data ?? []
+/** Remove the link on this site. The listing on Etsy isn't touched. */
+export async function unlinkEtsyListing(productId: string): Promise<Result> {
+  await requireAdmin()
+  const { error } = await createAdminClient().from('products').update({ etsy_listing_id: null }).eq('id', productId)
+  if (error) return { ok: false, error: error.message }
+  revalidatePath('/admin/etsy')
+  revalidatePath(`/admin/products/${productId}`)
+  return { ok: true }
 }

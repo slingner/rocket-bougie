@@ -6,9 +6,12 @@ import ProductForm from '../ProductForm'
 import FaireSyncButton from '../FaireSyncButton'
 import DeleteProductButton from '../DeleteProductButton'
 import EtsyPublishButton from '../EtsyPublishButton'
-import { getShippingProfiles, getReturnPolicies, isEtsyConnected } from '@/lib/etsy'
+import { isEtsyConnected } from '@/lib/etsy'
 
 export const metadata = { title: 'Edit Product | Admin' }
+
+// Sending photos to Etsy can take longer than the default time limit
+export const maxDuration = 60
 
 export default async function EditProductPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -37,15 +40,8 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
   const [allTags, allTypes, etsyConnected] = await Promise.all([
     getAllTags(),
     getAllTypes(),
-    isEtsyConnected(),
+    isEtsyConnected().catch(() => false), // the editor should still open if this fails
   ])
-
-  const [shippingProfiles, returnPolicies] = etsyConnected
-    ? await Promise.all([
-        getShippingProfiles().catch(() => []),
-        getReturnPolicies().catch(() => []),
-      ])
-    : [[], []]
 
   return (
     <div style={{ maxWidth: 860 }}>
@@ -79,13 +75,7 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
         </Link>
         <FaireSyncButton productId={product.id} linked={!!product.faire_product_id} imageCount={images?.length ?? 0} />
         {etsyConnected && (
-          <EtsyPublishButton
-            productId={product.id}
-            listingId={product.etsy_listing_id ?? null}
-            shippingProfiles={shippingProfiles}
-            returnPolicies={returnPolicies}
-            productType={product.product_type ?? ''}
-          />
+          <EtsyPublishButton productId={product.id} listingId={product.etsy_listing_id} />
         )}
       </div>
 

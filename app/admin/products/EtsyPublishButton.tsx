@@ -1,60 +1,38 @@
 'use client'
 
 import { useState, useTransition } from 'react'
-import { publishProductToEtsy, unlinkEtsyListing } from '@/app/admin/etsy/actions'
-import type { EtsyShippingProfile, EtsyReturnPolicy } from '@/lib/etsy-utils'
+import { getEtsyPublishOptions, publishProductToEtsy, unlinkEtsyListing } from '@/app/admin/etsy/actions'
 
-// Etsy seller taxonomy IDs — verified against live API 2026-03-25
-const TAXONOMY_BY_TYPE: Record<string, number> = {
-  'Print':         119,  // Art & Collectibles > Prints
-  'Mini Print':    119,  // Art & Collectibles > Prints
-  'Sticker':       1326, // Paper & Party Supplies > Paper > Stickers, Labels & Tags > Stickers
-  'Sticker Pack':  1326, // Paper & Party Supplies > Paper > Stickers, Labels & Tags > Stickers
-  'Greeting Card': 1261, // Paper & Party Supplies > Paper > Greeting Cards
-}
+type PublishOptions = Extract<Awaited<ReturnType<typeof getEtsyPublishOptions>>, { ok: true }>
+
+// Etsy's name for this decade ends in the current year (2020_2026 when this was written)
+const THIS_DECADE = `2020_${new Date().getFullYear()}`
 
 const WHEN_MADE_OPTIONS = [
   { value: 'made_to_order', label: 'Made to order' },
-  { value: '2020_2023', label: '2020–2023' },
+  { value: THIS_DECADE, label: THIS_DECADE.replace('_', '–') },
   { value: '2010_2019', label: '2010–2019' },
-  { value: '2004_2009', label: '2004–2009' },
-  { value: 'before_2004', label: 'Before 2004' },
 ]
 
-export default function EtsyPublishButton({
-  productId,
-  listingId,
-  shippingProfiles,
-  returnPolicies,
-  productType,
-}: {
-  productId: string
-  listingId: string | null
-  shippingProfiles: EtsyShippingProfile[]
-  returnPolicies: EtsyReturnPolicy[]
-  productType: string
-}) {
+export default function EtsyPublishButton({ productId, listingId }: { productId: string; listingId: string | null }) {
   const [isPending, startTransition] = useTransition()
   const [showForm, setShowForm] = useState(false)
   const [message, setMessage] = useState('')
-  const [isError, setIsError] = useState(false)
-  const [publishedId, setPublishedId] = useState<number | null>(null)
-  const [unlinked, setUnlinked] = useState(false)
+  const [linkedId, setLinkedId] = useState(listingId)
+  const [options, setOptions] = useState<PublishOptions | null>(null)
 
-  const [shippingProfileId, setShippingProfileId] = useState(
-    shippingProfiles[0]?.shipping_profile_id?.toString() ?? ''
-  )
-  const [returnPolicyId, setReturnPolicyId] = useState(
-    returnPolicies[0]?.return_policy_id?.toString() ?? ''
-  )
+  const [shippingProfileId, setShippingProfileId] = useState('')
+  const [returnPolicyId, setReturnPolicyId] = useState('')
+  const [processingProfileId, setProcessingProfileId] = useState('')
   const [whenMade, setWhenMade] = useState('made_to_order')
+  const [quantity, setQuantity] = useState('1')
 
-  if ((listingId || publishedId) && !unlinked) {
-    const id = publishedId ?? listingId
+  if (linkedId) {
     return (
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+        {message && <span style={{ fontSize: '0.75rem', color: '#dc2626', maxWidth: 280 }}>{message}</span>}
         <a
-          href={`https://www.etsy.com/listing/${id}`}
+          href={`https://www.etsy.com/listing/${linkedId}`}
           target="_blank"
           rel="noopener noreferrer"
           style={{ fontSize: '0.8rem', opacity: 0.5, textDecoration: 'none', color: 'inherit', whiteSpace: 'nowrap' }}
@@ -64,10 +42,11 @@ export default function EtsyPublishButton({
         </a>
         <button
           onClick={() => {
-            if (!confirm('Unlink this product from Etsy? This only removes the link here — it won\'t delete the listing on Etsy.')) return
+            if (!confirm('Unlink this product from Etsy? This only removes the link here. It won\'t delete the listing on Etsy.')) return
             startTransition(async () => {
-              await unlinkEtsyListing(productId)
-              setUnlinked(true)
+              const result = await unlinkEtsyListing(productId)
+              setMessage(result.ok ? '' : result.error)
+              if (result.ok) setLinkedId(null)
             })
           }}
           disabled={isPending}
@@ -81,32 +60,43 @@ export default function EtsyPublishButton({
     )
   }
 
-  function handleSubmit() {
-    if (!shippingProfileId || !whenMade) return
+  // The choices come from Etsy, so they're only loaded once the form is opened
+  function handleToggle() {
+    setShowForm(!showForm)
+    if (showForm || options) return
+    setMessage('')
     startTransition(async () => {
-      const taxonomyId = TAXONOMY_BY_TYPE[productType]
-      const result = await publishProductToEtsy(productId, {
-        shipping_profile_id: Number(shippingProfileId),
-        when_made: whenMade,
-        taxonomy_id: taxonomyId,
-        return_policy_id: returnPolicyId ? Number(returnPolicyId) : undefined,
-      })
-      if (result.ok) {
-        setPublishedId(result.listing_id)
-        setShowForm(false)
-        if (result.warning) {
-          setIsError(false)
-          setMessage(result.warning)
-        } else {
-          setMessage('')
-        }
-      } else {
-        setIsError(true)
-        setMessage(result.error)
-      }
+      const result = await getEtsyPublishOptions()
+      if (!result.ok) return setMessage(result.error)
+      setOptions(result)
+      setShippingProfileId(String(result.shippingProfiles[0]?.shipping_profile_id ?? ''))
+      setReturnPolicyId(String(result.returnPolicies[0]?.return_policy_id ?? ''))
+      setProcessingProfileId(String(result.processingProfiles[0]?.readiness_state_id ?? ''))
+      if (!result.shippingProfiles.length) setMessage('Add a shipping profile on Etsy first.')
+      else if (!result.processingProfiles.length) setMessage('Add a processing profile on Etsy first.')
     })
   }
 
+  const ready = !isPending && !!shippingProfileId && !!processingProfileId && Number(quantity) >= 1
+
+  function handleSubmit() {
+    setMessage('')
+    startTransition(async () => {
+      const result = await publishProductToEtsy(productId, {
+        shipping_profile_id: Number(shippingProfileId),
+        readiness_state_id: Number(processingProfileId),
+        return_policy_id: returnPolicyId ? Number(returnPolicyId) : undefined,
+        when_made: whenMade,
+        untracked_quantity: Math.floor(Number(quantity)),
+      })
+      if (!result.ok) return setMessage(result.error)
+      setLinkedId(String(result.listing_id))
+      setShowForm(false)
+      setMessage(result.warning ?? '')
+    })
+  }
+
+  const labelStyle: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: '0.25rem', fontSize: '0.775rem' }
   const inputStyle: React.CSSProperties = {
     fontSize: '0.8rem',
     padding: '0.3rem 0.5rem',
@@ -121,7 +111,7 @@ export default function EtsyPublishButton({
   return (
     <div style={{ position: 'relative' }}>
       <button
-        onClick={() => setShowForm((v) => !v)}
+        onClick={handleToggle}
         style={{
           fontSize: '0.8rem',
           padding: '0.35rem 0.75rem',
@@ -155,58 +145,80 @@ export default function EtsyPublishButton({
     }}>
       <p style={{ margin: 0, fontSize: '0.8rem', fontWeight: 500 }}>Publish to Etsy as draft</p>
 
-      <label style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', fontSize: '0.775rem' }}>
-        Shipping profile
-        <select value={shippingProfileId} onChange={(e) => setShippingProfileId(e.target.value)} style={inputStyle}>
-          {shippingProfiles.map((p) => (
-            <option key={p.shipping_profile_id} value={p.shipping_profile_id}>{p.title}</option>
-          ))}
-        </select>
-      </label>
+      {!options && isPending && <p style={{ margin: 0, fontSize: '0.775rem', opacity: 0.6 }}>Loading your Etsy settings…</p>}
 
-      {returnPolicies.length > 0 && (
-        <label style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', fontSize: '0.775rem' }}>
-          Return policy
-          <select value={returnPolicyId} onChange={(e) => setReturnPolicyId(e.target.value)} style={inputStyle}>
-            {returnPolicies.map((p) => (
-              <option key={p.return_policy_id} value={p.return_policy_id}>
-                {p.accepts_returns ? 'Accepts returns' : 'No returns'} / {p.accepts_exchanges ? 'accepts exchanges' : 'no exchanges'}
-              </option>
-            ))}
-          </select>
-        </label>
+      {options && (
+        <>
+          <label style={labelStyle}>
+            Shipping profile
+            <select value={shippingProfileId} onChange={(e) => setShippingProfileId(e.target.value)} style={inputStyle}>
+              {options.shippingProfiles.map((p) => (
+                <option key={p.shipping_profile_id} value={p.shipping_profile_id}>{p.title}</option>
+              ))}
+            </select>
+          </label>
+
+          <label style={labelStyle}>
+            Processing time
+            <select value={processingProfileId} onChange={(e) => setProcessingProfileId(e.target.value)} style={inputStyle}>
+              {options.processingProfiles.map((p) => (
+                <option key={p.readiness_state_id} value={p.readiness_state_id}>
+                  {p.readiness_state === 'made_to_order' ? 'Made to order' : 'Ready to ship'}, {p.processing_days_display_label}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          {options.returnPolicies.length > 0 && (
+            <label style={labelStyle}>
+              Return policy
+              <select value={returnPolicyId} onChange={(e) => setReturnPolicyId(e.target.value)} style={inputStyle}>
+                {options.returnPolicies.map((p) => (
+                  <option key={p.return_policy_id} value={p.return_policy_id}>
+                    {p.accepts_returns ? 'Accepts returns' : 'No returns'} / {p.accepts_exchanges ? 'accepts exchanges' : 'no exchanges'}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+
+          <label style={labelStyle}>
+            When was it made?
+            <select value={whenMade} onChange={(e) => setWhenMade(e.target.value)} style={inputStyle}>
+              {WHEN_MADE_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>{o.label}</option>
+              ))}
+            </select>
+          </label>
+
+          <label style={labelStyle}>
+            Etsy stock for each option that doesn&apos;t count stock here
+            <input type="number" min={1} max={999} value={quantity} onChange={(e) => setQuantity(e.target.value)} style={inputStyle} />
+          </label>
+        </>
       )}
 
-      <label style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', fontSize: '0.775rem' }}>
-        When was it made?
-        <select value={whenMade} onChange={(e) => setWhenMade(e.target.value)} style={inputStyle}>
-          {WHEN_MADE_OPTIONS.map((o) => (
-            <option key={o.value} value={o.value}>{o.label}</option>
-          ))}
-        </select>
-      </label>
-
-{message && (
-        <p style={{ margin: 0, fontSize: '0.775rem', color: isError ? '#dc2626' : '#166534' }}>{message}</p>
+      {message && (
+        <p style={{ margin: 0, fontSize: '0.775rem', color: '#dc2626' }}>{message}</p>
       )}
 
       <div style={{ display: 'flex', gap: '0.5rem' }}>
         <button
           onClick={handleSubmit}
-          disabled={isPending || !shippingProfileId}
+          disabled={!ready}
           style={{
             fontSize: '0.8rem',
             padding: '0.4rem 0.875rem',
             border: '1px solid var(--border)',
             borderRadius: 4,
             background: 'transparent',
-            cursor: (!shippingProfileId || isPending) ? 'not-allowed' : 'pointer',
-            opacity: (!shippingProfileId || isPending) ? 0.4 : 1,
+            cursor: ready ? 'pointer' : 'not-allowed',
+            opacity: ready ? 1 : 0.4,
             fontFamily: 'inherit',
             color: 'var(--foreground)',
           }}
         >
-          {isPending ? 'Publishing…' : 'Create Etsy draft'}
+          {isPending && options ? 'Creating…' : 'Create Etsy draft'}
         </button>
         <button
           onClick={() => setShowForm(false)}

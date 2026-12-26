@@ -3,10 +3,12 @@
 // Art prints use Claude to generate product-specific SEO tags.
 
 import Anthropic from '@anthropic-ai/sdk'
+import { cleanEtsyTags } from './etsy-utils'
+import { stripHtml } from './formatting'
 
 // ─── Fixed lists ────────────────────────────────────────────────────────────
 
-export const FIXED_TAGS: Record<string, string[]> = {
+const FIXED_TAGS: Record<string, string[]> = {
   'Mini Print': [
     'mini art prints', 'postcard wall art', '4x6 art print',
     'small wall decor', 'gallery wall art', 'affordable art',
@@ -30,7 +32,7 @@ export const FIXED_TAGS: Record<string, string[]> = {
   ],
 }
 
-export const FIXED_MATERIALS: Record<string, string[]> = {
+const FIXED_MATERIALS: Record<string, string[]> = {
   'Print': [
     'premium cardstock', 'matte finish print', 'thick paper stock',
     'heavy cardstock', 'uncoated cardstock', 'matte cardstock',
@@ -70,23 +72,18 @@ export const FIXED_MATERIALS: Record<string, string[]> = {
 
 // ─── AI-generated tags for art prints ───────────────────────────────────────
 
-export function stripHtml(html: string): string {
-  return html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
-}
-
 async function generateArtPrintTags(
   title: string,
   description: string,
   existingTags: string[],
 ): Promise<string[]> {
-  description = stripHtml(description)
   const apiKey = process.env.ANTHROPIC_API_KEY
   if (!apiKey) {
     console.warn('[etsy-seo] ANTHROPIC_API_KEY not set, falling back to title-based tags')
-    return fallbackArtPrintTags(title, existingTags)
+    return []
   }
 
-  const client = new Anthropic({ apiKey })
+  const client = new Anthropic({ apiKey, timeout: 15_000, maxRetries: 1 })
 
   const prompt = `Generate exactly 13 Etsy tags for an art print listing. Return ONLY a JSON array of 13 strings, no explanation.
 
@@ -100,7 +97,7 @@ Rules:
 
 Product title: ${title}
 Categories/themes: ${existingTags.join(', ')}
-Description: ${description?.slice(0, 300) ?? ''}
+Description: ${stripHtml(description).slice(0, 300)}
 
 Return only the JSON array, e.g.: ["tag one", "tag two", ...]`
 
@@ -110,15 +107,9 @@ Return only the JSON array, e.g.: ["tag one", "tag two", ...]`
     messages: [{ role: 'user', content: prompt }],
   })
 
-  const text = message.content[0].type === 'text' ? message.content[0].text.trim() : ''
-  const match = text.match(/\[[\s\S]*\]/)
-  if (!match) return fallbackArtPrintTags(title, existingTags)
-
-  const parsed: string[] = JSON.parse(match[0])
-  return parsed
-    .map(t => t.toLowerCase().trim().replace(/[^a-z0-9 ]/g, ''))
-    .filter(t => t.length >= 2 && t.length <= 20)
-    .slice(0, 13)
+  const text = message.content.find(block => block.type === 'text')?.text ?? ''
+  const tags: unknown = JSON.parse(text.match(/\[[\s\S]*\]/)?.[0] ?? '[]')
+  return Array.isArray(tags) ? tags.filter(t => typeof t === 'string') : []
 }
 
 function fallbackArtPrintTags(title: string, existingTags: string[]): string[] {
@@ -126,16 +117,10 @@ function fallbackArtPrintTags(title: string, existingTags: string[]): string[] {
   const titleWords = title.toLowerCase().replace(/[^a-z0-9\s]/g, '').split(/\s+/).filter(w => w.length > 2)
   const tagPhrases = existingTags.flatMap(t => {
     const lc = t.toLowerCase()
+    if (/\b(art|print)s?\b/.test(lc)) return [lc]
     return [`${lc} art`, `${lc} print`].filter(p => p.length <= 20)
   })
-  const all = [...tagPhrases, ...base, ...titleWords]
-  const seen = new Set<string>()
-  const result: string[] = []
-  for (const t of all) {
-    if (!seen.has(t) && t.length <= 20) { seen.add(t); result.push(t) }
-    if (result.length === 13) break
-  }
-  return result
+  return [...tagPhrases, ...base, ...titleWords]
 }
 
 // ─── Main export ─────────────────────────────────────────────────────────────
@@ -144,15 +129,21 @@ export async function generateEtsyTagsAndMaterials(
   title: string,
   productType: string,
   existingTags: string[],
-  description?: string,
+  description: string,
 ): Promise<{ tags: string[]; materials: string[] }> {
   const materials = FIXED_MATERIALS[productType] ?? FIXED_MATERIALS['Print']
 
-  if (productType === 'Print') {
-    const tags = await generateArtPrintTags(title, description ?? '', existingTags)
-    return { tags, materials }
-  }
+  if (FIXED_TAGS[productType]) return { tags: FIXED_TAGS[productType], materials }
 
-  const tags = FIXED_TAGS[productType] ?? fallbackArtPrintTags(title, existingTags)
-  return { tags, materials }
+  // The written tags are a bonus, so a problem with them shouldn't stop the listing
+  let written: string[] = []
+  if (productType === 'Print') {
+    try {
+      written = await generateArtPrintTags(title, description, existingTags)
+    } catch (err) {
+      console.error('[etsy-seo] could not write tags:', err)
+    }
+  }
+  // Fallback tags fill any of the 13 spots left over
+  return { tags: cleanEtsyTags([...written, ...fallbackArtPrintTags(title, existingTags)]), materials }
 }

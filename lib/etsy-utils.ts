@@ -1,40 +1,57 @@
-// Pure utilities and types — no server imports, safe to use in client components
+// Pure Etsy helpers and types. No server imports, so client components can use them too.
+// Rules here come from Etsy's API docs: https://developer.etsy.com/documentation/
+
+import { decodeEntities } from './formatting'
+
+type EtsyMoney = { amount: number; divisor: number; currency_code: string }
 
 export interface EtsyListing {
   listing_id: number
   title: string
   description: string
-  state: 'active' | 'inactive' | 'draft' | 'sold_out' | 'expired' | 'edit'
-  quantity: number
-  price: { amount: number; divisor: number; currency_code: string }
-  tags: string[]
-  images?: EtsyListingImage[]
+  price: EtsyMoney
   url: string
-  creation_timestamp: number
+  images?: EtsyListingImage[]
 }
 
 export interface EtsyListingImage {
-  listing_image_id: number
   url_570xN: string
   url_fullxfull: string
   rank: number
+  alt_text?: string | null
 }
 
-export interface EtsyListingFull extends EtsyListing {
-  inventory?: EtsyInventory
+export interface EtsyPropertyValue {
+  property_id: number
+  property_name: string
+  scale_id: number | null
+  value_ids: number[]
+  values: string[]
 }
 
 export interface EtsyInventory {
-  products: EtsyInventoryProduct[]
+  products: {
+    sku: string | null
+    property_values: EtsyPropertyValue[]
+    offerings: { quantity: number; price: EtsyMoney; is_enabled: boolean; readiness_state_id: number | null }[]
+  }[]
   price_on_property: number[]
   quantity_on_property: number[]
+  sku_on_property: number[]
+  readiness_state_on_property?: number[] | null
 }
 
-export interface EtsyInventoryProduct {
-  product_id: number
-  sku: string
-  property_values: { property_id: number; property_name: string; values: string[] }[]
-  offerings: { offering_id: number; quantity: number; price: { amount: number; divisor: number; currency_code: string }; is_enabled: boolean }[]
+/** The body Etsy expects when saving inventory. It always replaces the whole list. */
+export interface EtsyInventoryUpdate {
+  products: {
+    sku: string
+    property_values: EtsyPropertyValue[]
+    offerings: { quantity: number; price: number; is_enabled: boolean; readiness_state_id: number | null }[]
+  }[]
+  price_on_property: number[]
+  quantity_on_property: number[]
+  sku_on_property: number[]
+  readiness_state_on_property: number[]
 }
 
 export interface EtsyShippingProfile {
@@ -48,10 +65,223 @@ export interface EtsyReturnPolicy {
   accepts_exchanges: boolean
 }
 
-export function etsyPriceToCents(price: { amount: number; divisor: number }): number {
-  return Math.round((price.amount / price.divisor) * 100)
+export interface EtsyProcessingProfile {
+  readiness_state_id: number
+  readiness_state: 'ready_to_ship' | 'made_to_order'
+  processing_days_display_label: string
+}
+
+export interface SiteVariant {
+  id: string
+  sku: string | null
+  option1_name: string | null
+  option1_value: string | null
+  option2_name: string | null
+  option2_value: string | null
+  option3_name: string | null
+  option3_value: string | null
+  price: number
+  inventory_quantity: number | null
+  inventory_policy: string | null
 }
 
 export function etsyPriceToDecimal(price: { amount: number; divisor: number }): number {
   return price.amount / price.divisor
+}
+
+// ---- Text --------------------------------------------------------
+
+const MAX_TITLE_LENGTH = 140
+const MAX_TAGS = 13
+const MAX_TAG_LENGTH = 20
+
+/** Etsy rejects some symbols in titles, and allows %, :, & and + only once each. */
+export function cleanEtsyTitle(title: string): string {
+  let cleaned = title.replace(/[^\p{L}\p{Nd}\p{P}\p{Sm}\p{Zs}™©®]/gu, '')
+  for (const [symbol, replacement] of [['&', 'and'], ['+', 'and'], ['%', ''], [':', '']]) {
+    let seen = false
+    cleaned = cleaned.replaceAll(symbol, () => {
+      if (seen) return replacement
+      seen = true
+      return symbol
+    })
+  }
+  return cleaned.replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE_LENGTH).trim()
+}
+
+/** Drop tags Etsy would reject, along with repeats, and keep the first 13. */
+export function cleanEtsyTags(tags: string[]): string[] {
+  const cleaned = tags
+    .map(t => t.replace(/[^\p{L}\p{Nd}\p{Zs}\-'™©®]/gu, '').replace(/\s+/g, ' ').trim().toLowerCase())
+    .filter(t => t.length >= 2 && t.length <= MAX_TAG_LENGTH)
+  return [...new Set(cleaned)].slice(0, MAX_TAGS)
+}
+
+/** Etsy descriptions are plain text, and ours are HTML. */
+export function etsyDescriptionToHtml(description: string): string {
+  return decodeEntities(description)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/\r\n/g, '\n')
+    .split(/\n{2,}/)
+    .map(paragraph => paragraph.trim())
+    .filter(Boolean)
+    .map(paragraph => `<p>${paragraph.replace(/\n/g, '<br>')}</p>`)
+    .join('')
+}
+
+// ---- Variants and inventory --------------------------------------
+
+// "Framing" is one of Etsy's own properties for prints (checked against taxonomy 119, 2026-03-25)
+const ETSY_PROPERTY_IDS: Record<string, number> = { frame: 145330288558, framing: 145330288558 }
+// Etsy's two free-form "custom" properties
+const ETSY_CUSTOM_PROPERTY_IDS = [513, 514]
+const MAX_QUANTITY = 999
+
+// Etsy doesn't allow parentheses in variation names or values
+const cleanOption = (text: string) => text.replace(/[()]/g, '').replace(/\s+/g, ' ').trim()
+
+/** A variant's real options. Products without any have a placeholder called "Default Title". */
+function variantOptions(v: SiteVariant): { name: string; value: string }[] {
+  return ([
+    [v.option1_name, v.option1_value],
+    [v.option2_name, v.option2_value],
+    [v.option3_name, v.option3_value],
+  ] as const).flatMap(([name, value]) =>
+    name && value && value !== 'Default Title' ? [{ name: cleanOption(name), value: cleanOption(value) }] : []
+  )
+}
+
+/** Which properties a price, quantity or SKU depends on. Etsy accepts none, one, or all of them. */
+function propertiesThatChange<T extends { property_values: EtsyPropertyValue[] }>(
+  products: T[],
+  read: (product: T) => string | number | null,
+): number[] {
+  if (new Set(products.map(read)).size <= 1) return []
+  const ids = products[0].property_values.map(p => p.property_id)
+  const single = ids.find(id => {
+    const seen = new Map<string, string | number | null>()
+    return products.every(product => {
+      const option = product.property_values.find(p => p.property_id === id)?.values.join() ?? ''
+      if (!seen.has(option)) seen.set(option, read(product))
+      return seen.get(option) === read(product)
+    })
+  })
+  return single === undefined ? ids : [single]
+}
+
+/** Work out the *_on_property fields. If one of them lists every property, the rest must too (or be empty). */
+function withOnProperty(products: EtsyInventoryUpdate['products']): EtsyInventoryUpdate {
+  const allIds = products[0].property_values.map(p => p.property_id)
+  const fields = {
+    price_on_property: propertiesThatChange(products, p => p.offerings[0].price),
+    quantity_on_property: propertiesThatChange(products, p => p.offerings[0].quantity),
+    sku_on_property: propertiesThatChange(products, p => p.sku),
+    readiness_state_on_property: propertiesThatChange(products, p => p.offerings[0].readiness_state_id),
+  }
+  const lists = Object.values(fields)
+  if (allIds.length > 1 && lists.some(ids => ids.length === allIds.length)) {
+    for (const key of Object.keys(fields) as (keyof typeof fields)[]) {
+      if (fields[key].length) fields[key] = allIds
+    }
+  }
+  return { products, ...fields }
+}
+
+/**
+ * Build the inventory for a new listing. `untrackedQuantity` is used for variants the site
+ * sells without counting stock (inventory_policy "continue").
+ */
+export function buildEtsyInventory(
+  variants: SiteVariant[],
+  readinessStateId: number,
+  untrackedQuantity: number,
+): EtsyInventoryUpdate {
+  const options = variants.map(variantOptions)
+  const names = [...new Set(options.flat().map(o => o.name))]
+
+  const customIds = [...ETSY_CUSTOM_PROPERTY_IDS]
+  const usedIds = new Set<number>()
+  const propertyIds = new Map<string, number>()
+  for (const name of names) {
+    const known = ETSY_PROPERTY_IDS[name.toLowerCase()]
+    const id = known && !usedIds.has(known) ? known : customIds.shift()
+    if (!id) throw new Error('Etsy only allows two custom options per listing')
+    usedIds.add(id)
+    propertyIds.set(name, id)
+  }
+
+  if (options.some(o => o.length !== names.length)) {
+    throw new Error(`Every variant needs a value for each option (${names.join(', ')})`)
+  }
+  if (new Set(options.map(o => optionKey(o.map(x => x.value)))).size !== variants.length) {
+    throw new Error('Two or more variants have the same options')
+  }
+
+  return withOnProperty(variants.map((v, i) => {
+    const stock = Math.max(v.inventory_quantity ?? 0, 0)
+    const quantity = Math.min(v.inventory_policy === 'continue' ? Math.max(stock, untrackedQuantity) : stock, MAX_QUANTITY)
+    return {
+      sku: v.sku ?? '',
+      property_values: options[i].map(o => ({
+        property_id: propertyIds.get(o.name)!,
+        property_name: o.name,
+        scale_id: null,
+        value_ids: [],
+        values: [o.value],
+      })),
+      offerings: [{
+        price: Number(v.price),
+        quantity,
+        is_enabled: quantity > 0, // sold out on the site, so hidden on Etsy
+        readiness_state_id: readinessStateId,
+      }],
+    }
+  }))
+}
+
+const optionKey = (values: string[]) => values.map(v => cleanOption(decodeEntities(v)).toLowerCase()).sort().join(' / ')
+
+const onlyOne = <T,>(items: T[]): T | undefined => (items.length === 1 ? items[0] : undefined)
+
+/** Pair each variant with its Etsy counterpart, by SKU first and then by option values. */
+export function matchVariants(variants: SiteVariant[], inventory: Pick<EtsyInventory, 'products'>) {
+  const { products } = inventory
+  return variants.map(variant => {
+    if (variants.length === 1 && products.length === 1) return { variant, product: products[0] }
+    const sameSku = variant.sku && variants.filter(v => v.sku === variant.sku).length === 1
+      ? onlyOne(products.filter(p => p.sku === variant.sku))
+      : undefined
+    const key = optionKey(variantOptions(variant).map(o => o.value))
+    const sameOptions = onlyOne(products.filter(p => optionKey(p.property_values.flatMap(x => x.values)) === key))
+    return { variant, product: sameSku ?? sameOptions }
+  })
+}
+
+/**
+ * The listing's current inventory with the site's prices put in. Quantities, SKUs and everything
+ * else stay as they are on Etsy. Returns null when the prices already match.
+ */
+export function inventoryWithSitePrices(inventory: EtsyInventory, variants: SiteVariant[]): EtsyInventoryUpdate | null {
+  const matches = matchVariants(variants, inventory)
+  if (matches.some(m => !m.product)) throw new Error("the options on Etsy don't match the ones on this site")
+
+  const newPrices = new Map(matches.map(m => [m.product, Number(m.variant.price)]))
+  let changed = false
+  const products = inventory.products.map(product => ({
+    sku: product.sku ?? '',
+    property_values: product.property_values.map(({ property_id, property_name, scale_id, value_ids, values }) =>
+      ({ property_id, property_name, scale_id, value_ids, values })),
+    offerings: product.offerings.map(offering => {
+      const oldPrice = etsyPriceToDecimal(offering.price)
+      const price = newPrices.get(product) ?? oldPrice
+      if (Math.round(price * 100) !== Math.round(oldPrice * 100)) changed = true
+      return {
+        price,
+        quantity: offering.quantity,
+        is_enabled: offering.is_enabled,
+        readiness_state_id: offering.readiness_state_id,
+      }
+    }),
+  }))
+  return changed ? withOnProperty(products) : null
 }

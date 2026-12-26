@@ -1,9 +1,31 @@
-import { isEtsyConnected, getShopListings } from '@/lib/etsy'
+import { isEtsyConnected, getActiveListings } from '@/lib/etsy'
+import { etsyPriceToDecimal } from '@/lib/etsy-utils'
+import { decodeEntities } from '@/lib/formatting'
 import { createAdminClient } from '@/lib/supabase/server'
-import { getUnlinkedLocalProducts } from './actions'
 import EtsyManager from './EtsyManager'
+import type { ListingRow, LocalProduct } from './EtsyManager'
 
 export const metadata = { title: 'Etsy | Admin' }
+
+// Copying a listing's photos can take longer than the default time limit
+export const maxDuration = 60
+
+/** Every product, a page at a time because the database returns 1,000 rows at most. */
+async function getProducts() {
+  const PAGE = 1000
+  const products: (LocalProduct & { etsy_listing_id: string | null; hidden: boolean | null })[] = []
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await createAdminClient()
+      .from('products')
+      .select('id, title, etsy_listing_id, hidden')
+      .order('title')
+      .order('id')
+      .range(from, from + PAGE - 1)
+    if (error) throw new Error(error.message)
+    products.push(...data)
+    if (data.length < PAGE) return products
+  }
+}
 
 export default async function EtsyPage({
   searchParams,
@@ -24,7 +46,7 @@ export default async function EtsyPage({
         </p>
         {params.error && (
           <p style={{ color: '#dc2626', marginBottom: '1rem', fontSize: '0.875rem' }}>
-            OAuth error: {params.error.replace(/_/g, ' ')}. Please try again.
+            Etsy didn&apos;t connect: {params.error.replace(/_/g, ' ')}. Please try again.
           </p>
         )}
         <a
@@ -49,26 +71,27 @@ export default async function EtsyPage({
     )
   }
 
-  let listings: Awaited<ReturnType<typeof getShopListings>> = []
-  let fetchError: string | null = null
-
-  const db = createAdminClient()
-  const [listingsResult, linkedResult, unlinkedProducts] = await Promise.all([
-    getShopListings('active').catch((err: unknown) => {
-      fetchError = err instanceof Error ? err.message : 'Failed to load listings'
-      return []
-    }),
-    db.from('products').select('id, title, handle, etsy_listing_id').not('etsy_listing_id', 'is', null),
-    getUnlinkedLocalProducts(),
+  const [{ listings, fetchError }, products] = await Promise.all([
+    getActiveListings().then(
+      results => ({ listings: results, fetchError: null }),
+      (err: unknown) => ({ listings: [], fetchError: err instanceof Error ? err.message : 'Failed to load listings' }),
+    ),
+    getProducts(),
   ])
 
-  listings = listingsResult
-  const linkedProducts = linkedResult.data
-
-  // Map etsy_listing_id → local product for quick lookup
-  const linkedMap: Record<string, { id: string; title: string; handle: string }> = {}
-  for (const p of linkedProducts ?? []) {
-    if (p.etsy_listing_id) linkedMap[p.etsy_listing_id] = p
+  // Send the browser only what the table shows
+  const rows: ListingRow[] = listings.map(listing => ({
+    id: String(listing.listing_id),
+    title: decodeEntities(listing.title),
+    url: listing.url,
+    price: etsyPriceToDecimal(listing.price).toFixed(2),
+    thumb: listing.images?.[0]?.url_570xN ?? null,
+  }))
+  const linkedMap: Record<string, LocalProduct> = {}
+  const unlinkedProducts: LocalProduct[] = []
+  for (const { id, title, etsy_listing_id, hidden } of products) {
+    if (etsy_listing_id) linkedMap[etsy_listing_id] = { id, title }
+    else if (!hidden) unlinkedProducts.push({ id, title })
   }
 
   return (
@@ -100,11 +123,15 @@ export default async function EtsyPage({
         </p>
       )}
 
-      <EtsyManager
-        listings={listings}
-        linkedMap={linkedMap}
-        unlinkedProducts={unlinkedProducts}
-      />
+      {params.error && (
+        <p style={{ color: '#dc2626', fontSize: '0.875rem', marginBottom: '1rem' }}>
+          Etsy didn&apos;t reconnect: {params.error.replace(/_/g, ' ')}. Please try again.
+        </p>
+      )}
+
+      {!fetchError && (
+        <EtsyManager listings={rows} linkedMap={linkedMap} unlinkedProducts={unlinkedProducts} />
+      )}
     </div>
   )
 }

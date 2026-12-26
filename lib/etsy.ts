@@ -1,320 +1,251 @@
-import { createAdminClient } from '@/lib/supabase/server'
-export type { EtsyListing, EtsyListingImage, EtsyListingFull, EtsyInventory, EtsyInventoryProduct, EtsyShippingProfile, EtsyReturnPolicy } from './etsy-utils'
-export { etsyPriceToCents, etsyPriceToDecimal } from './etsy-utils'
-import type { EtsyListing, EtsyListingFull, EtsyShippingProfile, EtsyReturnPolicy } from './etsy-utils'
+// Etsy Open API v3 client (server only)
+// Docs: https://developer.etsy.com/documentation/
 
-const ETSY_API_BASE = 'https://openapi.etsy.com/v3'
-const ETSY_KEYSTRING = process.env.ETSY_API_KEYSTRING!
-const ETSY_SHARED_SECRET = process.env.ETSY_API_SHARED_SECRET!
-const ETSY_SHOP_ID = process.env.ETSY_SHOP_ID!
+import { createAdminClient } from '@/lib/supabase/server'
+import type {
+  EtsyInventory, EtsyInventoryUpdate, EtsyListing, EtsyProcessingProfile, EtsyReturnPolicy, EtsyShippingProfile,
+} from './etsy-utils'
+
+const API_BASE = 'https://openapi.etsy.com/v3/application'
+const TOKEN_URL = 'https://api.etsy.com/v3/public/oauth/token'
+// Next.js reuses the answer when a page makes the same request twice, which would break retries
+// and token refreshes. Requests with a signal are always sent.
+const timeout = () => AbortSignal.timeout(30_000)
+
+const PAGE_SIZE = 100 // the most Etsy returns at once
+export const MAX_IMAGES = 20
+
+// ---- Sign-in tokens ----------------------------------------------
 
 const TOKEN_KEYS = {
   access: 'etsy_access_token',
   refresh: 'etsy_refresh_token',
   expiresAt: 'etsy_token_expires_at',
-  pkceVerifier: 'etsy_pkce_verifier',
 } as const
 
-export async function getStoredTokens(): Promise<{
-  accessToken: string | null
-  refreshToken: string | null
-  expiresAt: number | null
-}> {
-  const db = createAdminClient()
-  const { data } = await db
+async function getStoredTokens() {
+  const { data, error } = await createAdminClient()
     .from('app_settings')
     .select('key, value')
-    .in('key', [TOKEN_KEYS.access, TOKEN_KEYS.refresh, TOKEN_KEYS.expiresAt])
+    .in('key', Object.values(TOKEN_KEYS))
+    .abortSignal(timeout())
+  if (error) throw new Error(`Could not read the Etsy sign-in: ${error.message}`)
 
-  const map: Record<string, string> = {}
-  for (const row of data ?? []) map[row.key] = row.value
-
+  const values = Object.fromEntries(data.map(row => [row.key, row.value as string]))
   return {
-    accessToken: map[TOKEN_KEYS.access] ?? null,
-    refreshToken: map[TOKEN_KEYS.refresh] ?? null,
-    expiresAt: map[TOKEN_KEYS.expiresAt] ? Number(map[TOKEN_KEYS.expiresAt]) : null,
+    accessToken: values[TOKEN_KEYS.access] as string | undefined,
+    refreshToken: values[TOKEN_KEYS.refresh] as string | undefined,
+    expiresAt: Number(values[TOKEN_KEYS.expiresAt] ?? 0),
   }
 }
-
-export async function saveTokens(accessToken: string, refreshToken: string, expiresAt: number) {
-  const db = createAdminClient()
-  const now = new Date().toISOString()
-  await db.from('app_settings').upsert([
-    { key: TOKEN_KEYS.access, value: accessToken, updated_at: now },
-    { key: TOKEN_KEYS.refresh, value: refreshToken, updated_at: now },
-    { key: TOKEN_KEYS.expiresAt, value: String(expiresAt), updated_at: now },
-  ])
-}
-
-export { TOKEN_KEYS }
 
 export async function isEtsyConnected(): Promise<boolean> {
-  const { accessToken } = await getStoredTokens()
-  return !!accessToken
+  return !!(await getStoredTokens()).accessToken
 }
 
-async function refreshAccessToken(refreshToken: string): Promise<string> {
-  const resp = await fetch('https://api.etsy.com/v3/public/oauth/token', {
+/** Trade a sign-in code or refresh token for new tokens, and save them. */
+export async function requestTokens(grant: Record<string, string>): Promise<string> {
+  const resp = await fetch(TOKEN_URL, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      grant_type: 'refresh_token',
-      client_id: ETSY_KEYSTRING,
-      refresh_token: refreshToken,
-    }),
+    signal: timeout(),
+    body: new URLSearchParams({ client_id: process.env.ETSY_API_KEYSTRING!, ...grant }),
   })
+  if (!resp.ok) throw new Error(`Etsy sign-in failed (${resp.status}): ${await resp.text()}`)
 
-  if (!resp.ok) {
-    const text = await resp.text()
-    throw new Error(`Etsy token refresh failed: ${text}`)
-  }
-
-  const json = await resp.json()
-  const expiresAt = Date.now() + json.expires_in * 1000
-  await saveTokens(json.access_token, json.refresh_token ?? refreshToken, expiresAt)
-  return json.access_token
+  const tokens = await resp.json() as { access_token: string; refresh_token: string; expires_in: number }
+  const updated_at = new Date().toISOString()
+  const { error } = await createAdminClient().from('app_settings').upsert([
+    { key: TOKEN_KEYS.access, value: tokens.access_token, updated_at },
+    { key: TOKEN_KEYS.refresh, value: tokens.refresh_token, updated_at },
+    { key: TOKEN_KEYS.expiresAt, value: String(Date.now() + tokens.expires_in * 1000), updated_at },
+  ])
+  if (error) throw new Error(`Could not save the Etsy sign-in: ${error.message}`)
+  return tokens.access_token
 }
 
-function authHeaders(accessToken: string, extra: HeadersInit = {}): Record<string, string> {
-  return {
-    'x-api-key': `${ETSY_KEYSTRING}:${ETSY_SHARED_SECRET}`,
-    Authorization: `Bearer ${accessToken}`,
-    'Content-Type': 'application/json',
-    ...(extra as Record<string, string>),
-  }
-}
+// Requests that run at the same time share one refresh
+let refreshing: Promise<string> | null = null
 
-function authHeadersNoContentType(accessToken: string): Record<string, string> {
-  return {
-    'x-api-key': `${ETSY_KEYSTRING}:${ETSY_SHARED_SECRET}`,
-    Authorization: `Bearer ${accessToken}`,
-  }
-}
+/** A working access token. Pass the one Etsy just rejected to get a different one. */
+async function getAccessToken(rejected?: string): Promise<string> {
+  const { accessToken, refreshToken, expiresAt } = await getStoredTokens()
+  if (!accessToken || !refreshToken) throw new Error('Etsy is not connected')
+  if (accessToken !== rejected && Date.now() < expiresAt - 60_000) return accessToken
 
-async function etsyFetch(path: string, options: RequestInit = {}): Promise<Response> {
-  const tokens = await getStoredTokens()
-  if (!tokens.accessToken) throw new Error('Etsy not connected')
-
-  let accessToken = tokens.accessToken
-  if (tokens.expiresAt && Date.now() > tokens.expiresAt - 60_000) {
-    if (!tokens.refreshToken) throw new Error('No Etsy refresh token')
-    accessToken = await refreshAccessToken(tokens.refreshToken)
-  }
-
-  const resp = await fetch(`${ETSY_API_BASE}${path}`, {
-    ...options,
-    headers: authHeaders(accessToken, options.headers),
-  })
-
-  if (resp.status === 401 && tokens.refreshToken) {
-    const freshToken = await refreshAccessToken(tokens.refreshToken)
-    return fetch(`${ETSY_API_BASE}${path}`, {
-      ...options,
-      headers: authHeaders(freshToken, options.headers),
+  refreshing ??= requestTokens({ grant_type: 'refresh_token', refresh_token: refreshToken })
+    .catch(err => {
+      console.error('[etsy]', err)
+      throw new Error('The Etsy sign-in has expired. Use Reconnect on the Etsy page to sign in again.')
     })
+    .finally(() => { refreshing = null })
+  return refreshing
+}
+
+// ---- Requests ----------------------------------------------------
+
+class EtsyError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message)
   }
-
-  return resp
 }
 
-export async function getShopListings(state: 'active' | 'inactive' | 'draft' = 'active'): Promise<EtsyListing[]> {
-  if (!ETSY_SHOP_ID) throw new Error('ETSY_SHOP_ID not set')
+type FormFields = Record<string, string | number | boolean | string[] | undefined>
 
-  const params = new URLSearchParams({ state, limit: '100', includes: 'Images' })
-  const resp = await etsyFetch(`/application/shops/${ETSY_SHOP_ID}/listings?${params}`)
-  if (!resp.ok) throw new Error(`Failed to fetch listings: ${await resp.text()}`)
-
-  const json = await resp.json()
-  return json.results ?? []
+/** Etsy takes listing details as form fields, with lists separated by commas. */
+function formBody(fields: FormFields): URLSearchParams {
+  const body = new URLSearchParams()
+  for (const [key, value] of Object.entries(fields)) {
+    if (value !== undefined) body.set(key, String(value))
+  }
+  return body
 }
 
-export async function getListing(listingId: string | number): Promise<EtsyListingFull> {
-  const resp = await etsyFetch(`/application/listings/${listingId}?includes=Images,Inventory`)
-  if (!resp.ok) throw new Error(`Failed to fetch listing ${listingId}: ${await resp.text()}`)
-  return resp.json()
+async function etsyRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
+  let token = await getAccessToken()
+
+  for (let attempt = 1; ; attempt++) {
+    const resp = await fetch(`${API_BASE}${path}`, {
+      ...options,
+      signal: timeout(),
+      headers: {
+        ...options.headers,
+        'x-api-key': `${process.env.ETSY_API_KEYSTRING}:${process.env.ETSY_API_SHARED_SECRET}`,
+        Authorization: `Bearer ${token}`,
+      },
+    })
+    if (resp.ok) return resp.json()
+
+    if (attempt < 3 && resp.status === 401) {
+      token = await getAccessToken(token)
+      continue
+    }
+    // Over the per-second limit clears quickly. Over the daily limit doesn't, so don't wait for that.
+    const wait = Number(resp.headers.get('retry-after') ?? 1)
+    if (attempt < 3 && resp.status === 429 && wait <= 5) {
+      await new Promise(resolve => setTimeout(resolve, wait * 1000 * attempt))
+      continue
+    }
+
+    const text = await resp.text()
+    let message = text
+    try { message = JSON.parse(text).error ?? text } catch { /* not JSON, so show it as is */ }
+    throw new EtsyError(`Etsy: ${message} (${resp.status})`, resp.status)
+  }
 }
 
-export async function updateListing(
-  listingId: string | number,
-  data: Partial<{ title: string; description: string; price: number; tags: string[]; state: string }>
-): Promise<EtsyListing> {
-  if (!ETSY_SHOP_ID) throw new Error('ETSY_SHOP_ID not set')
-
-  const resp = await etsyFetch(`/application/shops/${ETSY_SHOP_ID}/listings/${listingId}`, {
-    method: 'PATCH',
-    body: JSON.stringify(data),
-  })
-  if (!resp.ok) throw new Error(`Failed to update listing ${listingId}: ${await resp.text()}`)
-  return resp.json()
+function shopPath(path: string): string {
+  const shopId = process.env.ETSY_SHOP_ID
+  if (!shopId) throw new Error('ETSY_SHOP_ID is not set')
+  return `/shops/${shopId}${path}`
 }
 
-export async function getShippingProfileById(profileId: number): Promise<EtsyShippingProfile | null> {
-  if (!ETSY_SHOP_ID) throw new Error('ETSY_SHOP_ID not set')
-  const resp = await etsyFetch(`/application/shops/${ETSY_SHOP_ID}/shipping-profiles/${profileId}`)
-  if (!resp.ok) return null
-  return resp.json()
+// ---- Reading -----------------------------------------------------
+
+/** Every active listing in the shop, with images. */
+export async function getActiveListings(): Promise<EtsyListing[]> {
+  const getPage = (offset: number) => etsyRequest<{ count: number; results: EtsyListing[] }>(
+    shopPath(`/listings?state=active&includes=Images&limit=${PAGE_SIZE}&offset=${offset}`)
+  )
+  const first = await getPage(0)
+  const offsets = []
+  for (let offset = PAGE_SIZE; offset < first.count; offset += PAGE_SIZE) offsets.push(offset)
+  const rest = await Promise.all(offsets.map(getPage))
+  return [first, ...rest].flatMap(page => page.results)
+}
+
+export function getListing(listingId: string): Promise<EtsyListing> {
+  return etsyRequest(`/listings/${listingId}?includes=Images`)
+}
+
+/** A listing's variants, prices and stock. Null for listings that never had any set up. */
+export async function getListingInventory(listingId: string): Promise<EtsyInventory | null> {
+  try {
+    return await etsyRequest<EtsyInventory>(`/listings/${listingId}/inventory`)
+  } catch (err) {
+    if (err instanceof EtsyError && err.status === 404) return null
+    throw err
+  }
 }
 
 export async function getShippingProfiles(): Promise<EtsyShippingProfile[]> {
-  if (!ETSY_SHOP_ID) throw new Error('ETSY_SHOP_ID not set')
-  const resp = await etsyFetch(`/application/shops/${ETSY_SHOP_ID}/shipping-profiles`)
-  if (!resp.ok) throw new Error(`Failed to fetch shipping profiles: ${await resp.text()}`)
-  const json = await resp.json()
-  return json.results ?? []
+  return (await etsyRequest<{ results: EtsyShippingProfile[] }>(shopPath('/shipping-profiles'))).results
 }
 
 export async function getReturnPolicies(): Promise<EtsyReturnPolicy[]> {
-  if (!ETSY_SHOP_ID) throw new Error('ETSY_SHOP_ID not set')
-  const resp = await etsyFetch(`/application/shops/${ETSY_SHOP_ID}/policies/return`)
-  if (!resp.ok) throw new Error(`Failed to fetch return policies: ${await resp.text()}`)
-  const json = await resp.json()
-  return json.results ?? []
+  return (await etsyRequest<{ results: EtsyReturnPolicy[] }>(shopPath('/policies/return'))).results
 }
 
-export async function createListing(data: {
+export async function getProcessingProfiles(): Promise<EtsyProcessingProfile[]> {
+  return (await etsyRequest<{ results: EtsyProcessingProfile[] }>(
+    shopPath(`/readiness-state-definitions?limit=${PAGE_SIZE}`)
+  )).results
+}
+
+// ---- Writing -----------------------------------------------------
+
+/** Create a draft. Nothing is public until it's published on Etsy. */
+export function createDraftListing(fields: {
   title: string
   description: string
   price: number
   quantity: number
-  who_made: 'i_did' | 'someone_else' | 'collective'
   when_made: string
-  taxonomy_id?: number
+  taxonomy_id: number
   shipping_profile_id: number
+  readiness_state_id: number
   return_policy_id?: number
-  tags?: string[]
-  materials?: string[]
-  item_weight?: number
-  item_weight_unit?: 'oz' | 'lb' | 'g' | 'kg'
-  item_length?: number
-  item_width?: number
-  item_height?: number
-  item_dimensions_unit?: 'in' | 'cm'
+  tags: string[]
+  materials: string[]
 }): Promise<{ listing_id: number }> {
-  if (!ETSY_SHOP_ID) throw new Error('ETSY_SHOP_ID not set')
-  const resp = await etsyFetch(`/application/shops/${ETSY_SHOP_ID}/listings`, {
+  return etsyRequest(shopPath('/listings'), {
     method: 'POST',
-    body: JSON.stringify({ ...data, state: 'draft', type: 'physical', readiness_state_id: 1399659863843 }),
+    body: formBody({ ...fields, who_made: 'i_did', is_supply: false, type: 'physical' }),
   })
-  if (!resp.ok) throw new Error(`Failed to create listing: ${await resp.text()}`)
-  return resp.json()
 }
 
-// Maps our option names to Etsy property IDs (verified against taxonomy node 119, 2026-03-25)
-const ETSY_OPTION_PROPERTY_MAP: Record<string, number> = {
-  frame:   145330288558, // Etsy "Framing" — accepts "Framed" / "Unframed"
-  framing: 145330288558,
-}
-const ETSY_CUSTOM_PROPERTY_IDS = [513, 514] // Custom1, Custom2 — free-form values
-
-type VariantRow = {
-  sku?: string | null
-  option1_name?: string | null
-  option1_value?: string | null
-  option2_name?: string | null
-  option2_value?: string | null
-  option3_name?: string | null
-  option3_value?: string | null
-  price: number | string
-  inventory_quantity?: number | null
+/** Prices can't be changed here. Etsy only takes those through updateListingInventory. */
+export async function updateListing(listingId: string, fields: { title: string; description: string }): Promise<void> {
+  await etsyRequest(shopPath(`/listings/${listingId}`), { method: 'PATCH', body: formBody(fields) })
 }
 
-export async function updateListingInventory(listingId: number, variants: VariantRow[]): Promise<void> {
-  // Single default-title variant — listing already has correct price/qty, nothing to do
-  if (variants.length === 1 && variants[0].option1_value === 'Default Title') return
-
-  // Collect distinct option names and assign Etsy property IDs
-  const optionNames: string[] = []
-  for (const v of variants) {
-    for (const name of [v.option1_name, v.option2_name, v.option3_name]) {
-      if (name && name !== 'Default Title' && !optionNames.includes(name)) {
-        optionNames.push(name)
-      }
-    }
-  }
-
-  const optionPropertyId: Record<string, number> = {}
-  let customIdx = 0
-  for (const name of optionNames) {
-    const mapped = ETSY_OPTION_PROPERTY_MAP[name.toLowerCase()]
-    optionPropertyId[name] = mapped ?? ETSY_CUSTOM_PROPERTY_IDS[customIdx++]
-  }
-
-  const products = variants.map((v) => {
-    const propertyValues: { property_id: number; property_name: string; values: string[] }[] = []
-    const pairs = [
-      [v.option1_name, v.option1_value],
-      [v.option2_name, v.option2_value],
-      [v.option3_name, v.option3_value],
-    ] as [string | null | undefined, string | null | undefined][]
-
-    for (const [name, value] of pairs) {
-      if (name && value && value !== 'Default Title' && optionPropertyId[name]) {
-        propertyValues.push({ property_id: optionPropertyId[name], property_name: name, values: [value] })
-      }
-    }
-
-    return {
-      sku: v.sku ?? '',
-      property_values: propertyValues,
-      offerings: [{ price: Number(v.price), quantity: Math.max(Number(v.inventory_quantity) || 0, 1), is_enabled: true, readiness_state_id: 1399659863843 }],
-    }
-  })
-
-  const priceOnProperty = Object.values(optionPropertyId)
-
-  const resp = await etsyFetch(`/application/listings/${listingId}/inventory`, {
+export async function updateListingInventory(listingId: string, inventory: EtsyInventoryUpdate): Promise<void> {
+  // Etsy refuses three options unless the request says it knows about them
+  const query = inventory.products[0].property_values.length > 2 ? '?max_variations_supported=3' : ''
+  await etsyRequest(`/listings/${listingId}/inventory${query}`, {
     method: 'PUT',
-    body: JSON.stringify({ products, price_on_property: priceOnProperty, quantity_on_property: [] }),
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(inventory),
   })
-  if (!resp.ok) throw new Error(`Failed to update listing inventory: ${await resp.text()}`)
 }
 
-export async function uploadListingImages(listingId: number, imageUrls: string[]): Promise<void> {
-  const tokens = await getStoredTokens()
-  if (!tokens.accessToken) throw new Error('Etsy not connected')
+/** Upload images in order. Returns how many failed, so one bad photo doesn't stop the rest. */
+export async function uploadListingImages(
+  listingId: number,
+  images: { url: string; altText: string }[],
+): Promise<{ failed: number; firstError?: string }> {
+  // Download together, then upload one at a time so they keep their order on Etsy
+  const downloads = images.slice(0, MAX_IMAGES).map(async ({ url }) => {
+    const resp = await fetch(url)
+    if (!resp.ok) throw new Error(`could not download a photo (${resp.status})`)
+    return resp.blob()
+  })
+  const files = await Promise.allSettled(downloads)
 
-  let accessToken = tokens.accessToken
-  if (tokens.expiresAt && Date.now() > tokens.expiresAt - 60_000) {
-    if (!tokens.refreshToken) throw new Error('No Etsy refresh token')
-    accessToken = await refreshAccessToken(tokens.refreshToken)
+  let rank = 1
+  const errors: string[] = []
+  for (const [i, file] of files.entries()) {
+    try {
+      if (file.status === 'rejected') throw file.reason
+      const form = new FormData()
+      form.append('image', file.value, `image-${i + 1}.${file.value.type.split('/')[1] || 'jpg'}`)
+      form.append('rank', String(rank))
+      form.append('alt_text', images[i].altText.slice(0, 500))
+      await etsyRequest(shopPath(`/listings/${listingId}/images`), { method: 'POST', body: form })
+      rank++
+    } catch (err) {
+      console.error('[etsy] image upload failed:', err)
+      errors.push(err instanceof Error ? err.message : String(err))
+    }
   }
-
-  // Etsy allows max 10 images, rank starts at 1
-  const urls = imageUrls.slice(0, 10)
-  for (let i = 0; i < urls.length; i++) {
-    const imageResp = await fetch(urls[i])
-    if (!imageResp.ok) continue
-    const blob = await imageResp.blob()
-
-    const form = new FormData()
-    form.append('image', blob, `image-${i + 1}.jpg`)
-    form.append('rank', String(i + 1))
-
-    const resp = await fetch(`${ETSY_API_BASE}/application/shops/${ETSY_SHOP_ID}/listings/${listingId}/images`, {
-      method: 'POST',
-      headers: authHeadersNoContentType(accessToken),
-      body: form,
-    })
-    if (!resp.ok) throw new Error(`Failed to upload image ${i + 1}: ${await resp.text()}`)
-  }
-}
-
-export function generateCodeVerifier(): string {
-  const array = new Uint8Array(32)
-  crypto.getRandomValues(array)
-  return base64UrlEncode(array)
-}
-
-export async function generateCodeChallenge(verifier: string): Promise<string> {
-  const encoder = new TextEncoder()
-  const data = encoder.encode(verifier)
-  const digest = await crypto.subtle.digest('SHA-256', data)
-  return base64UrlEncode(new Uint8Array(digest))
-}
-
-function base64UrlEncode(array: Uint8Array): string {
-  return btoa(String.fromCharCode(...array))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '')
+  return { failed: errors.length, firstError: errors[0] }
 }

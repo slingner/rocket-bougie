@@ -1,31 +1,29 @@
 'use client'
 
 import { useState, useTransition, useRef, useEffect, useMemo } from 'react'
-import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { importEtsyListing, linkProductToEtsyListing, syncProductToEtsy, pullFromEtsy } from './actions'
-import { etsyPriceToDecimal } from '@/lib/etsy-utils'
-import type { EtsyListing } from '@/lib/etsy-utils'
 
-type LocalProduct = { id: string; title: string; handle: string }
+export type LocalProduct = { id: string; title: string }
+export type ListingRow = { id: string; title: string; url: string; price: string; thumb: string | null }
 
 interface Props {
-  listings: EtsyListing[]
+  listings: ListingRow[]
   linkedMap: Record<string, LocalProduct>
   unlinkedProducts: LocalProduct[]
 }
 
 function guessMatch(etsyTitle: string, products: LocalProduct[]): LocalProduct | null {
   const normalize = (s: string) =>
-    s.toLowerCase().replace(/[^a-z0-9\s]/g, '').split(/\s+/).filter(Boolean)
+    s.toLowerCase().replace(/[^a-z0-9\s]/g, '').split(/\s+/).filter((word) => word.length > 2)
   const etsyWords = normalize(etsyTitle)
   let best: LocalProduct | null = null
   let bestScore = 0
   for (const p of products) {
     const pWords = normalize(p.title)
-    // A word "matches" if either contains the other (handles plurals, abbreviations)
+    // A word matches if either starts with the other, which covers plurals
     const matches = etsyWords.filter((ew) =>
-      pWords.some((pw) => pw.includes(ew) || ew.includes(pw))
+      pWords.some((pw) => pw.startsWith(ew) || ew.startsWith(pw))
     ).length
     const score = matches / Math.max(etsyWords.length, pWords.length)
     if (score > bestScore) { bestScore = score; best = p }
@@ -52,9 +50,9 @@ export default function EtsyManager({ listings, linkedMap, unlinkedProducts }: P
       <tbody>
         {listings.map((listing) => (
           <EtsyRow
-            key={listing.listing_id}
+            key={listing.id}
             listing={listing}
-            linkedProduct={linkedMap[String(listing.listing_id)] ?? null}
+            linkedProduct={linkedMap[listing.id] ?? null}
             unlinkedProducts={unlinkedProducts}
           />
         ))}
@@ -68,58 +66,59 @@ function EtsyRow({
   linkedProduct,
   unlinkedProducts,
 }: {
-  listing: EtsyListing
+  listing: ListingRow
   linkedProduct: LocalProduct | null
   unlinkedProducts: LocalProduct[]
 }) {
-  const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const [message, setMessage] = useState('')
   const [messageType, setMessageType] = useState<'ok' | 'error'>('ok')
   const [showLink, setShowLink] = useState(false)
   const [selectedProduct, setSelectedProduct] = useState<LocalProduct | null>(null)
-  const [localLinked, setLocalLinked] = useState(linkedProduct)
+  const [justLinked, setJustLinked] = useState<LocalProduct | null>(null)
+  const localLinked = linkedProduct ?? justLinked
 
-  const thumb = listing.images?.[0]?.url_570xN
-  const price = listing.price ? etsyPriceToDecimal(listing.price).toFixed(2) : '—'
   const suggested = showLink ? guessMatch(listing.title, unlinkedProducts) : null
 
-  function flash(msg: string, type: 'ok' | 'error') {
+  function show(msg: string, type: 'ok' | 'error') {
     setMessage(msg); setMessageType(type)
-    setTimeout(() => setMessage(''), 4000)
+    // Problems stay on screen until the next action
+    if (type === 'ok') setTimeout(() => setMessage((current) => (current === msg ? '' : current)), 4000)
+  }
+
+  function run(action: () => Promise<{ ok: true; warning?: string } | { ok: false; error: string }>, success: string) {
+    startTransition(async () => {
+      const r = await action()
+      if (!r.ok) show(r.error, 'error')
+      else if (r.warning) show(r.warning, 'error')
+      else show(success, 'ok')
+    })
   }
 
   function handleImport() {
-    startTransition(async () => {
-      const r = await importEtsyListing(String(listing.listing_id))
-      r.ok ? (flash('Imported as new product', 'ok'), router.refresh()) : flash(r.error, 'error')
-    })
+    run(() => importEtsyListing(listing.id), 'Imported as a hidden product')
   }
 
   function handlePushToEtsy() {
     if (!localLinked) return
-    startTransition(async () => {
-      const r = await syncProductToEtsy(localLinked.id)
-      r.ok ? flash('Etsy listing updated', 'ok') : flash(r.error, 'error')
-    })
+    if (!confirm(`Replace the title, description and prices on Etsy with the ones from "${localLinked.title}"?`)) return
+    run(() => syncProductToEtsy(localLinked.id), 'Etsy listing updated')
   }
 
   function handlePullFromEtsy() {
     if (!localLinked) return
-    startTransition(async () => {
-      const r = await pullFromEtsy(localLinked.id)
-      r.ok ? (flash('Site product updated', 'ok'), router.refresh()) : flash(r.error, 'error')
-    })
+    if (!confirm(`Replace the title, description and prices of "${localLinked.title}" on this site with the ones from Etsy?`)) return
+    run(() => pullFromEtsy(localLinked.id), 'Site product updated')
   }
 
   function handleLink(product: LocalProduct) {
     startTransition(async () => {
-      const r = await linkProductToEtsyListing(product.id, String(listing.listing_id))
+      const r = await linkProductToEtsyListing(product.id, listing.id)
       if (r.ok) {
-        setLocalLinked(product); setShowLink(false)
-        flash('Linked', 'ok'); router.refresh()
+        setJustLinked(product); setShowLink(false)
+        show('Linked', 'ok')
       } else {
-        flash(r.error, 'error')
+        show(r.error, 'error')
       }
     })
   }
@@ -129,8 +128,8 @@ function EtsyRow({
 
       {/* Thumbnail */}
       <td style={{ padding: '0.75rem 0.75rem 0.75rem 0' }}>
-        {thumb
-          ? <img src={thumb} alt="" width={40} height={40} style={{ objectFit: 'cover', borderRadius: 4, display: 'block' }} /> // eslint-disable-line @next/next/no-img-element
+        {listing.thumb
+          ? <img src={listing.thumb} alt="" width={40} height={40} style={{ objectFit: 'cover', borderRadius: 4, display: 'block' }} /> // eslint-disable-line @next/next/no-img-element
           : <div style={{ width: 40, height: 40, background: 'var(--muted)', borderRadius: 4 }} />}
       </td>
 
@@ -141,12 +140,12 @@ function EtsyRow({
           className="hover:underline">
           {listing.title}
         </a>
-        <div style={{ fontSize: '0.7rem', opacity: 0.35, marginTop: 3 }}>ID {listing.listing_id}</div>
+        <div style={{ fontSize: '0.7rem', opacity: 0.35, marginTop: 3 }}>ID {listing.id}</div>
       </td>
 
       {/* Price */}
       <td style={{ padding: '0.75rem 1rem 0.75rem 0', verticalAlign: 'top', whiteSpace: 'nowrap' }}>
-        ${price}
+        ${listing.price}
       </td>
 
       {/* Your site — linked product name, or link/import controls */}
@@ -173,7 +172,7 @@ function EtsyRow({
                     style={{ ...ghostBtn, color: '#166534', borderColor: 'rgba(22,101,52,0.3)' }}>
                     Link
                   </button>
-                  <button onClick={() => setSelectedProduct({ id: '__search__', title: '', handle: '' })}
+                  <button onClick={() => setSelectedProduct({ id: '__search__', title: '' })}
                     style={{ ...ghostBtn, opacity: 0.45, border: 'none' }}>
                     Other
                   </button>
@@ -339,6 +338,5 @@ function syncLabel(source: 'etsy' | 'site'): React.CSSProperties {
     color: source === 'etsy' ? '#F1641E' : 'var(--foreground)',
     fontSize: '0.72rem',
     letterSpacing: '0.02em',
-    textTransform: source === 'etsy' ? 'none' : 'none',
   }
 }
