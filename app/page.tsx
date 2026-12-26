@@ -3,6 +3,7 @@ import Image from 'next/image'
 import Nav from '@/components/Nav'
 import ProductCard from '@/components/ProductCard'
 import Testimonials from '@/components/Testimonials'
+import OurStory from '@/components/OurStory'
 import { createPublicClient } from '@/lib/supabase/server'
 import { toCardVariants } from '@/lib/cardVariants'
 import SeasonalBanner, { type BannerArt } from '@/components/SeasonalBanner'
@@ -305,69 +306,8 @@ export default async function HomePage() {
         {/* ── Testimonials ── */}
         <Testimonials />
 
-        {/* ── About blurb ── */}
-        <section
-          style={{
-            background: 'var(--muted)',
-            padding: 'clamp(3rem, 6vw, 5rem) 1.5rem',
-            textAlign: 'center',
-          }}
-        >
-          <div style={{ maxWidth: 640, margin: '0 auto' }}>
-            <p
-              style={{
-                fontSize: '0.75rem',
-                fontWeight: 600,
-                letterSpacing: '0.12em',
-                textTransform: 'uppercase',
-                opacity: 0.4,
-                margin: '0 0 1.25rem',
-              }}
-            >
-              Our story
-            </p>
-            <h2
-              style={{
-                fontFamily: 'var(--font-serif)',
-                fontSize: 'clamp(1.75rem, 3.5vw, 2.5rem)',
-                fontWeight: 400,
-                letterSpacing: '-0.02em',
-                lineHeight: 1.2,
-                margin: '0 0 1.25rem',
-              }}
-            >
-              We believe the little things can turn an ordinary day into something that makes you smile.
-            </h2>
-            <p
-              style={{
-                fontSize: '0.9rem',
-                opacity: 0.6,
-                lineHeight: 1.7,
-                margin: '0 0 2rem',
-              }}
-            >
-              As a husband-and-wife team, we design and illustrate together, passing sketches across the dining table, and then bringing it all to life in our studio with watercolor and gouache paint.
-            </p>
-            <Link
-              href="/about"
-              style={{
-                background: 'var(--foreground)',
-                color: 'var(--background)',
-                padding: '0.875rem 2rem',
-                borderRadius: '0.625rem',
-                fontSize: '0.9rem',
-                fontWeight: 600,
-                textDecoration: 'none',
-                display: 'inline-block',
-                transition: 'opacity 0.15s',
-              }}
-              className="hover:opacity-75"
-            >
-              Meet the makers
-            </Link>
-          </div>
-        </section>
-
+        {/* ── Our story ── */}
+        <OurStory />
       </main>
     </>
   )
