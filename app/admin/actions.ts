@@ -1,7 +1,8 @@
 'use server'
 
 import { requireAdmin } from '@/lib/admin-auth'
-import { revalidatePath, updateTag } from 'next/cache'
+import { revalidatePath } from 'next/cache'
+import { revalidateStorefront } from '@/lib/revalidate'
 import { createAdminClient } from '@/lib/supabase/server'
 import { stripe } from '@/lib/stripe'
 import { resend, FROM_EMAIL } from '@/lib/resend'
@@ -9,12 +10,6 @@ import { shippingNotificationHtml, shippingNotificationSubject } from '@/emails/
 import { reviewRequestHtml, reviewRequestSubject } from '@/emails/review-request'
 import { getFaireProduct, updateFaireProduct, createFaireProduct } from '@/lib/faire'
 import { stripHtml } from '@/lib/formatting'
-
-// The storefront is cached, so refresh it after changes shoppers can see
-function revalidateStorefront() {
-  updateTag('shop') // the shop page's product lists (lib/shop-products.ts)
-  revalidatePath('/', 'layout')
-}
 
 // ---- Orders ----
 
