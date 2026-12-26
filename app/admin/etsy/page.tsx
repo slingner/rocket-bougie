@@ -1,9 +1,9 @@
-import Link from 'next/link'
 import { isEtsyConnected, getActiveListings } from '@/lib/etsy'
 import { etsyPriceToDecimal } from '@/lib/etsy-utils'
 import { decodeEntities } from '@/lib/formatting'
 import { createAdminClient } from '@/lib/supabase/server'
 import EtsyManager from './EtsyManager'
+import UnlinkedProducts from './UnlinkedProducts'
 import type { ListingRow, LocalProduct } from './EtsyManager'
 
 export const metadata = { title: 'Etsy | Admin' }
@@ -14,7 +14,7 @@ export const maxDuration = 60
 /** Every product, a page at a time because the database returns 1,000 rows at most. */
 async function getProducts() {
   const PAGE = 1000
-  const products: (LocalProduct & { etsy_listing_id: string | null; hidden: boolean | null })[] = []
+  const products: (LocalProduct & { etsy_listing_id: string | null })[] = []
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await createAdminClient()
       .from('products')
@@ -91,8 +91,8 @@ export default async function EtsyPage({
   const linkedMap: Record<string, LocalProduct> = {}
   const unlinkedProducts: LocalProduct[] = []
   for (const { id, title, etsy_listing_id, hidden } of products) {
-    if (etsy_listing_id) linkedMap[etsy_listing_id] = { id, title }
-    else if (!hidden) unlinkedProducts.push({ id, title })
+    if (etsy_listing_id) linkedMap[etsy_listing_id] = { id, title, hidden }
+    else unlinkedProducts.push({ id, title, hidden })
   }
 
   return (
@@ -134,29 +134,7 @@ export default async function EtsyPage({
         <EtsyManager listings={rows} linkedMap={linkedMap} unlinkedProducts={unlinkedProducts} />
       )}
 
-      <section style={{ marginTop: '3rem' }}>
-        <h2 style={{ fontFamily: 'var(--font-serif)', fontWeight: 400, fontSize: '1.2rem', margin: '0 0 0.35rem' }}>
-          On your site, not linked to Etsy ({unlinkedProducts.length})
-        </h2>
-        <p style={{ fontSize: '0.8rem', opacity: 0.6, margin: '0 0 1rem' }}>
-          If a product is already on Etsy, link it in the table above and it will leave this list. If it isn&apos;t,
-          open it here and use Publish to Etsy to create a draft. Hidden products aren&apos;t shown.
-        </p>
-        <ul style={{ listStyle: 'none', margin: 0, padding: 0, fontSize: '0.875rem' }}>
-          {unlinkedProducts.map(({ id, title }) => (
-            <li key={id} style={{ borderTop: '1px solid var(--border)' }}>
-              <Link
-                href={`/admin/products/${id}`}
-                prefetch={false}
-                style={{ display: 'block', padding: '0.6rem 0', color: 'inherit', textDecoration: 'none' }}
-                className="hover:opacity-60"
-              >
-                {title}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <UnlinkedProducts products={unlinkedProducts} />
     </div>
   )
 }

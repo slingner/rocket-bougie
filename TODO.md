@@ -138,7 +138,7 @@
 ## Phase 12: Etsy Integration (in progress)
 - [x] Connect Etsy API (OAuth 2.0 — Etsy v3 API)
 - [x] Create draft Etsy listings from the admin product page, with options, stock and photos
-- [x] Import Etsy listings, link them to products, and sync title, description and prices both ways
+- [x] Import Etsy listings, link them to products, and copy a chosen mix of title, description and prices either way
 - [x] Audit against Etsy's API docs (Dec 2026)
 - [x] List site products that aren't linked to Etsy on the Etsy admin page
 - [x] Run the three Etsy migrations in Supabase (`20260325000000`, `20261226000000`, `20261226000001`)

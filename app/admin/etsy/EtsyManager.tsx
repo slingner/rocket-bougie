@@ -3,8 +3,9 @@
 import { useState, useTransition, useRef, useEffect, useMemo } from 'react'
 import Link from 'next/link'
 import { importEtsyListing, linkProductToEtsyListing, syncProductToEtsy, pullFromEtsy } from './actions'
+import type { SyncField } from './actions'
 
-export type LocalProduct = { id: string; title: string }
+export type LocalProduct = { id: string; title: string; hidden: boolean | null }
 export type ListingRow = { id: string; title: string; url: string; price: string; thumb: string | null }
 
 interface Props {
@@ -12,6 +13,12 @@ interface Props {
   linkedMap: Record<string, LocalProduct>
   unlinkedProducts: LocalProduct[]
 }
+
+const SYNC_FIELDS: { field: SyncField; label: string }[] = [
+  { field: 'title', label: 'Title' },
+  { field: 'description', label: 'Description' },
+  { field: 'prices', label: 'Prices' },
+]
 
 function guessMatch(etsyTitle: string, products: LocalProduct[]): LocalProduct | null {
   const normalize = (s: string) =>
@@ -32,41 +39,66 @@ function guessMatch(etsyTitle: string, products: LocalProduct[]): LocalProduct |
 }
 
 export default function EtsyManager({ listings, linkedMap, unlinkedProducts }: Props) {
+  const [syncFields, setSyncFields] = useState<SyncField[]>(['description'])
+
   if (listings.length === 0) {
     return <p style={{ opacity: 0.5, fontSize: '0.9rem' }}>No active Etsy listings found.</p>
   }
 
+  function toggle(field: SyncField) {
+    setSyncFields((current) => SYNC_FIELDS
+      .map((option) => option.field)
+      .filter((f) => (f === field ? !current.includes(f) : current.includes(f))))
+  }
+
   return (
-    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.875rem' }}>
-      <thead>
-        <tr style={{ borderBottom: '2px solid var(--border)', textAlign: 'left' }}>
-          <th style={thStyle(56)}></th>
-          <th style={thStyle()}>Etsy listing</th>
-          <th style={thStyle(70)}>Price</th>
-          <th style={thStyle()}>Your site</th>
-          <th style={thStyle(220)}>Sync</th>
-        </tr>
-      </thead>
-      <tbody>
-        {listings.map((listing) => (
-          <EtsyRow
-            key={listing.id}
-            listing={listing}
-            linkedProduct={linkedMap[listing.id] ?? null}
-            unlinkedProducts={unlinkedProducts}
-          />
+    <>
+      <fieldset style={{
+        display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem 1.25rem', fontSize: '0.85rem',
+        margin: '0 0 1.25rem', padding: '0.75rem 1rem', border: '1px solid var(--border)', borderRadius: 6,
+      }}>
+        <legend style={{ fontSize: '0.75rem', opacity: 0.6, padding: '0 0.35rem' }}>What the copy buttons change</legend>
+        {SYNC_FIELDS.map(({ field, label }) => (
+          <label key={field} style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', cursor: 'pointer' }}>
+            <input type="checkbox" checked={syncFields.includes(field)} onChange={() => toggle(field)} />
+            {label}
+          </label>
         ))}
-      </tbody>
-    </table>
+      </fieldset>
+      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.875rem' }}>
+        <thead>
+          <tr style={{ borderBottom: '2px solid var(--border)', textAlign: 'left' }}>
+            <th style={thStyle(56)}></th>
+            <th style={thStyle()}>Etsy listing</th>
+            <th style={thStyle(70)}>Price</th>
+            <th style={thStyle()}>Your site</th>
+            <th style={thStyle(220)}>Sync</th>
+          </tr>
+        </thead>
+        <tbody>
+          {listings.map((listing) => (
+            <EtsyRow
+              key={listing.id}
+              listing={listing}
+              syncFields={syncFields}
+              linkedProduct={linkedMap[listing.id] ?? null}
+              unlinkedProducts={unlinkedProducts}
+            />
+          ))}
+        </tbody>
+      </table>
+    </>
   )
 }
 
 function EtsyRow({
   listing,
+  syncFields,
   linkedProduct,
   unlinkedProducts,
 }: {
   listing: ListingRow
+  syncFields: SyncField[]
   linkedProduct: LocalProduct | null
   unlinkedProducts: LocalProduct[]
 }) {
@@ -99,16 +131,18 @@ function EtsyRow({
     run(() => importEtsyListing(listing.id), 'Imported as a hidden product')
   }
 
+  const chosen = syncFields.join(', ').replace(/, (\w+)$/, ' and $1')
+
   function handlePushToEtsy() {
     if (!localLinked) return
-    if (!confirm(`Replace the title, description and prices on Etsy with the ones from "${localLinked.title}"?`)) return
-    run(() => syncProductToEtsy(localLinked.id), 'Etsy listing updated')
+    if (!confirm(`Replace the ${chosen} on Etsy with what's on this site for "${localLinked.title}"?`)) return
+    run(() => syncProductToEtsy(localLinked.id, syncFields), `Updated the ${chosen} on Etsy`)
   }
 
   function handlePullFromEtsy() {
     if (!localLinked) return
-    if (!confirm(`Replace the title, description and prices of "${localLinked.title}" on this site with the ones from Etsy?`)) return
-    run(() => pullFromEtsy(localLinked.id), 'Site product updated')
+    if (!confirm(`Replace the ${chosen} of "${localLinked.title}" on this site with what's on Etsy?`)) return
+    run(() => pullFromEtsy(localLinked.id, syncFields), `Updated the ${chosen} on this site`)
   }
 
   function handleLink(product: LocalProduct) {
@@ -165,14 +199,14 @@ function EtsyRow({
                 borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem',
               }}>
                 <span style={{ opacity: 0.8, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>
-                  {suggested.title}
+                  {suggested.title}{suggested.hidden && ' (hidden)'}
                 </span>
                 <div style={{ display: 'flex', gap: '0.2rem', flexShrink: 0 }}>
                   <button onClick={() => handleLink(suggested)} disabled={isPending}
                     style={{ ...ghostBtn, color: '#166534', borderColor: 'rgba(22,101,52,0.3)' }}>
                     Link
                   </button>
-                  <button onClick={() => setSelectedProduct({ id: '__search__', title: '' })}
+                  <button onClick={() => setSelectedProduct({ id: '__search__', title: '', hidden: null })}
                     style={{ ...ghostBtn, opacity: 0.45, border: 'none' }}>
                     Other
                   </button>
@@ -209,12 +243,12 @@ function EtsyRow({
 
           {localLinked ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
-              <button onClick={handlePullFromEtsy} disabled={isPending} style={syncBtn}>
+              <button onClick={handlePullFromEtsy} disabled={isPending || !chosen} style={{ ...syncBtn, opacity: chosen ? 1 : 0.4 }}>
                 <span style={syncLabel('etsy')}>Etsy</span>
                 <span style={syncArrow}>→</span>
                 <span style={syncLabel('site')}>this site</span>
               </button>
-              <button onClick={handlePushToEtsy} disabled={isPending} style={syncBtn}>
+              <button onClick={handlePushToEtsy} disabled={isPending || !chosen} style={{ ...syncBtn, opacity: chosen ? 1 : 0.4 }}>
                 <span style={syncLabel('site')}>this site</span>
                 <span style={syncArrow}>→</span>
                 <span style={syncLabel('etsy')}>Etsy</span>
@@ -286,7 +320,7 @@ function ProductAutocomplete({ products, onSelect, disabled }: {
                 cursor: 'pointer', color: 'var(--foreground)', fontFamily: 'inherit',
               }}
               className="hover:bg-[var(--muted)]">
-              {p.title}
+              {p.title}{p.hidden && ' (hidden)'}
             </button>
           ))}
         </div>

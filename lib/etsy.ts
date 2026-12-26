@@ -204,7 +204,7 @@ export function createDraftListing(fields: {
 }
 
 /** Prices can't be changed here. Etsy only takes those through updateListingInventory. */
-export async function updateListing(listingId: string, fields: { title: string; description: string }): Promise<void> {
+export async function updateListing(listingId: string, fields: { title?: string; description?: string }): Promise<void> {
   await etsyRequest(shopPath(`/listings/${listingId}`), { method: 'PATCH', body: formBody(fields) })
 }
 
