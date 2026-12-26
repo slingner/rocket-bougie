@@ -26,9 +26,9 @@ const CSS = `
 
 /* Behind the card, so its top edge hides the rest of the sticker */
 .testimonial-character { position: absolute; left: 50%; bottom: 100%; height: auto; }
-.character-ice-cream-bear { width: 10.5rem; transform: translate(-50%, 39%); }
-.character-dancing-poppy { width: 13.5rem; transform: translate(-50%, 24%); }
-.character-giraffe { width: 11rem; transform: translate(-50%, 34%); }
+.character-golden-gate-bridge { width: 12rem; transform: translate(-50%, 14%); }
+.character-twin-peaks { width: 14.5rem; transform: translate(-50%, 12%); }
+.character-cable-car { width: 14.5rem; transform: translate(-50%, 14%); }
 .character-egg-tart { width: 13rem; transform: translate(-50%, 25%); }
 
 .testimonials-more {
