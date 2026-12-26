@@ -180,6 +180,7 @@
 - [x] Seven products with the wrong address renamed (`20261222000000_fix_product_addresses.sql`, already run)
 - [ ] Add lunar holiday dates after 2040 (`LUNAR_DATES` in `lib/seasonal-calendar.ts`)
 - [x] Reviews and Our Story at the bottom of the homepage redesigned to match the illustrated banners (pictures in `public/homepage/`)
+- [x] "Shop by collection" button over the homepage banner when it hides everything below it (`components/ScrollHint.tsx`)
 - [x] Removed the old sticker photo hero, so the banner leads straight into the collections
 - [ ] Drop the now-unused `seasonal_banners` and `homepage_settings` tables
 
