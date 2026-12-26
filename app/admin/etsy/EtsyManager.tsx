@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { importEtsyListing, linkProductToEtsyListing, syncProductToEtsy, pullFromEtsy } from './actions'
 import type { SyncField } from './actions'
 
-export type LocalProduct = { id: string; title: string }
+export type LocalProduct = { id: string; title: string; hidden: boolean | null }
 export type ListingRow = { id: string; title: string; url: string; price: string; thumb: string | null }
 
 interface Props {
@@ -199,14 +199,14 @@ function EtsyRow({
                 borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem',
               }}>
                 <span style={{ opacity: 0.8, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>
-                  {suggested.title}
+                  {suggested.title}{suggested.hidden && ' (hidden)'}
                 </span>
                 <div style={{ display: 'flex', gap: '0.2rem', flexShrink: 0 }}>
                   <button onClick={() => handleLink(suggested)} disabled={isPending}
                     style={{ ...ghostBtn, color: '#166534', borderColor: 'rgba(22,101,52,0.3)' }}>
                     Link
                   </button>
-                  <button onClick={() => setSelectedProduct({ id: '__search__', title: '' })}
+                  <button onClick={() => setSelectedProduct({ id: '__search__', title: '', hidden: null })}
                     style={{ ...ghostBtn, opacity: 0.45, border: 'none' }}>
                     Other
                   </button>
@@ -320,7 +320,7 @@ function ProductAutocomplete({ products, onSelect, disabled }: {
                 cursor: 'pointer', color: 'var(--foreground)', fontFamily: 'inherit',
               }}
               className="hover:bg-[var(--muted)]">
-              {p.title}
+              {p.title}{p.hidden && ' (hidden)'}
             </button>
           ))}
         </div>
