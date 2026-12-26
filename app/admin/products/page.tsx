@@ -19,7 +19,6 @@ export default async function ProductsPage({
   const params = await searchParams
   const supabase = await createAdminClient()
 
-  const page = Math.max(1, Number(params.page ?? 1))
   const isPriceSort = params.sort === 'price-asc' || params.sort === 'price-desc'
 
   // Build base query with all filters
@@ -29,7 +28,7 @@ export default async function ProductsPage({
       id, title, product_type, hidden, handle, tags, faire_product_id,
       product_variants ( price ),
       product_images!product_images_product_id_fkey ( url, position, synced_to_faire )
-    `, { count: 'exact' })
+    `)
 
   if (params.hidden === 'yes') query = query.eq('hidden', true)
   else if (params.hidden === 'no') query = query.eq('hidden', false)
@@ -39,36 +38,20 @@ export default async function ProductsPage({
 
   query = query.order('title', { ascending: true })
 
-  // Price sort: fetch all and sort client-side (price lives on variants, not products)
-  // Other sorts: paginate in DB
-  let products: Awaited<typeof query>['data']
-  let count: number | null
+  // Every match is loaded, not just this page, so the bulk edit bar can select them all
+  const { data: matching, error } = await query
+  if (error) throw new Error(error.message)
 
+  const sorted = [...matching]
   if (isPriceSort) {
-    const result = await query
-    products = result.data
-    count = result.count
-  } else {
-    const offset = (page - 1) * PAGE_SIZE
-    const result = await query.range(offset, offset + PAGE_SIZE - 1)
-    products = result.data
-    count = result.count
+    const lowest = (p: (typeof matching)[number]) => Math.min(...p.product_variants.map(v => Number(v.price)), Infinity)
+    sorted.sort((a, b) => params.sort === 'price-asc' ? lowest(a) - lowest(b) : lowest(b) - lowest(a))
   }
 
-  // Sort by price client-side (since price lives on variants)
-  let sorted = [...(products ?? [])]
-  if (isPriceSort) {
-    sorted.sort((a, b) => {
-      const ap = Math.min(...(a.product_variants as { price: number }[]).map(v => Number(v.price)), Infinity)
-      const bp = Math.min(...(b.product_variants as { price: number }[]).map(v => Number(v.price)), Infinity)
-      return params.sort === 'price-asc' ? ap - bp : bp - ap
-    })
-    // Paginate client-side for price sort
-    const offset = (page - 1) * PAGE_SIZE
-    sorted = sorted.slice(offset, offset + PAGE_SIZE)
-  }
-
-  const totalPages = Math.ceil((count ?? 0) / PAGE_SIZE)
+  // Hiding or deleting the last products on a page leaves it empty, so stay within the pages there are
+  const totalPages = Math.ceil(sorted.length / PAGE_SIZE)
+  const page = Math.min(Math.max(1, Number(params.page) || 1), Math.max(1, totalPages))
+  const pageProducts = sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
 
   // Global Faire sync queue — all products across all pages, not just current
   const { data: unsyncedImgRows } = await supabase
@@ -123,7 +106,7 @@ export default async function ProductsPage({
         >
           Products
           <span style={{ fontSize: '0.9rem', fontFamily: 'var(--font-sans)', opacity: 0.4, marginLeft: '0.5rem', fontWeight: 400 }}>
-            ({count ?? 0})
+            ({sorted.length})
           </span>
         </h1>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
@@ -167,24 +150,15 @@ export default async function ProductsPage({
         currentSearch={params.search}
       />
 
-      {sorted.length === 0 ? (
-        <div
-          style={{
-            background: 'var(--muted)',
-            borderRadius: '0.75rem',
-            padding: '3rem',
-            textAlign: 'center',
-            opacity: 0.6,
-          }}
-        >
-          No products match the current filters.
-        </div>
-      ) : (
-        <>
-        <ProductTable products={sorted as any} />
-        <Pagination page={page} totalPages={totalPages} filterParams={filterParams} />
-        </>
-      )}
+      {/* A new filter starts a new selection */}
+      <ProductTable
+        key={new URLSearchParams(filterParams).toString()}
+        products={pageProducts}
+        matching={sorted.map(p => ({ id: p.id, tags: p.tags ?? [], variantCount: p.product_variants.length }))}
+        allTags={allTags}
+        allTypes={allTypes}
+      />
+      <Pagination page={page} totalPages={totalPages} filterParams={filterParams} />
     </div>
   )
 }

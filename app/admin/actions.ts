@@ -237,6 +237,57 @@ export async function deleteProducts(ids: string[]) {
   revalidateStorefront()
 }
 
+export type BulkEdit =
+  | { action: 'hide' | 'show' }
+  | { action: 'add-tag' | 'remove-tag'; tag: string }
+  | { action: 'type'; type: string }
+  | { action: 'price'; price: number }
+
+/** Makes the same change to every product given. */
+export async function bulkEditProducts(ids: string[], change: BulkEdit) {
+  await requireAdmin()
+  if (ids.length === 0) return
+  const supabase = await createAdminClient()
+  const updated_at = new Date().toISOString()
+
+  if (change.action === 'add-tag' || change.action === 'remove-tag') {
+    const tag = change.tag.trim()
+    if (!tag) throw new Error('No tag given')
+    const { data: products, error } = await supabase.from('products').select('id, tags').in('id', ids)
+    if (error) throw new Error(error.message)
+
+    // Each product has its own list of tags, so they're saved one by one
+    for (const product of products) {
+      const tags: string[] = product.tags ?? []
+      if (tags.includes(tag) === (change.action === 'add-tag')) continue
+      const { error } = await supabase
+        .from('products')
+        .update({ tags: change.action === 'add-tag' ? [...tags, tag] : tags.filter(t => t !== tag), updated_at })
+        .eq('id', product.id)
+      if (error) throw new Error(error.message)
+    }
+    revalidatePath('/admin/tags')
+  } else if (change.action === 'price') {
+    const price = Math.round(change.price * 100) / 100
+    if (!(price > 0)) throw new Error('Not a valid price')
+    // One price would be wrong for a print with several sizes
+    const { data: variants, error } = await supabase.from('product_variants').select('product_id').in('product_id', ids)
+    if (error) throw new Error(error.message)
+    if (new Set(variants.map(v => v.product_id)).size !== variants.length) {
+      throw new Error('Some of these products have more than one size or option')
+    }
+    const { error: updateError } = await supabase.from('product_variants').update({ price, updated_at }).in('product_id', ids)
+    if (updateError) throw new Error(updateError.message)
+  } else {
+    const fields = change.action === 'type' ? { product_type: change.type } : { hidden: change.action === 'hide' }
+    const { error } = await supabase.from('products').update({ ...fields, updated_at }).in('id', ids)
+    if (error) throw new Error(error.message)
+  }
+
+  revalidatePath('/admin/products')
+  revalidateStorefront()
+}
+
 export async function duplicateProduct(id: string): Promise<string> {
   await requireAdmin()
   const supabase = await createAdminClient()

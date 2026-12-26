@@ -54,6 +54,7 @@
 - [x] Protected admin routes (ADMIN_EMAIL env var + middleware)
 - [x] Order dashboard — view all orders, update status, add tracking numbers
 - [x] Product list — view all products, toggle published/unpublished
+- [x] Bulk edit on the product list: hide, show, add or remove a tag, change type, set price, delete, across every page of a filter
 - [x] Product editor — edit title, description, tags, SEO, variants
 - [x] Add new product
 - [x] Inventory management (bulk-edit stock quantities per variant)
