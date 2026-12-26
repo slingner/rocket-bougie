@@ -18,6 +18,9 @@ import { revalidateStorefront } from '@/lib/revalidate'
 /** `warning` means the main step worked but something smaller didn't. */
 type Result<T = object> = ({ ok: true; warning?: string } & T) | { ok: false; error: string }
 
+/** The parts of a listing that can be copied between this site and Etsy. */
+export type SyncField = 'title' | 'description' | 'prices'
+
 const VARIANT_COLUMNS = `id, sku, option1_name, option1_value, option2_name, option2_value,
   option3_name, option3_value, price, inventory_quantity, inventory_policy`
 
@@ -153,25 +156,31 @@ export async function linkProductToEtsyListing(productId: string, listingId: str
 }
 
 /**
- * Send a product's title, description and prices to its Etsy listing. Tags stay as they are on
- * Etsy: ours sort products into collections, and Etsy's are search phrases for shoppers.
+ * Copy the chosen parts of a product to its Etsy listing. Tags stay as they are on Etsy:
+ * ours sort products into collections, and Etsy's are search phrases for shoppers.
  */
-export async function syncProductToEtsy(productId: string): Promise<Result> {
+export async function syncProductToEtsy(productId: string, fields: SyncField[]): Promise<Result> {
   await requireAdmin()
   try {
     const { title, description, listingId, variants } = await getLinkedProduct(productId)
-    await updateListing(listingId, {
-      title: cleanEtsyTitle(title),
-      description: stripHtml(description ?? ''),
-    })
+    const copyText = fields.includes('title') || fields.includes('description')
+    if (copyText) {
+      await updateListing(listingId, {
+        title: fields.includes('title') ? cleanEtsyTitle(title) : undefined,
+        description: fields.includes('description') ? stripHtml(description ?? '') : undefined,
+      })
+    }
 
-    try {
-      const inventory = await getListingInventory(listingId)
-      if (!inventory?.products.length) throw new Error('Etsy has no inventory for this listing')
-      const update = inventoryWithSitePrices(inventory, variants)
-      if (update) await updateListingInventory(listingId, update)
-    } catch (err) {
-      return { ok: true, warning: `Title and description updated, but not prices: ${messageFrom(err)}` }
+    if (fields.includes('prices')) {
+      try {
+        const inventory = await getListingInventory(listingId)
+        if (!inventory?.products.length) throw new Error('Etsy has no inventory for this listing')
+        const update = inventoryWithSitePrices(inventory, variants)
+        if (update) await updateListingInventory(listingId, update)
+      } catch (err) {
+        if (!copyText) throw err
+        return { ok: true, warning: `The text was updated, but not the prices: ${messageFrom(err)}` }
+      }
     }
     return { ok: true }
   } catch (err) {
@@ -179,37 +188,42 @@ export async function syncProductToEtsy(productId: string): Promise<Result> {
   }
 }
 
-/** Replace a product's title, description and prices with the ones on Etsy. */
-export async function pullFromEtsy(productId: string): Promise<Result> {
+/** Replace the chosen parts of a product with the ones on Etsy. */
+export async function pullFromEtsy(productId: string, fields: SyncField[]): Promise<Result> {
   await requireAdmin()
   try {
     const { listingId, variants } = await getLinkedProduct(productId)
-    const [listing, inventory] = await Promise.all([getListing(listingId), getListingInventory(listingId)])
+    const [listing, inventory] = await Promise.all([
+      getListing(listingId),
+      fields.includes('prices') ? getListingInventory(listingId) : null,
+    ])
     const db = createAdminClient()
     const updated_at = new Date().toISOString()
 
     const { error } = await db.from('products').update({
-      title: decodeEntities(listing.title),
-      description: etsyDescriptionToHtml(listing.description),
+      ...(fields.includes('title') && { title: decodeEntities(listing.title) }),
+      ...(fields.includes('description') && { description: etsyDescriptionToHtml(listing.description) }),
       updated_at,
     }).eq('id', productId)
     if (error) return { ok: false, error: error.message }
 
-    const matches = matchVariants(variants, inventory ?? { products: [] })
-    const results = await Promise.all(matches.flatMap(({ variant, product }) => {
-      const offering = product?.offerings[0]
-      if (!offering) return []
-      const price = etsyPriceToDecimal(offering.price)
-      if (price === Number(variant.price)) return []
-      return [db.from('product_variants').update({ price, updated_at }).eq('id', variant.id)]
-    }))
+    let missed = 0
+    if (fields.includes('prices')) {
+      const matches = matchVariants(variants, inventory ?? { products: [] })
+      const results = await Promise.all(matches.flatMap(({ variant, product }) => {
+        const offering = product?.offerings[0]
+        if (!offering) return []
+        const price = etsyPriceToDecimal(offering.price)
+        if (price === Number(variant.price)) return []
+        return [db.from('product_variants').update({ price, updated_at }).eq('id', variant.id)]
+      }))
+      missed = matches.filter(m => !m.product).length + results.filter(r => r.error).length
+    }
 
     revalidatePath('/admin/etsy')
     revalidatePath(`/admin/products/${productId}`)
     revalidateStorefront()
-
-    const missed = matches.filter(m => !m.product).length + results.filter(r => r.error).length
-    return { ok: true, warning: missed ? `Updated, but ${missed} variant price(s) could not be matched to Etsy` : undefined }
+    return { ok: true, warning: missed ? `${missed} variant price(s) could not be matched to Etsy, so they weren't changed` : undefined }
   } catch (err) {
     return { ok: false, error: messageFrom(err) }
   }
