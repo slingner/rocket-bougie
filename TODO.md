@@ -54,6 +54,7 @@
 - [x] Protected admin routes (ADMIN_EMAIL env var + middleware)
 - [x] Order dashboard — view all orders, update status, add tracking numbers
 - [x] Product list — view all products, toggle published/unpublished
+- [x] Bulk edit on the product list: hide, show, add or remove a tag, change type, set price, delete, across every page of a filter
 - [x] Product editor — edit title, description, tags, SEO, variants
 - [x] Add new product
 - [x] Inventory management (bulk-edit stock quantities per variant)
@@ -178,6 +179,7 @@
 - [x] Old product addresses forward to the product's current one (`lib/old-product-addresses.ts`)
 - [x] Seven products with the wrong address renamed (`20261222000000_fix_product_addresses.sql`, already run)
 - [ ] Add lunar holiday dates after 2040 (`LUNAR_DATES` in `lib/seasonal-calendar.ts`)
+- [x] Reviews and Our Story at the bottom of the homepage redesigned to match the illustrated banners (pictures in `public/homepage/`)
 - [x] Removed the old sticker photo hero, so the banner leads straight into the collections
 - [ ] Drop the now-unused `seasonal_banners` and `homepage_settings` tables
 

@@ -3,7 +3,8 @@
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { toggleHidden, deleteProducts, duplicateProduct } from '../actions'
+import { toggleHidden, duplicateProduct } from '../actions'
+import BulkEditBar, { type SelectableProduct } from './BulkEditBar'
 import { sizedImage } from '@/lib/image-url'
 
 type Product = {
@@ -17,121 +18,68 @@ type Product = {
   product_images: { url: string; position: number; synced_to_faire: boolean }[]
 }
 
-export default function ProductTable({ products }: { products: Product[] }) {
+interface ProductTableProps {
+  products: Product[] // this page
+  matching: SelectableProduct[] // everything that matches the filters, on every page
+  allTags: string[]
+  allTypes: string[]
+}
+
+export default function ProductTable({ products, matching, allTags, allTypes }: ProductTableProps) {
   const router = useRouter()
   const [selected, setSelected] = useState<Set<string>>(new Set())
-  const [isPending, startTransition] = useTransition()
-  const [confirming, setConfirming] = useState(false)
+  const [, startTransition] = useTransition()
+
+  // Only what the current filters match, so an edit never touches a product that isn't listed
+  const chosen = matching.filter(p => selected.has(p.id))
+  const allChecked = products.length > 0 && products.every(p => selected.has(p.id))
 
   function toggleRow(id: string) {
     setSelected(prev => {
       const next = new Set(prev)
-      next.has(id) ? next.delete(id) : next.add(id)
+      if (!next.delete(id)) next.add(id)
       return next
     })
   }
 
-  function toggleAll() {
-    if (selected.size === products.length) {
-      setSelected(new Set())
-    } else {
-      setSelected(new Set(products.map(p => p.id)))
-    }
-  }
-
-  function handleBulkDelete() {
-    startTransition(async () => {
-      await deleteProducts(Array.from(selected))
-      setSelected(new Set())
-      setConfirming(false)
-      router.refresh()
+  // The checkbox at the top is for this page. Other pages keep what was picked there.
+  function togglePage() {
+    setSelected(prev => {
+      const next = new Set(prev)
+      products.forEach(p => allChecked ? next.delete(p.id) : next.add(p.id))
+      return next
     })
   }
-
-  const allChecked = products.length > 0 && selected.size === products.length
-  const someChecked = selected.size > 0
 
   return (
     <>
       <style>{`
         .product-desktop-table { display: block; }
         .product-mobile-cards { display: none; }
+        .product-desktop-table[hidden], .product-mobile-cards[hidden] { display: none !important; }
         @media (max-width: 767px) {
           .product-desktop-table { display: none; }
           .product-mobile-cards { display: flex; flex-direction: column; gap: 0.5rem; }
         }
       `}</style>
 
-      {someChecked && (
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.75rem',
-          padding: '0.6rem 0.875rem',
-          marginBottom: '0.5rem',
-          background: 'var(--muted)',
-          borderRadius: '0.5rem',
-          fontSize: '0.875rem',
-        }}>
-          <span style={{ opacity: 0.6 }}>{selected.size} selected</span>
-          {!confirming ? (
-            <button
-              onClick={() => setConfirming(true)}
-              style={{
-                fontSize: '0.8rem',
-                padding: '0.3rem 0.75rem',
-                border: '1px solid #fca5a5',
-                borderRadius: 4,
-                background: 'transparent',
-                cursor: 'pointer',
-                color: '#dc2626',
-                fontFamily: 'inherit',
-              }}
-            >
-              Delete selected
-            </button>
-          ) : (
-            <>
-              <span style={{ opacity: 0.7 }}>Delete {selected.size} product{selected.size !== 1 ? 's' : ''}?</span>
-              <button
-                onClick={handleBulkDelete}
-                disabled={isPending}
-                style={{
-                  fontSize: '0.8rem',
-                  padding: '0.3rem 0.75rem',
-                  border: 'none',
-                  borderRadius: 4,
-                  background: '#dc2626',
-                  color: '#fff',
-                  cursor: isPending ? 'not-allowed' : 'pointer',
-                  fontFamily: 'inherit',
-                  opacity: isPending ? 0.6 : 1,
-                }}
-              >
-                {isPending ? 'Deleting…' : 'Yes, delete'}
-              </button>
-              <button
-                onClick={() => setConfirming(false)}
-                style={{
-                  fontSize: '0.8rem',
-                  padding: '0.3rem 0.75rem',
-                  border: '1px solid var(--border)',
-                  borderRadius: 4,
-                  background: 'transparent',
-                  cursor: 'pointer',
-                  fontFamily: 'inherit',
-                  color: 'var(--foreground)',
-                }}
-              >
-                Cancel
-              </button>
-            </>
-          )}
+      <BulkEditBar
+        chosen={chosen}
+        matchingCount={matching.length}
+        allTags={allTags}
+        allTypes={allTypes}
+        onSelectAll={() => setSelected(new Set(matching.map(p => p.id)))}
+        onClear={() => setSelected(new Set())}
+      />
+
+      {products.length === 0 && (
+        <div style={{ background: 'var(--muted)', borderRadius: '0.75rem', padding: '3rem', textAlign: 'center', opacity: 0.6 }}>
+          No products match the current filters.
         </div>
       )}
 
       {/* Desktop: full table */}
-      <div className="product-desktop-table">
+      <div className="product-desktop-table" hidden={products.length === 0}>
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.875rem' }}>
             <thead>
@@ -140,7 +88,8 @@ export default function ProductTable({ products }: { products: Product[] }) {
                   <input
                     type="checkbox"
                     checked={allChecked}
-                    onChange={toggleAll}
+                    aria-label="Select all on this page"
+                    onChange={togglePage}
                     style={{ cursor: 'pointer' }}
                   />
                 </th>
@@ -308,7 +257,7 @@ export default function ProductTable({ products }: { products: Product[] }) {
       </div>
 
       {/* Mobile: card list */}
-      <div className="product-mobile-cards">
+      <div className="product-mobile-cards" hidden={products.length === 0}>
         {/* Select all row */}
         <div style={{
           display: 'flex',
@@ -321,10 +270,10 @@ export default function ProductTable({ products }: { products: Product[] }) {
           <input
             type="checkbox"
             checked={allChecked}
-            onChange={toggleAll}
+            onChange={togglePage}
             style={{ cursor: 'pointer' }}
           />
-          <span>Select all</span>
+          <span>Select this page</span>
         </div>
 
         {products.map((product) => {
