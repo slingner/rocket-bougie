@@ -2,6 +2,7 @@
 // Docs: https://developer.etsy.com/documentation/
 
 import { createAdminClient } from '@/lib/supabase/server'
+import { withoutParentheses } from './etsy-utils'
 import type {
   EtsyInventory, EtsyInventoryUpdate, EtsyListing, EtsyProcessingProfile, EtsyReceipt, EtsyReturnPolicy,
   EtsyShippingProfile,
@@ -235,11 +236,20 @@ export async function updateListing(
 export async function updateListingInventory(listingId: string, inventory: EtsyInventoryUpdate): Promise<void> {
   // Etsy refuses three options unless the request says it knows about them
   const query = inventory.products[0].property_values.length > 2 ? '?max_variations_supported=3' : ''
-  await etsyRequest(`/listings/${listingId}/inventory${query}`, {
+  const send = (body: EtsyInventoryUpdate) => etsyRequest(`/listings/${listingId}/inventory${query}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(inventory),
+    body: JSON.stringify(body),
   })
+  try {
+    await send(inventory)
+  } catch (err) {
+    // Listings can have names like "Small (8x10)", which Etsy's docs say it won't take from an app
+    const cleaned = withoutParentheses(inventory)
+    const refused = err instanceof EtsyError && err.status === 400
+    if (!refused || JSON.stringify(cleaned) === JSON.stringify(inventory)) throw err
+    await send(cleaned)
+  }
 }
 
 /** Upload images in order. Returns how many failed, so one bad photo doesn't stop the rest. */

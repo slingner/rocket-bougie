@@ -290,6 +290,20 @@ export function matchVariants(variants: SiteVariant[], inventory: Pick<EtsyInven
 
 type EtsyProduct = EtsyInventory['products'][number]
 
+/** The same inventory with option names Etsy accepts. */
+export function withoutParentheses(inventory: EtsyInventoryUpdate): EtsyInventoryUpdate {
+  return {
+    ...inventory,
+    products: inventory.products.map(product => ({
+      ...product,
+      property_values: product.property_values.map(p => {
+        const values = p.values.map(cleanOption)
+        return values.join() === p.values.join() ? p : { ...p, values, value_ids: [] }
+      }),
+    })),
+  }
+}
+
 /** The listing's current inventory in the form Etsy takes back, with each offering run through `edit`. */
 function editedProducts(
   inventory: EtsyInventory,
@@ -312,10 +326,7 @@ function editedProducts(
  * else stay as they are on Etsy. Returns null when the prices already match.
  */
 export function inventoryWithSitePrices(inventory: EtsyInventory, variants: SiteVariant[]): EtsyInventoryUpdate | null {
-  const matches = matchVariants(variants, inventory)
-  if (matches.some(m => !m.product)) throw new Error("the options on Etsy don't match the ones on this site")
-
-  const newPrices = new Map(matches.map(m => [m.product, Number(m.variant.price)]))
+  const newPrices = new Map(matchOptions(inventory, variants).map(([product, variant]) => [product, Number(variant.price)]))
   let changed = false
   const products = editedProducts(inventory, (offering, product) => {
     const price = newPrices.get(product) ?? offering.price
@@ -341,16 +352,8 @@ export function findVariant(
 const etsyOptionName = (product: EtsyProduct) =>
   product.property_values.map(p => decodeEntities(p.values.join(', '))).join(' / ') || 'the listing'
 
-export interface StockPlan {
-  /** Null when Etsy already has the right counts. */
-  update: EtsyInventoryUpdate | null
-  changes: { option: string; from: number; to: number }[]
-  /** How many of anything in the listing can be bought once the update is in. */
-  total: number
-}
-
-/** Work out what it takes for a listing to have the site's stock counts. Throws if the options don't line up. */
-export function inventoryWithSiteStock(inventory: EtsyInventory, variants: SiteVariant[]): StockPlan {
+/** Pair each Etsy option with its site variant. Throws if something for sale on Etsy doesn't line up. */
+function matchOptions(inventory: EtsyInventory, variants: SiteVariant[]): [EtsyProduct, SiteVariant][] {
   const matches = new Map(inventory.products.map(product => [product, findVariant(variants, product)]))
   const forSale = inventory.products.filter(p => p.offerings.some(o => o.is_enabled))
   const unmatched = forSale.filter(p => !matches.get(p))
@@ -367,11 +370,72 @@ export function inventoryWithSiteStock(inventory: EtsyInventory, variants: SiteV
     if (taken.has(matches.get(product))) matches.delete(product)
     else taken.add(matches.get(product))
   }
+  return [...matches].flatMap(([product, variant]) => (variant ? [[product, variant] as [EtsyProduct, SiteVariant]] : []))
+}
 
+export interface StockPlan {
+  /** Null when Etsy already has the right counts. */
+  update: EtsyInventoryUpdate | null
+  /** `price` is there for options that are being added. */
+  changes: { option: string; from: number; to: number; price?: number }[]
+  /** How many of anything in the listing can be bought once the update is in. */
+  total: number
+}
+
+const isFramed = (variant: SiteVariant) => variantOptions(variant).some(o => optionParts(o.value).includes('framed'))
+
+/**
+ * Framed prints that are in stock here but have no option on Etsy. Adds a Frame choice to the listing's
+ * sizes, with the site's prices. Every combination is sent, so sizes with none framed are switched off.
+ */
+function addFramedOptions(
+  inventory: EtsyInventory,
+  variants: SiteVariant[],
+  matches: Map<EtsyProduct, SiteVariant>,
+  products: EtsyInventoryUpdate['products'],
+): { products: EtsyInventoryUpdate['products']; added: StockPlan['changes'] } {
+  const onEtsy = new Set(matches.values())
+  const missing = variants.filter(v => isFramed(v) && (v.inventory_quantity ?? 0) > 0 && !onEtsy.has(v))
+  if (!missing.length) return { products, added: [] }
+
+  const framedVersion = (product: EtsyProduct) => {
+    const key = [optionKey(product.property_values.flatMap(p => p.values)), 'framed'].sort().join(' / ')
+    return variants.find(v => optionKey(variantOptions(v).map(o => o.value)) === key)
+  }
+  const sizesOnly = matches.size === inventory.products.length && ![...onEtsy].some(isFramed)
+    && inventory.products.every(p => p.property_values.length === 1)
+  if (!sizesOnly || missing.some(v => !inventory.products.some(p => framedVersion(p) === v))) {
+    const names = missing.map(v => variantOptions(v).map(o => o.value).join(' '))
+    throw new Error(`You have ${names.join(' and ')} in stock, but there's no clear place to add it to this listing's options. `
+      + 'Add it to the listing on Etsy first.')
+  }
+
+  const property_id = ETSY_CUSTOM_PROPERTY_IDS.find(id => id !== products[0].property_values[0].property_id)!
+  const frame = (value: string): EtsyPropertyValue =>
+    ({ property_id, property_name: 'Frame', scale_id: null, value_ids: [], values: [value] })
+  const added: StockPlan['changes'] = []
+  const framed = products.map((product, i) => {
+    const variant = framedVersion(inventory.products[i])
+    const quantity = Math.min(Math.max(variant?.inventory_quantity ?? 0, 0), MAX_QUANTITY)
+    const price = variant ? Number(variant.price) : product.offerings[0].price
+    if (quantity) added.push({ option: `${etsyOptionName(inventory.products[i])} / Framed`, from: 0, to: quantity, price })
+    return {
+      sku: variant?.sku ?? '',
+      property_values: [...product.property_values, frame('Framed')],
+      offerings: product.offerings.map(o => ({ ...o, price, quantity, is_enabled: quantity > 0 })),
+    }
+  })
+  const unframed = products.map(p => ({ ...p, property_values: [...p.property_values, frame('Unframed')] }))
+  return { products: [...unframed, ...framed], added }
+}
+
+/** Work out what it takes for a listing to have the site's stock counts. Throws if the options don't line up. */
+export function inventoryWithSiteStock(inventory: EtsyInventory, variants: SiteVariant[]): StockPlan {
+  const matches = new Map(matchOptions(inventory, variants))
   const changes: StockPlan['changes'] = []
   let changed = false
   let total = 0
-  const products = editedProducts(inventory, (offering, product) => {
+  const current = editedProducts(inventory, (offering, product) => {
     const variant = matches.get(product)
     // Options that allow backorders can be sold without counting, so Etsy keeps its own number
     if (variant && variant.inventory_policy !== 'continue') {
@@ -385,7 +449,11 @@ export function inventoryWithSiteStock(inventory: EtsyInventory, variants: SiteV
     if (offering.is_enabled) total += offering.quantity
   })
 
+  const { products, added } = addFramedOptions(inventory, variants, matches, current)
+  changes.push(...added)
+  for (const { to } of added) total += to
+
   // Until Etsy is told that each option has its own count, they can share one
-  const countedApart = products[0].property_values.every(p => inventory.quantity_on_property.includes(p.property_id))
-  return { update: changed || !countedApart ? withOnProperty(products, true) : null, changes, total }
+  const countedApart = current[0].property_values.every(p => inventory.quantity_on_property.includes(p.property_id))
+  return { update: changed || added.length || !countedApart ? withOnProperty(products, true) : null, changes, total }
 }
