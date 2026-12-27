@@ -156,7 +156,7 @@ function EtsyRow({
   function handleLink(product: LocalProduct) {
     const effects = [
       stockSyncOn && 'Its stock counts here will replace the ones on this Etsy listing.',
-      photoSyncOn && 'Photos missing from either one will be copied over.',
+      photoSyncOn && 'Photos this listing is missing will be copied from here to Etsy.',
     ].filter(Boolean)
     if (effects.length && !confirm(`Link to "${product.title}"? ${effects.join(' ')}`)) return
     startTransition(async () => {
