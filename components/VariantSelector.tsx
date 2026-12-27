@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useCart } from '@/lib/cart'
 import { useVariantImage } from './VariantImageContext'
 import { isInStock } from '@/lib/stock'
+import SoldOutTag, { ON_OPTION } from './SoldOutTag'
 
 interface Variant {
   id: string
@@ -181,14 +182,13 @@ export default function VariantSelector({
           fontSize: '0.875rem',
           fontWeight: 600,
           letterSpacing: '0.01em',
-          border: outOfStock || added ? 'none' : '1.5px solid var(--accent-border)',
+          border: outOfStock ? '1.5px solid var(--border)' : added ? 'none' : '1.5px solid var(--accent-border)',
           cursor: outOfStock ? 'not-allowed' : 'pointer',
-          opacity: outOfStock ? 0.7 : 1,
           transition: 'background 0.2s, color 0.2s',
           fontFamily: 'var(--font-sans)',
         }}
       >
-        {outOfStock ? 'Sold Out' : added ? 'Added!' : 'Add to Cart'}
+        {outOfStock ? 'Sold out' : added ? 'Added!' : 'Add to Cart'}
       </button>
     </div>
   )
@@ -211,6 +211,9 @@ function OptionGroup({
   onSelect: (val: string) => void
   hint?: string
 }) {
+  // When the whole product is sold out, the button below says so once
+  const allSoldOut = !values.some(isAvailable)
+
   return (
     <div style={{ marginBottom: '1.75rem' }}>
       <div
@@ -218,7 +221,7 @@ function OptionGroup({
           display: 'flex',
           alignItems: 'baseline',
           gap: '0.5rem',
-          marginBottom: '0.65rem',
+          marginBottom: '0.95rem',
         }}
       >
         <p
@@ -239,7 +242,7 @@ function OptionGroup({
           </p>
         )}
       </div>
-      <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', gap: '0.875rem 0.625rem', flexWrap: 'wrap' }}>
         {values.map((val) => {
           const isSelected = val === selected
           const available = isAvailable(val)
@@ -254,17 +257,19 @@ function OptionGroup({
                 border: isSelected
                   ? '1.5px solid var(--foreground)'
                   : '1.5px solid var(--border)',
-                background: isSelected ? 'var(--foreground)' : 'transparent',
-                color: isSelected ? 'var(--background)' : 'var(--foreground)',
+                background: isSelected ? 'var(--foreground)' : available ? 'transparent' : 'var(--muted)',
+                color: isSelected ? 'var(--background)' : available ? 'var(--foreground)' : 'rgba(26, 26, 26, 0.55)',
+                position: 'relative',
                 fontSize: '0.875rem',
                 fontWeight: 500,
                 cursor: available ? 'pointer' : 'not-allowed',
-                opacity: available ? 1 : 0.3,
+                opacity: isSelected && !available ? 0.55 : 1,
                 transition: 'all 0.15s',
                 fontFamily: 'var(--font-sans)',
               }}
             >
               {labelMap?.[val] ?? val}
+              {!available && !allSoldOut && <SoldOutTag style={ON_OPTION} />}
             </button>
           )
         })}

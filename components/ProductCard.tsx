@@ -5,6 +5,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { type CardVariant } from './AddToCartButton'
 import QuickViewModal from './QuickViewModal'
+import SoldOutTag from './SoldOutTag'
 
 // Tells the browser how wide a card really is, so it downloads a matching image.
 // Without this it assumes full screen width and pulls images several times too big,
@@ -96,6 +97,10 @@ export default function ProductCard({
           </div>
         )}
 
+        {variants.length > 0 && variants.every((v) => v.soldOut) && (
+          <SoldOutTag style={{ top: '0.625rem', left: '0.625rem' }} />
+        )}
+
         {/* Quick View button — revealed on hover */}
         {variants.length > 0 && (
           <div
@@ -167,7 +172,6 @@ export default function ProductCard({
         </p>
         <p style={{ fontSize: '0.875rem', opacity: 0.6, margin: '0.2rem 0 0' }}>
           {variants.length > 1 ? `From $${price.toFixed(2)}` : `$${price.toFixed(2)}`}
-          {variants.length > 0 && variants.every((v) => v.soldOut) && ' · Sold out'}
         </p>
       </Link>
 

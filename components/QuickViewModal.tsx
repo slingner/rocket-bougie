@@ -7,6 +7,7 @@ import { createPortal } from 'react-dom'
 import { useCart } from '@/lib/cart'
 import { createClient } from '@/lib/supabase/client'
 import { type CardVariant } from './AddToCartButton'
+import SoldOutTag, { ON_OPTION } from './SoldOutTag'
 
 interface ProductImage {
   id: string
@@ -345,11 +346,11 @@ export default function QuickViewModal({
                 letterSpacing: '0.1em',
                 textTransform: 'uppercase',
                 opacity: 0.38,
-                margin: '0 0 0.6rem',
+                margin: '0 0 0.8rem',
               }}>
                 {variants[0]?.label.match(/\d+x\d+|^\d+×\d+/) ? 'Size' : 'Option'}
               </p>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem 0.625rem' }}>
                 {variants.map((v) => {
                   const isSelected = selectedVariant?.id === v.id
                   const vPrice = v.price % 1 === 0 ? `$${v.price.toFixed(0)}` : `$${v.price.toFixed(2)}`
@@ -364,13 +365,14 @@ export default function QuickViewModal({
                         fontSize: '0.8rem',
                         fontWeight: isSelected ? 600 : 400,
                         cursor: v.soldOut ? 'not-allowed' : 'pointer',
-                        opacity: v.soldOut ? 0.35 : 1,
+                        position: 'relative',
+                        opacity: v.soldOut && isSelected ? 0.55 : 1,
                         transition: 'all 0.15s ease',
                         border: isSelected
                           ? '1.5px solid var(--foreground)'
                           : '1.5px solid rgba(0,0,0,0.15)',
-                        background: isSelected ? 'var(--foreground)' : 'transparent',
-                        color: isSelected ? 'var(--background)' : 'var(--foreground)',
+                        background: isSelected ? 'var(--foreground)' : v.soldOut ? 'var(--muted)' : 'transparent',
+                        color: isSelected ? 'var(--background)' : v.soldOut ? 'rgba(26, 26, 26, 0.55)' : 'var(--foreground)',
                         letterSpacing: '0.01em',
                       }}
                     >
@@ -382,6 +384,7 @@ export default function QuickViewModal({
                       }}>
                         {vPrice}
                       </span>
+                      {v.soldOut && !variants.every((o) => o.soldOut) && <SoldOutTag style={ON_OPTION} />}
                     </button>
                   )
                 })}
