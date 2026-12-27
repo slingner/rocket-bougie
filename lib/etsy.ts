@@ -310,6 +310,17 @@ export async function uploadListingImages(
   return { failed: errors.length, firstError: errors[0] }
 }
 
+/** Add a video to a listing. Etsy decides whether its length and size are allowed. */
+export async function uploadListingVideo(listingId: string, url: string): Promise<void> {
+  const resp = await fetch(url, { signal: timeout() })
+  if (!resp.ok) throw new Error(`could not download the video (${resp.status})`)
+  const name = new URL(url).pathname.split('/').pop()!
+  const form = new FormData()
+  form.append('video', await resp.blob(), name)
+  form.append('name', name)
+  await etsyRequest(shopPath(`/listings/${listingId}/videos`), { method: 'POST', body: form })
+}
+
 /** The photo each option shows when a shopper picks it. */
 type VariationImage = { property_id: number; value_id: number; image_id: number }
 

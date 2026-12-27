@@ -137,7 +137,7 @@
 
 ## Phase 12: Etsy Integration (in progress)
 - [x] Connect Etsy API (OAuth 2.0 — Etsy v3 API)
-- [x] Create draft Etsy listings from the admin product page, with options, stock and photos
+- [x] Create draft Etsy listings from the admin product page, with options, stock, photos and video
 - [x] Put Etsy drafts in the shop section that matches the product type
 - [x] Import Etsy listings, link them to products, and copy a chosen mix of title, description and prices either way
 - [x] Keep stock in sync with Etsy: website count sent to linked listings, Etsy sales lower the website count, plus a daily check

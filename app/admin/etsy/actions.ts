@@ -6,7 +6,8 @@ import { requireAdmin } from '@/lib/admin-auth'
 import { createAdminClient } from '@/lib/supabase/server'
 import {
   createDraftListing, getListing, getListingInventory, getProcessingProfiles, getReturnPolicies, getShippingProfiles,
-  getShopSections, updateListing, updateListingInventory, uploadListingImages, MAX_IMAGES,
+  getShopSections, updateListing, updateListingInventory, uploadListingImages,
+  uploadListingVideo, MAX_IMAGES,
 } from '@/lib/etsy'
 import {
   buildEtsyInventory, cleanEtsyTitle, etsyDescriptionToHtml, etsyPriceToDecimal, inventoryWithSitePrices, matchVariants,
@@ -273,7 +274,7 @@ export async function publishProductToEtsy(productId: string, opts: {
     const { data: product, error } = await db
       .from('products')
       .select(`
-        title, description, product_type, tags, etsy_listing_id,
+        title, description, product_type, tags, video_url, etsy_listing_id,
         product_variants ( ${SITE_VARIANT_COLUMNS} ),
         product_images!product_images_product_id_fkey ( url, alt_text, position )
       `)
@@ -349,6 +350,15 @@ export async function publishProductToEtsy(productId: string, opts: {
     )
     if (failed) warnings.push(`${failed} photo(s) did not upload (${firstError})`)
     if (images.length > MAX_IMAGES) warnings.push(`only the first ${MAX_IMAGES} photos were sent`)
+
+    if (product.video_url) {
+      try {
+        await uploadListingVideo(String(listing_id), product.video_url)
+      } catch (err) {
+        console.error('[etsy] video failed:', err)
+        warnings.push(`the video did not upload (${messageFrom(err)})`)
+      }
+    }
 
     revalidatePath(`/admin/products/${productId}`)
     return { ok: true, listing_id, warning: warnings.length ? `Draft created, but ${warnings.join(', and ')}.` : undefined }
