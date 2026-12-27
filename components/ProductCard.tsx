@@ -96,6 +96,27 @@ export default function ProductCard({
           </div>
         )}
 
+        {variants.length > 0 && variants.every((v) => v.soldOut) && (
+          <span
+            style={{
+              position: 'absolute',
+              top: '0.625rem',
+              left: '0.625rem',
+              zIndex: 1,
+              padding: '0.3rem 0.6rem',
+              borderRadius: '0.375rem',
+              background: 'var(--foreground)',
+              color: 'var(--background)',
+              fontSize: '0.7rem',
+              fontWeight: 600,
+              lineHeight: 1,
+              pointerEvents: 'none',
+            }}
+          >
+            Sold out
+          </span>
+        )}
+
         {/* Quick View button — revealed on hover */}
         {variants.length > 0 && (
           <div
@@ -167,7 +188,6 @@ export default function ProductCard({
         </p>
         <p style={{ fontSize: '0.875rem', opacity: 0.6, margin: '0.2rem 0 0' }}>
           {variants.length > 1 ? `From $${price.toFixed(2)}` : `$${price.toFixed(2)}`}
-          {variants.length > 0 && variants.every((v) => v.soldOut) && ' · Sold out'}
         </p>
       </Link>
 
