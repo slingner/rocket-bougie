@@ -73,7 +73,7 @@ export default function EtsyStockSync({ on, lastChecked, problems, paused, unmat
       {!on && (
         <p style={{ margin: '0.5rem 0 0', opacity: 0.7 }}>
           When it&apos;s on, the counts on this site replace the ones on every linked Etsy listing, and Etsy sales come off the
-          counts here.
+          counts here. Framed prints you have in stock are added to listings that don&apos;t offer them, at this site&apos;s prices.
         </p>
       )}
       {error && <p style={{ margin: '0.75rem 0 0', color: '#dc2626' }}>{error}</p>}
@@ -90,7 +90,9 @@ export default function EtsyStockSync({ on, lastChecked, problems, paused, unmat
                 {p.willHide && ' will be hidden on Etsy because it’s sold out here'}
                 {p.problem && <span style={{ color: '#dc2626' }}> can&apos;t be synced. {p.problem}</span>}
                 {!p.willHide && p.changes.map(c => (
-                  <div key={c.option} style={{ opacity: 0.7 }}>{c.option}: {c.from} → {c.to}</div>
+                  <div key={c.option} style={{ opacity: 0.7 }}>
+                    {c.price ? `Adds ${c.option} at $${c.price.toFixed(2)}, ${c.to} in stock` : `${c.option}: ${c.from} → ${c.to}`}
+                  </div>
                 ))}
               </li>
             ))}
