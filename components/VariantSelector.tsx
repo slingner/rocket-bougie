@@ -253,18 +253,21 @@ function OptionGroup({
                 borderRadius: '0.5rem',
                 border: isSelected
                   ? '1.5px solid var(--foreground)'
-                  : '1.5px solid var(--border)',
+                  : `1.5px ${available ? 'solid' : 'dashed'} var(--border)`,
                 background: isSelected ? 'var(--foreground)' : 'transparent',
                 color: isSelected ? 'var(--background)' : 'var(--foreground)',
                 fontSize: '0.875rem',
                 fontWeight: 500,
                 cursor: available ? 'pointer' : 'not-allowed',
-                opacity: available ? 1 : 0.3,
+                opacity: available ? 1 : 0.6,
                 transition: 'all 0.15s',
                 fontFamily: 'var(--font-sans)',
               }}
             >
               {labelMap?.[val] ?? val}
+              {!available && (
+                <span style={{ marginLeft: '0.5rem', fontSize: '0.75rem', fontWeight: 400 }}>Sold out</span>
+              )}
             </button>
           )
         })}

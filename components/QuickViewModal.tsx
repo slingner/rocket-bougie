@@ -364,11 +364,11 @@ export default function QuickViewModal({
                         fontSize: '0.8rem',
                         fontWeight: isSelected ? 600 : 400,
                         cursor: v.soldOut ? 'not-allowed' : 'pointer',
-                        opacity: v.soldOut ? 0.35 : 1,
+                        opacity: v.soldOut ? 0.6 : 1,
                         transition: 'all 0.15s ease',
                         border: isSelected
                           ? '1.5px solid var(--foreground)'
-                          : '1.5px solid rgba(0,0,0,0.15)',
+                          : `1.5px ${v.soldOut ? 'dashed' : 'solid'} rgba(0,0,0,0.15)`,
                         background: isSelected ? 'var(--foreground)' : 'transparent',
                         color: isSelected ? 'var(--background)' : 'var(--foreground)',
                         letterSpacing: '0.01em',
@@ -377,10 +377,10 @@ export default function QuickViewModal({
                       {v.label}
                       <span style={{
                         marginLeft: '0.375rem',
-                        opacity: isSelected ? 0.6 : 0.4,
+                        opacity: v.soldOut ? 1 : isSelected ? 0.6 : 0.4,
                         fontSize: '0.72rem',
                       }}>
-                        {vPrice}
+                        {v.soldOut ? 'Sold out' : vPrice}
                       </span>
                     </button>
                   )
