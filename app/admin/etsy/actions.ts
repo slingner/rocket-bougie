@@ -404,7 +404,7 @@ export async function previewEtsyPhotos(productIds: string[]): Promise<Result<{ 
   }
 }
 
-/** Copy the photos these products are missing, here or on Etsy. */
+/** Send Etsy the photos that these products' listings are missing. */
 export async function copyEtsyPhotos(productIds: string[]): Promise<Result> {
   await requireAdmin()
   try {

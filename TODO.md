@@ -145,8 +145,8 @@
 - [x] Run the three Etsy migrations in Supabase (`20260325000000`, `20261226000000`, `20261226000001`)
 - [ ] Set the `ETSY_*` variables in Vercel, connect the shop, and test one draft against the real Etsy account
 - [ ] Turn on Etsy stock sync: run `20261228000000`, set `ETSY_WEBHOOK_SECRET`, reconnect Etsy, then use the button on the Etsy admin page
-- [x] Copy missing photos both ways between the site and Etsy, and link framed photos to the framed option
-- [ ] Turn on Etsy photo sync: run `20261229000000`, then use the button on the Etsy admin page
+- [x] Copy missing photos from the site to Etsy (one way), and link framed photos to the framed option
+- [ ] Turn on Etsy photo sync with the button on the Etsy admin page
 - [ ] Pull Etsy orders into orders dashboard (they only change stock counts for now)
 - [ ] Show Etsy sync status on product list (like Faire column)
 

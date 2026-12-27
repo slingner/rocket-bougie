@@ -1,5 +1,5 @@
-// Keeps photos the same here and on Etsy (server only). A photo that's only on one side is copied
-// to the other. Nothing is ever deleted, and new ones go at the end so main photos stay first.
+// Sends this site's photos to Etsy (server only). Photos here are never changed. On Etsy nothing is
+// deleted, and new photos go at the end so the listing's main photo stays first.
 
 import sharp from 'sharp'
 import {
@@ -9,9 +9,7 @@ import {
 import { findVariant } from './etsy-utils'
 import type { EtsyInventory, EtsyListingImage, SiteVariant } from './etsy-utils'
 import { SITE_VARIANT_COLUMNS } from './etsy-stock'
-import { decodeEntities } from './formatting'
 import { sizedImage } from './image-url'
-import { revalidateStorefrontFromRoute } from './revalidate'
 import { createAdminClient } from './supabase/server'
 
 const PENDING = 'pending'
@@ -118,7 +116,7 @@ async function savePair(image: SiteImage, etsy_image_id: string | null) {
   image.etsy_image_id = etsy_image_id
 }
 
-/** Remember which photos are the same on both sides, and return the ones that are missing from one. */
+/** Remember which photos are the same on both sides, and return the ones that are missing from Etsy. */
 async function findMissing(product: LinkedProduct, etsyImages: EtsyListingImage[]) {
   const { here, there } = unpaired(product.product_images, etsyImages)
   if (here.length && there.length) {
@@ -139,12 +137,11 @@ async function findMissing(product: LinkedProduct, etsyImages: EtsyListingImage[
       await savePair(image, etsyId(etsyImage))
     }
   }
-  const missing = unpaired(product.product_images, etsyImages)
+  const missing = unpaired(product.product_images, etsyImages).here
   const room = Math.max(MAX_IMAGES - etsyImages.length, 0)
   return {
-    toEtsy: missing.here.slice(0, room),
-    noRoom: missing.here.length - Math.min(missing.here.length, room),
-    toSite: missing.there,
+    toEtsy: missing.slice(0, room),
+    noRoom: Math.max(missing.length - room, 0),
   }
 }
 
@@ -176,26 +173,6 @@ async function copyToEtsy(product: LinkedProduct, image: SiteImage, rank: number
   }
   await savePair(image, id)
   return true
-}
-
-async function copyToSite(product: LinkedProduct, image: EtsyListingImage, position: number) {
-  const db = createAdminClient()
-  const file = await downloadPhoto(image.url_fullxfull)
-  const path = `products/${product.id}/etsy-photo-${etsyId(image)}.${file.type.split('/')[1]}`
-  const { error: uploadError } = await db.storage.from('product-images')
-    .upload(path, file, { contentType: file.type, cacheControl: '31536000', upsert: true })
-  if (uploadError) throw new Error(uploadError.message)
-
-  const row = {
-    product_id: product.id,
-    url: db.storage.from('product-images').getPublicUrl(path).data.publicUrl,
-    position,
-    alt_text: image.alt_text ? decodeEntities(image.alt_text) : null,
-    etsy_image_id: etsyId(image),
-  }
-  const { error } = await db.from('product_images').insert(row)
-  // 23505 means another check copied this one a moment ago
-  if (error && error.code !== '23505') throw new Error(error.message)
 }
 
 /** The photo for each choice of one option, like the framed photo for "Framed". */
@@ -232,17 +209,11 @@ async function linkOptionPhotos(product: LinkedProduct) {
 async function syncProduct(product: LinkedProduct) {
   const etsyImages = await getEtsyImages(product)
   if (!etsyImages) return
-  const { toEtsy, toSite, noRoom } = await findMissing(product, etsyImages)
+  const { toEtsy, noRoom } = await findMissing(product, etsyImages)
 
   let rank = etsyImages.length
   for (const image of toEtsy) {
     if (await copyToEtsy(product, image, rank + 1)) rank++
-  }
-  let position = Math.max(0, ...product.product_images.map(image => image.position))
-  try {
-    for (const image of toSite) await copyToSite(product, image, ++position)
-  } finally {
-    if (toSite.length) revalidateStorefrontFromRoute()
   }
   await linkOptionPhotos(product)
   if (noRoom) throw new Error(`${noRoom} photo${noRoom === 1 ? '' : 's'} didn't fit. Etsy allows ${MAX_IMAGES} on a listing.`)
@@ -278,9 +249,9 @@ export async function syncAllPhotos() {
   await syncProducts(products.filter(product => {
     const etsyImages = listings.get(product.etsy_listing_id)
     if (!etsyImages) return false
-    const { here, there } = unpaired(product.product_images, etsyImages)
+    const { here } = unpaired(product.product_images, etsyImages)
     // Options too, since the stock sync can add a framed one after its photo is already there
-    return here.length || there.length || product.etsy_photo_problem || hasOptionPhotos(product)
+    return here.length || product.etsy_photo_problem || hasOptionPhotos(product)
   }), stopAt)
 }
 
@@ -308,22 +279,20 @@ export interface PhotoPreview {
   id: string
   title: string
   toEtsy: string[]
-  toSite: string[]
   problem: string | null
 }
 
-/** Which photos would be copied each way. Nothing is copied. */
+/** Which photos would be sent to Etsy. Nothing is copied. */
 export async function previewPhotos(productIds: string[]): Promise<PhotoPreview[]> {
   return Promise.all((await getProducts(productIds)).map(async product => {
-    const preview: PhotoPreview = { id: product.id, title: product.title, toEtsy: [], toSite: [], problem: null }
+    const preview: PhotoPreview = { id: product.id, title: product.title, toEtsy: [], problem: null }
     try {
       const etsyImages = await getEtsyImages(product)
       if (!etsyImages) return preview
-      const { toEtsy, toSite, noRoom } = await findMissing(product, etsyImages)
+      const { toEtsy, noRoom } = await findMissing(product, etsyImages)
       return {
         ...preview,
         toEtsy: toEtsy.map(image => sizedImage(image.url, 128)),
-        toSite: toSite.map(image => image.url_570xN),
         problem: noRoom ? `${noRoom} more won't fit, because Etsy allows ${MAX_IMAGES}` : null,
       }
     } catch (err) {

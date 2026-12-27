@@ -49,7 +49,7 @@ export default function EtsyPhotoSync({ on, linkedIds, problems }: Props) {
       if (!result.ok) throw new Error(result.error)
       found.push(...result.listings)
     })
-    setPreview(found.filter(p => p.toEtsy.length || p.toSite.length || p.problem))
+    setPreview(found.filter(p => p.toEtsy.length || p.problem))
   })
 
   async function copy(ids: string[]) {
@@ -72,8 +72,7 @@ export default function EtsyPhotoSync({ on, linkedIds, problems }: Props) {
   })
 
   const busy = !!progress
-  const toEtsy = preview?.reduce((sum, p) => sum + p.toEtsy.length, 0) ?? 0
-  const toSite = preview?.reduce((sum, p) => sum + p.toSite.length, 0) ?? 0
+  const total = preview?.reduce((sum, p) => sum + p.toEtsy.length, 0) ?? 0
 
   return (
     <section style={panel}>
@@ -99,26 +98,28 @@ export default function EtsyPhotoSync({ on, linkedIds, problems }: Props) {
       </div>
 
       <p style={{ margin: '0.5rem 0 0', opacity: 0.7 }}>
-        {on ? 'Photos' : 'When it’s on, photos'} that are missing from a linked Etsy listing or from its product here get copied over.
-        Nothing is deleted, so to remove a photo, delete it in both places.
+        {on ? 'Photos' : 'When it’s on, photos'} on this site that a linked Etsy listing is missing get added to it. Photos here never
+        change, and nothing is deleted from Etsy.
       </p>
       {error && <p style={{ margin: '0.75rem 0 0', color: '#dc2626' }}>{error}</p>}
 
       {!on && preview && (
         <div style={{ marginTop: '1rem' }}>
           <p style={{ margin: 0, fontWeight: 500 }}>
-            {toEtsy + toSite > 0
-              ? `Turning it on would copy ${toEtsy} photo${toEtsy === 1 ? '' : 's'} to Etsy and ${toSite} to this site:`
-              : 'There’s nothing to copy.'}
+            {total > 0
+              ? `Turning it on would add ${total} photo${total === 1 ? '' : 's'} to Etsy:`
+              : 'Your Etsy listings aren’t missing any photos.'}
           </p>
           <ul style={{ ...list, maxHeight: 480 }}>
             {preview.map(p => (
               <li key={p.id}>
                 <ProductLink {...p} />
                 {p.problem && <span style={{ color: '#dc2626' }}> {p.problem}</span>}
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem 1.5rem' }}>
-                  <Thumbs label="To Etsy" urls={p.toEtsy} />
-                  <Thumbs label="To this site" urls={p.toSite} />
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', marginTop: '0.3rem' }}>
+                  {p.toEtsy.map(url => (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img key={url} src={url} alt="" width={56} height={56} style={{ objectFit: 'cover', borderRadius: 4, border: '1px solid var(--border)' }} />
+                  ))}
                 </div>
               </li>
             ))}
@@ -135,18 +136,5 @@ export default function EtsyPhotoSync({ on, linkedIds, problems }: Props) {
         </Group>
       )}
     </section>
-  )
-}
-
-function Thumbs({ label, urls }: { label: string; urls: string[] }) {
-  if (!urls.length) return null
-  return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.4rem', marginTop: '0.3rem' }}>
-      <span style={{ opacity: 0.7 }}>{label}</span>
-      {urls.map(url => (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img key={url} src={url} alt="" width={56} height={56} style={{ objectFit: 'cover', borderRadius: 4, border: '1px solid var(--border)' }} />
-      ))}
-    </div>
   )
 }
