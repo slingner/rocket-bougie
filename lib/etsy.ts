@@ -198,6 +198,10 @@ export async function getReturnPolicies(): Promise<EtsyReturnPolicy[]> {
   return (await etsyRequest<{ results: EtsyReturnPolicy[] }>(shopPath('/policies/return'))).results
 }
 
+export async function getShopSections(): Promise<{ shop_section_id: number; title: string }[]> {
+  return (await etsyRequest<{ results: { shop_section_id: number; title: string }[] }>(shopPath('/sections'))).results
+}
+
 export async function getProcessingProfiles(): Promise<EtsyProcessingProfile[]> {
   return (await etsyRequest<{ results: EtsyProcessingProfile[] }>(
     shopPath(`/readiness-state-definitions?limit=${PAGE_SIZE}`)
@@ -217,6 +221,7 @@ export function createDraftListing(fields: {
   shipping_profile_id: number
   readiness_state_id: number
   return_policy_id?: number
+  shop_section_id?: number
   tags: string[]
   materials: string[]
 }): Promise<{ listing_id: number }> {
@@ -303,6 +308,17 @@ export async function uploadListingImages(
     }
   }
   return { failed: errors.length, firstError: errors[0] }
+}
+
+/** Add a video to a listing. Etsy decides whether its length and size are allowed. */
+export async function uploadListingVideo(listingId: string, url: string): Promise<void> {
+  const resp = await fetch(url, { signal: timeout() })
+  if (!resp.ok) throw new Error(`could not download the video (${resp.status})`)
+  const name = new URL(url).pathname.split('/').pop()!
+  const form = new FormData()
+  form.append('video', await resp.blob(), name)
+  form.append('name', name)
+  await etsyRequest(shopPath(`/listings/${listingId}/videos`), { method: 'POST', body: form })
 }
 
 /** The photo each option shows when a shopper picks it. */

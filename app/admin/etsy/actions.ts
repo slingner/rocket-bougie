@@ -6,7 +6,8 @@ import { requireAdmin } from '@/lib/admin-auth'
 import { createAdminClient } from '@/lib/supabase/server'
 import {
   createDraftListing, getListing, getListingInventory, getProcessingProfiles, getReturnPolicies, getShippingProfiles,
-  updateListing, updateListingInventory, uploadListingImages, MAX_IMAGES,
+  getShopSections, updateListing, updateListingInventory, uploadListingImages,
+  uploadListingVideo, MAX_IMAGES,
 } from '@/lib/etsy'
 import {
   buildEtsyInventory, cleanEtsyTitle, etsyDescriptionToHtml, etsyPriceToDecimal, inventoryWithSitePrices, matchVariants,
@@ -35,6 +36,15 @@ const TAXONOMY_BY_TYPE: Record<string, number> = {
   'Sticker':       1326, // Paper & Party Supplies > Paper > Stickers, Labels & Tags > Stickers
   'Sticker Pack':  1326,
   'Greeting Card': 1261, // Paper & Party Supplies > Paper > Greeting Cards
+}
+
+// The Etsy shop section for each product type, by its name in Etsy's Shop Manager
+const SECTION_BY_TYPE: Record<string, string> = {
+  'Print':         'Prints',
+  'Mini Print':    'Mini Prints',
+  'Sticker':       'Stickers',
+  'Sticker Pack':  'Stickers',
+  'Greeting Card': 'Greeting Cards',
 }
 
 const messageFrom = (err: unknown) => (err instanceof Error ? err.message : 'Unknown error')
@@ -264,7 +274,7 @@ export async function publishProductToEtsy(productId: string, opts: {
     const { data: product, error } = await db
       .from('products')
       .select(`
-        title, description, product_type, tags, etsy_listing_id,
+        title, description, product_type, tags, video_url, etsy_listing_id,
         product_variants ( ${SITE_VARIANT_COLUMNS} ),
         product_images!product_images_product_id_fkey ( url, alt_text, position )
       `)
@@ -292,6 +302,21 @@ export async function publishProductToEtsy(productId: string, opts: {
     const { tags, materials } = await generateEtsyTagsAndMaterials(
       product.title, product.product_type ?? '', product.tags ?? [], description,
     )
+
+    // A draft without a section is still useful, so a problem here is only a warning
+    const warnings: string[] = []
+    const sectionName = SECTION_BY_TYPE[product.product_type ?? '']
+    let shop_section_id: number | undefined
+    try {
+      const sections = await getShopSections()
+      shop_section_id = sections.find(s =>
+        decodeEntities(s.title).trim().toLowerCase() === sectionName.toLowerCase())?.shop_section_id
+      if (!shop_section_id) warnings.push(`your Etsy shop has no section called "${sectionName}"`)
+    } catch (err) {
+      console.error('[etsy] sections failed:', err)
+      warnings.push(`the shop section was not set (${messageFrom(err)})`)
+    }
+
     const { listing_id } = await createDraftListing({
       title: cleanEtsyTitle(product.title),
       description,
@@ -302,12 +327,12 @@ export async function publishProductToEtsy(productId: string, opts: {
       shipping_profile_id: opts.shipping_profile_id,
       readiness_state_id: opts.readiness_state_id,
       return_policy_id: opts.return_policy_id,
+      shop_section_id,
       tags,
       materials,
     })
 
     // Save the link right away, so trying again after a problem below can't make a second draft
-    const warnings: string[] = []
     const { error: linkError } = await db.from('products').update({ etsy_listing_id: String(listing_id) }).eq('id', productId)
     if (linkError) warnings.push(`the link could not be saved here (${linkError.message})`)
 
@@ -325,6 +350,15 @@ export async function publishProductToEtsy(productId: string, opts: {
     )
     if (failed) warnings.push(`${failed} photo(s) did not upload (${firstError})`)
     if (images.length > MAX_IMAGES) warnings.push(`only the first ${MAX_IMAGES} photos were sent`)
+
+    if (product.video_url) {
+      try {
+        await uploadListingVideo(String(listing_id), product.video_url)
+      } catch (err) {
+        console.error('[etsy] video failed:', err)
+        warnings.push(`the video did not upload (${messageFrom(err)})`)
+      }
+    }
 
     revalidatePath(`/admin/products/${productId}`)
     return { ok: true, listing_id, warning: warnings.length ? `Draft created, but ${warnings.join(', and ')}.` : undefined }

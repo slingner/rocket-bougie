@@ -69,6 +69,7 @@ type Product = {
   seo_title?: string | null
   seo_description?: string | null
   thumbnail_image_id?: string | null
+  video_url?: string | null
 }
 
 function plainLength(html: string) {
@@ -546,6 +547,20 @@ export default function ProductForm({
             images={imageList}
             onImagesChange={setImageList}
           />
+
+          {product.video_url && (
+            <div style={{ marginTop: '1.25rem', paddingTop: '1.25rem', borderTop: '1px solid var(--border)' }}>
+              <SectionTitle>Video</SectionTitle>
+              <video
+                src={product.video_url}
+                controls
+                muted
+                playsInline
+                preload="metadata"
+                style={{ height: 240, maxWidth: '100%', borderRadius: '0.5rem', background: 'var(--border)', display: 'block' }}
+              />
+            </div>
+          )}
 
           {/* Thumbnail picker */}
           {imageList.length > 0 && (
