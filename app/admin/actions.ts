@@ -517,6 +517,27 @@ export async function uploadProductImage(productId: string, formData: FormData):
   return publicUrl
 }
 
+/** A one-time link that lets the browser send a product's video straight to storage. */
+export async function createVideoUpload(productId: string): Promise<{ path: string; token: string }> {
+  await requireAdmin()
+  const path = `${productId}/${Date.now()}.mp4` // a new name each time, so browsers don't show an old copy
+  const { data, error } = await createAdminClient().storage.from('product-videos').createSignedUploadUrl(path)
+  if (error) throw new Error(error.message)
+  return { path, token: data.token }
+}
+
+/** Save an uploaded video on a product, or pass null to remove it. Returns the video's address. */
+export async function setProductVideo(productId: string, path: string | null): Promise<string | null> {
+  await requireAdmin()
+  const db = createAdminClient()
+  const video_url = path && db.storage.from('product-videos').getPublicUrl(path).data.publicUrl
+  const { error } = await db.from('products').update({ video_url, updated_at: new Date().toISOString() }).eq('id', productId)
+  if (error) throw new Error(error.message)
+  revalidatePath(`/admin/products/${productId}`)
+  revalidateStorefront()
+  return video_url
+}
+
 // ---- Faire sync ----
 
 export async function syncProductToFaire(productId: string): Promise<{ ok: true } | { ok: false; error: string }> {
