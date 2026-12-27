@@ -711,7 +711,7 @@ export async function createFaireDraft(productId: string): Promise<{ ok: true } 
         return {
           idempotence_token: `${productId}-draft-${sku}`,
           sku,
-          available_quantity: v.inventory_quantity ?? 0,
+          available_quantity: Math.max(v.inventory_quantity ?? 0, 0),
           options,
           prices: [{
             geo_constraint: { country: 'USA' },

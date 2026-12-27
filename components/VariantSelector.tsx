@@ -177,7 +177,7 @@ export default function VariantSelector({
             : added
             ? 'var(--foreground)'
             : 'var(--accent)',
-          color: outOfStock || added ? 'var(--background)' : 'var(--foreground)',
+          color: added && !outOfStock ? 'var(--background)' : 'var(--foreground)',
           fontSize: '0.875rem',
           fontWeight: 600,
           letterSpacing: '0.01em',

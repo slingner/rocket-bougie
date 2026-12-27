@@ -5,6 +5,7 @@ interface NewOrderItem {
   variant_title: string | null
   quantity: number
   total_price: number
+  oversold: boolean // more were sold than were in stock
 }
 
 interface NewOrderAdminData {
@@ -36,7 +37,7 @@ export function newOrderAdminHtml(data: NewOrderAdminData): string {
   const itemRows = data.items.map((item) => `
     <tr>
       <td style="padding: 6px 0; font-family: Helvetica, Arial, sans-serif; font-size: 14px; color: #1a1a1a;">
-        ${item.quantity} × ${escape(item.title)}${item.variant_title ? ` <span style="color: #888;">(${escape(item.variant_title)})</span>` : ''}
+        ${item.quantity} × ${escape(item.title)}${item.variant_title ? ` <span style="color: #888;">(${escape(item.variant_title)})</span>` : ''}${item.oversold ? '<br /><strong style="color: #991b1b;">Oversold: you may not have enough of this one</strong>' : ''}
       </td>
       <td align="right" style="padding: 6px 0; font-family: Helvetica, Arial, sans-serif; font-size: 14px; color: #1a1a1a;">
         $${item.total_price.toFixed(2)}

@@ -41,12 +41,14 @@ export async function POST(req: Request) {
 
     if (variantError) {
       console.error('Supabase error fetching variants:', variantError)
-      return Response.json({ error: 'Failed to load products' }, { status: 500 })
+      return Response.json({ error: 'Checkout is not working right now. Please try again in a minute.' }, { status: 500 })
     }
 
-    if (!variants || variants.length === 0) {
-      console.error('No variants found for IDs:', variantIds)
-      return Response.json({ error: 'Products not found' }, { status: 500 })
+    if (items.some((i) => !variants.some((v) => v.id === i.variantId))) {
+      return Response.json(
+        { error: 'Something in your cart is no longer available. Please remove it to check out.' },
+        { status: 409 }
+      )
     }
 
     // Never sell more than there is
@@ -246,9 +248,7 @@ export async function POST(req: Request) {
     return Response.json({ url: session.url })
   } catch (err) {
     console.error('Checkout error:', err)
-    return Response.json(
-      { error: err instanceof Error ? err.message : 'Checkout failed' },
-      { status: 500 }
-    )
+    // The cart shows this to the shopper, so keep the details in the log
+    return Response.json({ error: 'Checkout is not working right now. Please try again in a minute.' }, { status: 500 })
   }
 }
