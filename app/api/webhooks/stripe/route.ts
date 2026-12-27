@@ -2,6 +2,8 @@ import Stripe from 'stripe'
 import { stripe, getShippingDetails } from '@/lib/stripe'
 import { createAdminClient } from '@/lib/supabase/server'
 import { resend, FROM_EMAIL } from '@/lib/resend'
+import { revalidateStorefrontFromRoute } from '@/lib/revalidate'
+import { isInStock } from '@/lib/stock'
 import { sendPinterestCheckout } from '@/lib/pinterest-capi'
 import { orderConfirmationHtml, orderConfirmationSubject } from '@/emails/order-confirmation'
 import { abandonedCartHtml, abandonedCartSubject } from '@/emails/abandoned-cart'
@@ -167,8 +169,10 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
     }
   })
 
+  // The database lowers the stock count as these are saved (take_stock in the migrations)
   const { error: itemsError } = await supabase.from('order_items').insert(orderItems)
   if (itemsError) throw new Error(`Failed to create order items: ${itemsError.message}`)
+  revalidateStorefrontFromRoute() // so anything that just sold out shows it
 
   // Increment discount code usage count if one was applied
   const discountCodeId = session.metadata?.discount_code_id
@@ -333,10 +337,13 @@ async function handleCheckoutExpired(session: Stripe.Checkout.Session) {
   const supabase = await createAdminClient()
   const { data: variants } = await supabase
     .from('product_variants')
-    .select('id, price, option1_name, option1_value, products(title, product_images!product_images_product_id_fkey(url, position))')
+    .select('id, price, option1_name, option1_value, inventory_quantity, inventory_policy, products(title, product_images!product_images_product_id_fkey(url, position))')
     .in('id', cart.map((i) => i.v))
 
   if (!variants) return
+
+  // The email's link goes straight to payment, so don't send it once something has sold out
+  if (variants.some((v) => !isInStock(v))) return
 
   const items = cart.map((item) => {
     const variant = variants.find((v) => v.id === item.v)

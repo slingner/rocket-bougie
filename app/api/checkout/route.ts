@@ -36,7 +36,7 @@ export async function POST(req: Request) {
 
     const { data: variants, error: variantError } = await supabase
       .from('product_variants')
-      .select('id, price, option1_name, option1_value, option2_name, option2_value, shipping_profile_id, shipping_profiles(id, name, base_price, additional_price), products(id, title, handle, tags)')
+      .select('id, price, option1_name, option1_value, option2_name, option2_value, inventory_quantity, inventory_policy, shipping_profile_id, shipping_profiles(id, name, base_price, additional_price), products(id, title, handle, tags)')
       .in('id', variantIds)
 
     if (variantError) {
@@ -47,6 +47,24 @@ export async function POST(req: Request) {
     if (!variants || variants.length === 0) {
       console.error('No variants found for IDs:', variantIds)
       return Response.json({ error: 'Products not found' }, { status: 500 })
+    }
+
+    // Never sell more than there is
+    const shortages = variants.flatMap((variant) => {
+      const wanted = items.filter((i) => i.variantId === variant.id).reduce((sum, i) => sum + i.quantity, 0)
+      const left = Math.max(variant.inventory_quantity, 0)
+      if (variant.inventory_policy === 'continue' || wanted <= left) return []
+
+      const product = variant.products as unknown as { title: string }
+      const option = variant.option1_name === 'Title'
+        ? ''
+        : ` (${[variant.option1_value, variant.option2_value].filter(Boolean).join(' / ')})`
+      return [left === 0
+        ? `${product.title}${option} is sold out. Please remove it to check out.`
+        : `Only ${left} left of ${product.title}${option}. Please lower the quantity to check out.`]
+    })
+    if (shortages.length > 0) {
+      return Response.json({ error: shortages.join(' ') }, { status: 409 })
     }
 
     // Build Stripe line items

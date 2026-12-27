@@ -167,6 +167,7 @@ export default function ProductCard({
         </p>
         <p style={{ fontSize: '0.875rem', opacity: 0.6, margin: '0.2rem 0 0' }}>
           {variants.length > 1 ? `From $${price.toFixed(2)}` : `$${price.toFixed(2)}`}
+          {variants.length > 0 && variants.every((v) => v.soldOut) && ' · Sold out'}
         </p>
       </Link>
 

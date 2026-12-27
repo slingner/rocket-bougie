@@ -1,5 +1,5 @@
 import { createPublicClient } from '@/lib/supabase/server'
-import { toCardVariants } from '@/lib/cardVariants'
+import { lowestPrice, toCardVariants, type RawVariant } from '@/lib/cardVariants'
 import type { CardVariant } from '@/components/AddToCartButton'
 
 export type SearchProduct = {
@@ -12,9 +12,8 @@ export type SearchProduct = {
   tags: string[]
 }
 
-const PRODUCT_SELECT = 'id, handle, title, tags, product_variants(id, price, option1_name, option1_value, option2_value), product_images!product_images_product_id_fkey(url, alt_text, position)'
+const PRODUCT_SELECT = 'id, handle, title, tags, product_variants(id, price, option1_name, option1_value, option2_value, inventory_quantity, inventory_policy), product_images!product_images_product_id_fkey(url, alt_text, position)'
 
-type RawVariant = { id: string; price: number; option1_name: string | null; option1_value: string | null; option2_value: string | null }
 type RawImage  = { url: string; alt_text: string | null; position: number }
 
 function mapToSearchProduct(p: {
@@ -22,12 +21,11 @@ function mapToSearchProduct(p: {
   product_variants: unknown; product_images: unknown
 }): SearchProduct {
   const rawVariants = p.product_variants as RawVariant[]
-  const prices = rawVariants.map(v => Number(v.price))
   const imgs = (p.product_images as RawImage[]).sort((a, b) => a.position - b.position)
   return {
     handle: p.handle,
     title: p.title,
-    price: prices.length ? Math.min(...prices) : 0,
+    price: lowestPrice(rawVariants),
     imageUrl: imgs[0]?.url ?? null,
     productId: p.id,
     variants: toCardVariants(rawVariants),

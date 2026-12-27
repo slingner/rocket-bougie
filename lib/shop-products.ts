@@ -1,6 +1,6 @@
 import { unstable_cache } from 'next/cache'
 import { createPublicClient } from '@/lib/supabase/server'
-import { toCardVariants } from '@/lib/cardVariants'
+import { lowestPrice, toCardVariants, type RawVariant } from '@/lib/cardVariants'
 
 // Product lists for the shop page and its infinite scroll. The shop page reads the URL's
 // filters, so the page itself can't be cached, but these lists can. Admin changes refresh
@@ -11,11 +11,10 @@ export const PAGE_SIZE = 24
 
 const PRODUCT_SELECT = `
   id, handle, title, tags, thumbnail_image_id,
-  product_variants (id, price, option1_name, option1_value, option2_value),
+  product_variants (id, price, option1_name, option1_value, option2_value, inventory_quantity, inventory_policy),
   product_images!product_images_product_id_fkey (id, url, alt_text, position)
 `
 
-type RawVariant = { id: string; price: number; option1_name: string | null; option1_value: string | null; option2_value: string | null }
 type RawImage   = { id: string; url: string; alt_text: string | null; position: number }
 
 function mapProduct(p: {
@@ -27,7 +26,7 @@ function mapProduct(p: {
   const thumbnail = p.thumbnail_image_id ? (images.find(i => i.id === p.thumbnail_image_id) ?? images[0]) : images[0]
   return {
     id: p.id, handle: p.handle, title: p.title,
-    price: variants.length ? Math.min(...variants.map(v => v.price)) : 0,
+    price: lowestPrice(variants),
     imageUrl: thumbnail?.url ?? null,
     imageAlt: thumbnail?.alt_text ?? null,
     productId: p.id,

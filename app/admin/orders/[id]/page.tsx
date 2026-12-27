@@ -1,7 +1,7 @@
 import { notFound, redirect } from 'next/navigation'
 import Link from 'next/link'
 import { createAdminClient } from '@/lib/supabase/server'
-import { updateOrder } from '../../actions'
+import { returnOrderToStock, updateOrder } from '../../actions'
 import LabelPurchaser from './LabelPurchaser'
 import { defaultParcelForItems } from '@/lib/parcel'
 import { sizedImage } from '@/lib/image-url'
@@ -63,6 +63,7 @@ export default async function OrderDetailPage({
       tracking_number: formData.get('tracking_number') as string || undefined,
       tracking_url: formData.get('tracking_url') as string || undefined,
     }, { emailCustomer: formData.get('email_customer') === 'on' })
+    if (formData.get('return_to_stock') === 'on') await returnOrderToStock(id)
     redirect(`/admin/orders/${id}?saved=1`)
   }
 
@@ -323,6 +324,16 @@ export default async function OrderDetailPage({
               <input type="checkbox" name="email_customer" defaultChecked style={{ accentColor: 'var(--foreground)' }} />
               Email the customer when marked fulfilled (shipping notice and review request)
             </label>
+          )}
+
+          {order.stock_status === 'taken' && (
+            <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem' }}>
+              <input type="checkbox" name="return_to_stock" style={{ accentColor: 'var(--foreground)' }} />
+              Put these items back in stock (for a cancelled or returned order)
+            </label>
+          )}
+          {order.stock_status === 'returned' && (
+            <p style={{ margin: 0, fontSize: '0.8rem', opacity: 0.6 }}>These items were put back in stock.</p>
           )}
 
           <div>
