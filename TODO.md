@@ -139,13 +139,14 @@
 - [x] Connect Etsy API (OAuth 2.0 — Etsy v3 API)
 - [x] Create draft Etsy listings from the admin product page, with options, stock and photos
 - [x] Import Etsy listings, link them to products, and copy a chosen mix of title, description and prices either way
-- [ ] Keep stock in sync with Etsy: website count sent to linked listings, Etsy sales lower the website count, plus a daily check
+- [x] Keep stock in sync with Etsy: website count sent to linked listings, Etsy sales lower the website count, plus a daily check
 - [x] Audit against Etsy's API docs (Dec 2026)
 - [x] List site products that aren't linked to Etsy on the Etsy admin page
 - [x] Run the three Etsy migrations in Supabase (`20260325000000`, `20261226000000`, `20261226000001`)
 - [ ] Set the `ETSY_*` variables in Vercel, connect the shop, and test one draft against the real Etsy account
+- [ ] Turn on Etsy stock sync: run `20261228000000`, set `ETSY_WEBHOOK_SECRET`, reconnect Etsy, then use the button on the Etsy admin page
 - [ ] Sync photos to listings that already exist on Etsy
-- [ ] Pull Etsy orders into orders dashboard (needs the `transactions_r` scope, so the shop has to reconnect)
+- [ ] Pull Etsy orders into orders dashboard (they only change stock counts for now)
 - [ ] Show Etsy sync status on product list (like Faire column)
 
 ## Phase 14: GA4 Admin Integration

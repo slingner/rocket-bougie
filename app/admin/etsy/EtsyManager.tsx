@@ -12,6 +12,7 @@ interface Props {
   listings: ListingRow[]
   linkedMap: Record<string, LocalProduct>
   unlinkedProducts: LocalProduct[]
+  stockSyncOn: boolean
 }
 
 const SYNC_FIELDS: { field: SyncField; label: string }[] = [
@@ -38,7 +39,7 @@ function guessMatch(etsyTitle: string, products: LocalProduct[]): LocalProduct |
   return bestScore >= 0.2 ? best : null
 }
 
-export default function EtsyManager({ listings, linkedMap, unlinkedProducts }: Props) {
+export default function EtsyManager({ listings, linkedMap, unlinkedProducts, stockSyncOn }: Props) {
   const [syncFields, setSyncFields] = useState<SyncField[]>(['description'])
 
   if (listings.length === 0) {
@@ -83,6 +84,7 @@ export default function EtsyManager({ listings, linkedMap, unlinkedProducts }: P
               syncFields={syncFields}
               linkedProduct={linkedMap[listing.id] ?? null}
               unlinkedProducts={unlinkedProducts}
+              stockSyncOn={stockSyncOn}
             />
           ))}
         </tbody>
@@ -96,11 +98,13 @@ function EtsyRow({
   syncFields,
   linkedProduct,
   unlinkedProducts,
+  stockSyncOn,
 }: {
   listing: ListingRow
   syncFields: SyncField[]
   linkedProduct: LocalProduct | null
   unlinkedProducts: LocalProduct[]
+  stockSyncOn: boolean
 }) {
   const [isPending, startTransition] = useTransition()
   const [message, setMessage] = useState('')
@@ -146,6 +150,7 @@ function EtsyRow({
   }
 
   function handleLink(product: LocalProduct) {
+    if (stockSyncOn && !confirm(`Link to "${product.title}"? Its stock counts here will replace the ones on this Etsy listing.`)) return
     startTransition(async () => {
       const r = await linkProductToEtsyListing(product.id, listing.id)
       if (r.ok) {

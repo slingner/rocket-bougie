@@ -3,7 +3,8 @@
 
 import { createAdminClient } from '@/lib/supabase/server'
 import type {
-  EtsyInventory, EtsyInventoryUpdate, EtsyListing, EtsyProcessingProfile, EtsyReturnPolicy, EtsyShippingProfile,
+  EtsyInventory, EtsyInventoryUpdate, EtsyListing, EtsyProcessingProfile, EtsyReceipt, EtsyReturnPolicy,
+  EtsyShippingProfile,
 } from './etsy-utils'
 
 const API_BASE = 'https://openapi.etsy.com/v3/application'
@@ -73,7 +74,10 @@ async function getAccessToken(rejected?: string): Promise<string> {
   if (accessToken !== rejected && Date.now() < expiresAt - 60_000) return accessToken
 
   refreshing ??= requestTokens({ grant_type: 'refresh_token', refresh_token: refreshToken })
-    .catch(err => {
+    .catch(async err => {
+      // Another request may have refreshed the sign-in at the same moment
+      const latest = await getStoredTokens()
+      if (latest.accessToken && latest.accessToken !== accessToken) return latest.accessToken
       console.error('[etsy]', err)
       throw new Error('The Etsy sign-in has expired. Use Reconnect on the Etsy page to sign in again.')
     })
@@ -83,7 +87,7 @@ async function getAccessToken(rejected?: string): Promise<string> {
 
 // ---- Requests ----------------------------------------------------
 
-class EtsyError extends Error {
+export class EtsyError extends Error {
   constructor(message: string, readonly status: number) {
     super(message)
   }
@@ -157,13 +161,30 @@ export function getListing(listingId: string): Promise<EtsyListing> {
   return etsyRequest(`/listings/${listingId}?includes=Images`)
 }
 
-/** A listing's variants, prices and stock. Null for listings that never had any set up. */
+/** A listing's variants, prices and stock, and whether it's active. Null for listings that never had any set up. */
 export async function getListingInventory(listingId: string): Promise<EtsyInventory | null> {
   try {
-    return await etsyRequest<EtsyInventory>(`/listings/${listingId}/inventory`)
+    return await etsyRequest<EtsyInventory>(`/listings/${listingId}/inventory?includes=Listing`)
   } catch (err) {
     if (err instanceof EtsyError && err.status === 404) return null
     throw err
+  }
+}
+
+/** One order. Reading orders needs the transactions_r permission. */
+export function getReceipt(receiptId: string): Promise<EtsyReceipt> {
+  return etsyRequest(shopPath(`/receipts/${receiptId}`))
+}
+
+/** Every order that is new or has changed since a time (in seconds). */
+export async function getReceiptsChangedSince(since: number): Promise<EtsyReceipt[]> {
+  const receipts: EtsyReceipt[] = []
+  for (;;) {
+    const page = await etsyRequest<{ count: number; results: EtsyReceipt[] }>(
+      shopPath(`/receipts?min_last_modified=${since}&sort_on=created&sort_order=asc&limit=${PAGE_SIZE}&offset=${receipts.length}`)
+    )
+    receipts.push(...page.results)
+    if (page.results.length < PAGE_SIZE) return receipts
   }
 }
 
@@ -204,7 +225,10 @@ export function createDraftListing(fields: {
 }
 
 /** Prices can't be changed here. Etsy only takes those through updateListingInventory. */
-export async function updateListing(listingId: string, fields: { title?: string; description?: string }): Promise<void> {
+export async function updateListing(
+  listingId: string,
+  fields: { title?: string; description?: string; state?: 'active' | 'inactive' },
+): Promise<void> {
   await etsyRequest(shopPath(`/listings/${listingId}`), { method: 'PATCH', body: formBody(fields) })
 }
 

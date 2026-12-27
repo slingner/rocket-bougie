@@ -1,6 +1,7 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { after } from 'next/server'
 import { requireAdmin } from '@/lib/admin-auth'
 import { createAdminClient } from '@/lib/supabase/server'
 import {
@@ -11,6 +12,10 @@ import {
   buildEtsyInventory, cleanEtsyTitle, etsyDescriptionToHtml, etsyPriceToDecimal, inventoryWithSitePrices, matchVariants,
 } from '@/lib/etsy-utils'
 import type { EtsyListing, EtsyProcessingProfile, EtsyReturnPolicy, EtsyShippingProfile, SiteVariant } from '@/lib/etsy-utils'
+import {
+  previewStock, sendStockToEtsy, startStockSync, stopStockSync, syncStock, SITE_VARIANT_COLUMNS,
+} from '@/lib/etsy-stock'
+import type { StockPreview } from '@/lib/etsy-stock'
 import { generateEtsyTagsAndMaterials } from '@/lib/etsy-seo'
 import { decodeEntities, stripHtml } from '@/lib/formatting'
 import { revalidateStorefront } from '@/lib/revalidate'
@@ -20,9 +25,6 @@ type Result<T = object> = ({ ok: true; warning?: string } & T) | { ok: false; er
 
 /** The parts of a listing that can be copied between this site and Etsy. */
 export type SyncField = 'title' | 'description' | 'prices'
-
-const VARIANT_COLUMNS = `id, sku, option1_name, option1_value, option2_name, option2_value,
-  option3_name, option3_value, price, inventory_quantity, inventory_policy`
 
 // Etsy category for each product type (checked against the live API, 2026-03-25)
 const TAXONOMY_BY_TYPE: Record<string, number> = {
@@ -38,7 +40,7 @@ const messageFrom = (err: unknown) => (err instanceof Error ? err.message : 'Unk
 async function getLinkedProduct(productId: string) {
   const { data, error } = await createAdminClient()
     .from('products')
-    .select(`id, title, description, etsy_listing_id, product_variants ( ${VARIANT_COLUMNS} )`)
+    .select(`id, title, description, etsy_listing_id, product_variants ( ${SITE_VARIANT_COLUMNS} )`)
     .eq('id', productId)
     .single()
   if (error) throw new Error('Product not found')
@@ -150,6 +152,7 @@ export async function linkProductToEtsyListing(productId: string, listingId: str
 
   const { error } = await db.from('products').update({ etsy_listing_id: listingId }).eq('id', productId)
   if (error) return { ok: false, error: error.message }
+  after(() => sendStockToEtsy({ productIds: [productId] }))
   revalidatePath('/admin/etsy')
   revalidatePath(`/admin/products/${productId}`)
   return { ok: true }
@@ -252,7 +255,6 @@ export async function publishProductToEtsy(productId: string, opts: {
   readiness_state_id: number
   return_policy_id?: number
   when_made: string
-  untracked_quantity: number
 }): Promise<Result<{ listing_id: number }>> {
   await requireAdmin()
   try {
@@ -261,7 +263,7 @@ export async function publishProductToEtsy(productId: string, opts: {
       .from('products')
       .select(`
         title, description, product_type, tags, etsy_listing_id,
-        product_variants ( ${VARIANT_COLUMNS} ),
+        product_variants ( ${SITE_VARIANT_COLUMNS} ),
         product_images!product_images_product_id_fkey ( url, alt_text, position )
       `)
       .eq('id', productId)
@@ -277,7 +279,7 @@ export async function publishProductToEtsy(productId: string, opts: {
     // Check everything we can before creating anything on Etsy
     const variants = product.product_variants as SiteVariant[]
     if (variants.length === 0) return { ok: false, error: 'This product has no price' }
-    const inventory = buildEtsyInventory(variants, opts.readiness_state_id, opts.untracked_quantity)
+    const inventory = buildEtsyInventory(variants, opts.readiness_state_id)
     const forSale = inventory.products.map(p => p.offerings[0]).filter(o => o.is_enabled)
     if (forSale.length === 0) return { ok: false, error: 'This product is sold out' }
     if (forSale.some(o => !(o.price > 0))) return { ok: false, error: 'Every variant needs a price' }
@@ -332,9 +334,58 @@ export async function publishProductToEtsy(productId: string, opts: {
 /** Remove the link on this site. The listing on Etsy isn't touched. */
 export async function unlinkEtsyListing(productId: string): Promise<Result> {
   await requireAdmin()
-  const { error } = await createAdminClient().from('products').update({ etsy_listing_id: null }).eq('id', productId)
+  const { error } = await createAdminClient().from('products').update({
+    etsy_listing_id: null, etsy_stock_problem: null, etsy_paused: false,
+  }).eq('id', productId)
   if (error) return { ok: false, error: error.message }
   revalidatePath('/admin/etsy')
   revalidatePath(`/admin/products/${productId}`)
+  return { ok: true }
+}
+
+// ---- Stock sync --------------------------------------------------
+
+/** What turning on stock sync would change on Etsy. Nothing is sent. */
+export async function previewEtsyStock(): Promise<Result<{ listings: StockPreview[] }>> {
+  await requireAdmin()
+  try {
+    return { ok: true, listings: await previewStock() }
+  } catch (err) {
+    return { ok: false, error: messageFrom(err) }
+  }
+}
+
+/** Start counting Etsy orders from now on, and send the site's counts to every linked listing. */
+export async function turnOnEtsyStock(): Promise<Result> {
+  await requireAdmin()
+  try {
+    await startStockSync()
+  } catch (err) {
+    return { ok: false, error: messageFrom(err) }
+  }
+  return checkEtsyStock()
+}
+
+/** The daily check, on demand. */
+export async function checkEtsyStock(): Promise<Result> {
+  await requireAdmin()
+  try {
+    await syncStock()
+    return { ok: true }
+  } catch (err) {
+    return { ok: false, error: messageFrom(err) }
+  } finally {
+    revalidatePath('/admin/etsy')
+  }
+}
+
+export async function turnOffEtsyStock(): Promise<Result> {
+  await requireAdmin()
+  try {
+    await stopStockSync()
+  } catch (err) {
+    return { ok: false, error: messageFrom(err) }
+  }
+  revalidatePath('/admin/etsy')
   return { ok: true }
 }

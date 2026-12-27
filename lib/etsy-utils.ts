@@ -9,6 +9,7 @@ export interface EtsyListing {
   listing_id: number
   title: string
   description: string
+  state: 'active' | 'inactive' | 'sold_out' | 'draft' | 'removed' | 'expired'
   price: EtsyMoney
   url: string
   images?: EtsyListingImage[]
@@ -39,6 +40,7 @@ export interface EtsyInventory {
   quantity_on_property: number[]
   sku_on_property: number[]
   readiness_state_on_property?: number[] | null
+  listing?: Pick<EtsyListing, 'state'> | null
 }
 
 /** The body Etsy expects when saving inventory. It always replaces the whole list. */
@@ -52,6 +54,21 @@ export interface EtsyInventoryUpdate {
   quantity_on_property: number[]
   sku_on_property: number[]
   readiness_state_on_property: number[]
+}
+
+/** An Etsy order. */
+export interface EtsyReceipt {
+  receipt_id: number
+  status: string
+  is_paid: boolean
+  created_timestamp: number
+  transactions: {
+    listing_id: number | null
+    title: string
+    quantity: number
+    sku: string | null
+    product_data: EtsyPropertyValue[] | null
+  }[]
 }
 
 export interface EtsyShippingProfile {
@@ -169,12 +186,15 @@ function propertiesThatChange<T extends { property_values: EtsyPropertyValue[] }
   return single === undefined ? ids : [single]
 }
 
-/** Work out the *_on_property fields. If one of them lists every property, the rest must too (or be empty). */
-function withOnProperty(products: EtsyInventoryUpdate['products']): EtsyInventoryUpdate {
+/**
+ * Work out the *_on_property fields. If one of them lists every property, the rest must too (or be empty).
+ * `ownStock` gives every option its own count, even when the counts happen to be equal.
+ */
+function withOnProperty(products: EtsyInventoryUpdate['products'], ownStock = false): EtsyInventoryUpdate {
   const allIds = products[0].property_values.map(p => p.property_id)
   const fields = {
     price_on_property: propertiesThatChange(products, p => p.offerings[0].price),
-    quantity_on_property: propertiesThatChange(products, p => p.offerings[0].quantity),
+    quantity_on_property: ownStock ? allIds : propertiesThatChange(products, p => p.offerings[0].quantity),
     sku_on_property: propertiesThatChange(products, p => p.sku),
     readiness_state_on_property: propertiesThatChange(products, p => p.offerings[0].readiness_state_id),
   }
@@ -187,15 +207,8 @@ function withOnProperty(products: EtsyInventoryUpdate['products']): EtsyInventor
   return { products, ...fields }
 }
 
-/**
- * Build the inventory for a new listing. `untrackedQuantity` is used for variants the site
- * sells without counting stock (inventory_policy "continue").
- */
-export function buildEtsyInventory(
-  variants: SiteVariant[],
-  readinessStateId: number,
-  untrackedQuantity: number,
-): EtsyInventoryUpdate {
+/** Build the inventory for a new listing, with the site's stock counts. */
+export function buildEtsyInventory(variants: SiteVariant[], readinessStateId: number): EtsyInventoryUpdate {
   const options = variants.map(variantOptions)
   const names = [...new Set(options.flat().map(o => o.name))]
 
@@ -219,7 +232,8 @@ export function buildEtsyInventory(
 
   return withOnProperty(variants.map((v, i) => {
     const stock = Math.max(v.inventory_quantity ?? 0, 0)
-    const quantity = Math.min(v.inventory_policy === 'continue' ? Math.max(stock, untrackedQuantity) : stock, MAX_QUANTITY)
+    // Options that allow backorders are always for sale, and Etsy needs at least one for that
+    const quantity = Math.min(v.inventory_policy === 'continue' ? Math.max(stock, 1) : stock, MAX_QUANTITY)
     return {
       sku: v.sku ?? '',
       property_values: options[i].map(o => ({
@@ -236,7 +250,7 @@ export function buildEtsyInventory(
         readiness_state_id: readinessStateId,
       }],
     }
-  }))
+  }), true)
 }
 
 const optionKey = (values: string[]) => values.map(v => cleanOption(decodeEntities(v)).toLowerCase()).sort().join(' / ')
@@ -257,6 +271,25 @@ export function matchVariants(variants: SiteVariant[], inventory: Pick<EtsyInven
   })
 }
 
+type EtsyProduct = EtsyInventory['products'][number]
+
+/** The listing's current inventory in the form Etsy takes back, with each offering run through `edit`. */
+function editedProducts(
+  inventory: EtsyInventory,
+  edit: (offering: EtsyInventoryUpdate['products'][number]['offerings'][number], product: EtsyProduct) => void,
+): EtsyInventoryUpdate['products'] {
+  return inventory.products.map(product => ({
+    sku: product.sku ?? '',
+    property_values: product.property_values.map(({ property_id, property_name, scale_id, value_ids, values }) =>
+      ({ property_id, property_name, scale_id, value_ids, values })),
+    offerings: product.offerings.map(({ price, quantity, is_enabled, readiness_state_id }) => {
+      const offering = { price: etsyPriceToDecimal(price), quantity, is_enabled, readiness_state_id }
+      edit(offering, product)
+      return offering
+    }),
+  }))
+}
+
 /**
  * The listing's current inventory with the site's prices put in. Quantities, SKUs and everything
  * else stay as they are on Etsy. Returns null when the prices already match.
@@ -267,21 +300,75 @@ export function inventoryWithSitePrices(inventory: EtsyInventory, variants: Site
 
   const newPrices = new Map(matches.map(m => [m.product, Number(m.variant.price)]))
   let changed = false
-  const products = inventory.products.map(product => ({
-    sku: product.sku ?? '',
-    property_values: product.property_values.map(({ property_id, property_name, scale_id, value_ids, values }) =>
-      ({ property_id, property_name, scale_id, value_ids, values })),
-    offerings: product.offerings.map(offering => {
-      const oldPrice = etsyPriceToDecimal(offering.price)
-      const price = newPrices.get(product) ?? oldPrice
-      if (Math.round(price * 100) !== Math.round(oldPrice * 100)) changed = true
-      return {
-        price,
-        quantity: offering.quantity,
-        is_enabled: offering.is_enabled,
-        readiness_state_id: offering.readiness_state_id,
-      }
-    }),
-  }))
+  const products = editedProducts(inventory, (offering, product) => {
+    const price = newPrices.get(product) ?? offering.price
+    if (Math.round(price * 100) !== Math.round(offering.price * 100)) changed = true
+    offering.price = price
+  })
   return changed ? withOnProperty(products) : null
+}
+
+// ---- Stock -------------------------------------------------------
+
+/** The site variant for something on Etsy (a listing's option or an order's item), by options first and then SKU. */
+export function findVariant(
+  variants: SiteVariant[],
+  { sku, property_values }: { sku: string | null; property_values: Pick<EtsyPropertyValue, 'values'>[] },
+): SiteVariant | undefined {
+  if (variants.length === 1) return variants[0]
+  const key = optionKey(property_values.flatMap(p => p.values))
+  return onlyOne(variants.filter(v => optionKey(variantOptions(v).map(o => o.value)) === key))
+    ?? (sku ? onlyOne(variants.filter(v => v.sku === sku)) : undefined)
+}
+
+const etsyOptionName = (product: EtsyProduct) =>
+  product.property_values.map(p => decodeEntities(p.values.join(', '))).join(' / ') || 'the listing'
+
+export interface StockPlan {
+  /** Null when Etsy already has the right counts. */
+  update: EtsyInventoryUpdate | null
+  changes: { option: string; from: number; to: number }[]
+  /** How many of anything in the listing can be bought once the update is in. */
+  total: number
+}
+
+/** Work out what it takes for a listing to have the site's stock counts. Throws if the options don't line up. */
+export function inventoryWithSiteStock(inventory: EtsyInventory, variants: SiteVariant[]): StockPlan {
+  const matches = new Map(inventory.products.map(product => [product, findVariant(variants, product)]))
+  const forSale = inventory.products.filter(p => p.offerings.some(o => o.is_enabled))
+  const unmatched = forSale.filter(p => !matches.get(p))
+  if (unmatched.length) {
+    throw new Error(`These Etsy options don't match any on this site: ${unmatched.map(etsyOptionName).join('; ')}`)
+  }
+  const taken = new Set(forSale.map(p => matches.get(p)))
+  if (taken.size < forSale.length) {
+    throw new Error(`More than one Etsy option matches the same one on this site: ${forSale.map(etsyOptionName).join('; ')}`)
+  }
+  // An option that's switched off on Etsy only comes back if nothing else is selling that variant
+  for (const product of inventory.products) {
+    if (forSale.includes(product)) continue
+    if (taken.has(matches.get(product))) matches.delete(product)
+    else taken.add(matches.get(product))
+  }
+
+  const changes: StockPlan['changes'] = []
+  let changed = false
+  let total = 0
+  const products = editedProducts(inventory, (offering, product) => {
+    const variant = matches.get(product)
+    // Options that allow backorders can be sold without counting, so Etsy keeps its own number
+    if (variant && variant.inventory_policy !== 'continue') {
+      const quantity = Math.min(Math.max(variant.inventory_quantity ?? 0, 0), MAX_QUANTITY)
+      const is_enabled = offering.is_enabled || quantity > 0
+      const from = offering.is_enabled ? offering.quantity : 0
+      if (from !== quantity) changes.push({ option: etsyOptionName(product), from, to: quantity })
+      if (offering.quantity !== quantity || offering.is_enabled !== is_enabled) changed = true
+      Object.assign(offering, { quantity, is_enabled })
+    }
+    if (offering.is_enabled) total += offering.quantity
+  })
+
+  // Until Etsy is told that each option has its own count, they can share one
+  const countedApart = products[0].property_values.every(p => inventory.quantity_on_property.includes(p.property_id))
+  return { update: changed || !countedApart ? withOnProperty(products, true) : null, changes, total }
 }
