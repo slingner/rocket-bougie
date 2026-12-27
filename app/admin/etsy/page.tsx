@@ -1,24 +1,28 @@
 import { isEtsyConnected, getActiveListings } from '@/lib/etsy'
+import { getStockSyncTimes, getUnmatchedSales } from '@/lib/etsy-stock'
 import { etsyPriceToDecimal } from '@/lib/etsy-utils'
 import { decodeEntities } from '@/lib/formatting'
 import { createAdminClient } from '@/lib/supabase/server'
 import EtsyManager from './EtsyManager'
+import EtsyStockSync from './EtsyStockSync'
 import UnlinkedProducts from './UnlinkedProducts'
 import type { ListingRow, LocalProduct } from './EtsyManager'
 
 export const metadata = { title: 'Etsy | Admin' }
 
-// Copying a listing's photos can take longer than the default time limit
+// Copying photos or updating every listing's stock can take longer than the default time limit
 export const maxDuration = 60
 
 /** Every product, a page at a time because the database returns 1,000 rows at most. */
 async function getProducts() {
   const PAGE = 1000
-  const products: (LocalProduct & { etsy_listing_id: string | null })[] = []
+  const products: (LocalProduct & {
+    etsy_listing_id: string | null; etsy_stock_problem: string | null; etsy_paused: boolean
+  })[] = []
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await createAdminClient()
       .from('products')
-      .select('id, title, etsy_listing_id, hidden')
+      .select('id, title, etsy_listing_id, hidden, etsy_stock_problem, etsy_paused')
       .order('title')
       .order('id')
       .range(from, from + PAGE - 1)
@@ -72,12 +76,14 @@ export default async function EtsyPage({
     )
   }
 
-  const [{ listings, fetchError }, products] = await Promise.all([
+  const [{ listings, fetchError }, products, syncTimes, unmatchedSales] = await Promise.all([
     getActiveListings().then(
       results => ({ listings: results, fetchError: null }),
       (err: unknown) => ({ listings: [], fetchError: err instanceof Error ? err.message : 'Failed to load listings' }),
     ),
     getProducts(),
+    getStockSyncTimes(),
+    getUnmatchedSales(),
   ])
 
   // Send the browser only what the table shows
@@ -129,6 +135,14 @@ export default async function EtsyPage({
           Etsy didn&apos;t reconnect: {params.error.replace(/_/g, ' ')}. Please try again.
         </p>
       )}
+
+      <EtsyStockSync
+        on={!!syncTimes.started}
+        lastChecked={syncTimes.checked}
+        problems={products.flatMap(p => (p.etsy_stock_problem ? [{ id: p.id, title: p.title, text: p.etsy_stock_problem }] : []))}
+        paused={products.filter(p => p.etsy_paused).map(({ id, title }) => ({ id, title }))}
+        unmatchedSales={unmatchedSales}
+      />
 
       {!fetchError && (
         <EtsyManager listings={rows} linkedMap={linkedMap} unlinkedProducts={unlinkedProducts} />

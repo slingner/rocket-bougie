@@ -1,8 +1,10 @@
 import Stripe from 'stripe'
+import { after } from 'next/server'
 import { stripe, getShippingDetails } from '@/lib/stripe'
 import { createAdminClient } from '@/lib/supabase/server'
 import { resend, FROM_EMAIL } from '@/lib/resend'
 import { revalidateStorefrontFromRoute } from '@/lib/revalidate'
+import { sendStockToEtsy } from '@/lib/etsy-stock'
 import { sendPinterestCheckout } from '@/lib/pinterest-capi'
 import { orderConfirmationHtml, orderConfirmationSubject } from '@/emails/order-confirmation'
 import { abandonedCartHtml, abandonedCartSubject } from '@/emails/abandoned-cart'
@@ -176,6 +178,7 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
   // The database lowers the stock count as these are saved (take_stock in the migrations)
   const { error: itemsError } = await supabase.from('order_items').insert(orderItems)
   if (itemsError) throw new Error(`Failed to create order items: ${itemsError.message}`)
+  after(() => sendStockToEtsy({ variantIds }))
 
   // Refresh the cached shop pages only when something just sold out, since they don't show counts
   const { data: soldOut } = await supabase

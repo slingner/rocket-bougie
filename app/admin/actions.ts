@@ -2,6 +2,7 @@
 
 import { requireAdmin } from '@/lib/admin-auth'
 import { revalidatePath } from 'next/cache'
+import { after } from 'next/server'
 import { revalidateStorefront } from '@/lib/revalidate'
 import { createAdminClient } from '@/lib/supabase/server'
 import { stripe } from '@/lib/stripe'
@@ -10,6 +11,7 @@ import { shippingNotificationHtml, shippingNotificationSubject } from '@/emails/
 import { reviewRequestHtml, reviewRequestSubject } from '@/emails/review-request'
 import { getFaireProduct, updateFaireProduct, createFaireProduct } from '@/lib/faire'
 import { stripHtml } from '@/lib/formatting'
+import { sendStockToEtsy } from '@/lib/etsy-stock'
 
 // ---- Orders ----
 
@@ -412,6 +414,7 @@ export async function upsertVariants(
     }
   }
 
+  after(() => sendStockToEtsy({ productIds: [productId] }))
   revalidatePath(`/admin/products/${productId}`)
   revalidateStorefront()
 }
@@ -855,20 +858,13 @@ export async function deleteTag(tag: string) {
 /** Put a cancelled or returned order's items back in stock. Only works once per order. */
 export async function returnOrderToStock(orderId: string) {
   await requireAdmin()
-  const { error } = await createAdminClient().rpc('return_order_to_stock', { p_order_id: orderId })
+  const supabase = createAdminClient()
+  const { error } = await supabase.rpc('return_order_to_stock', { p_order_id: orderId })
   if (error) throw new Error(error.message)
-  revalidatePath('/admin/inventory')
-  revalidateStorefront()
-}
-
-export async function updateInventoryQuantity(variantId: string, quantity: number) {
-  await requireAdmin()
-  const supabase = await createAdminClient()
-  const { error } = await supabase
-    .from('product_variants')
-    .update({ inventory_quantity: quantity, updated_at: new Date().toISOString() })
-    .eq('id', variantId)
-  if (error) throw new Error(error.message)
+  after(async () => {
+    const { data } = await supabase.from('order_items').select('variant_id').eq('order_id', orderId)
+    await sendStockToEtsy({ variantIds: (data ?? []).flatMap(i => i.variant_id ?? []) })
+  })
   revalidatePath('/admin/inventory')
   revalidateStorefront()
 }
@@ -883,6 +879,7 @@ export async function bulkUpdateInventory(updates: Array<{ id: string; inventory
       .eq('id', id)
     if (error) throw new Error(error.message)
   }
+  after(() => sendStockToEtsy({ variantIds: updates.map(u => u.id) }))
   revalidatePath('/admin/inventory')
   revalidateStorefront()
 }

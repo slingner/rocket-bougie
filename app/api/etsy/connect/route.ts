@@ -16,7 +16,7 @@ export async function GET() {
   const params = new URLSearchParams({
     response_type: 'code',
     redirect_uri: `${process.env.NEXT_PUBLIC_SITE_URL}/api/etsy/callback`,
-    scope: 'listings_r listings_w shops_r',
+    scope: 'listings_r listings_w shops_r transactions_r',
     client_id: process.env.ETSY_API_KEYSTRING!,
     state,
     code_challenge: createHash('sha256').update(verifier).digest('base64url'),

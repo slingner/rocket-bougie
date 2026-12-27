@@ -25,7 +25,6 @@ export default function EtsyPublishButton({ productId, listingId }: { productId:
   const [returnPolicyId, setReturnPolicyId] = useState('')
   const [processingProfileId, setProcessingProfileId] = useState('')
   const [whenMade, setWhenMade] = useState('made_to_order')
-  const [quantity, setQuantity] = useState('1')
 
   if (linkedId) {
     return (
@@ -77,7 +76,7 @@ export default function EtsyPublishButton({ productId, listingId }: { productId:
     })
   }
 
-  const ready = !isPending && !!shippingProfileId && !!processingProfileId && Number(quantity) >= 1
+  const ready = !isPending && !!shippingProfileId && !!processingProfileId
 
   function handleSubmit() {
     setMessage('')
@@ -87,7 +86,6 @@ export default function EtsyPublishButton({ productId, listingId }: { productId:
         readiness_state_id: Number(processingProfileId),
         return_policy_id: returnPolicyId ? Number(returnPolicyId) : undefined,
         when_made: whenMade,
-        untracked_quantity: Math.floor(Number(quantity)),
       })
       if (!result.ok) return setMessage(result.error)
       setLinkedId(String(result.listing_id))
@@ -189,11 +187,6 @@ export default function EtsyPublishButton({ productId, listingId }: { productId:
                 <option key={o.value} value={o.value}>{o.label}</option>
               ))}
             </select>
-          </label>
-
-          <label style={labelStyle}>
-            Etsy stock for each option that doesn&apos;t count stock here
-            <input type="number" min={1} max={999} value={quantity} onChange={(e) => setQuantity(e.target.value)} style={inputStyle} />
           </label>
         </>
       )}
