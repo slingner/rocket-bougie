@@ -5,7 +5,7 @@ import ProductCard from '@/components/ProductCard'
 import Testimonials from '@/components/Testimonials'
 import OurStory from '@/components/OurStory'
 import { createPublicClient } from '@/lib/supabase/server'
-import { toCardVariants } from '@/lib/cardVariants'
+import { lowestPrice, toCardVariants, type RawVariant } from '@/lib/cardVariants'
 import SeasonalBanner, { type BannerArt } from '@/components/SeasonalBanner'
 import ScrollHint from '@/components/ScrollHint'
 import CollectionBanner from '@/components/CollectionBanner'
@@ -13,11 +13,8 @@ import ProductBanner from '@/components/ProductBanner'
 import { bannerProductIds } from '@/lib/product-banners'
 import { activeSeason, deliveryNote, illustratedBanner, storeToday } from '@/lib/seasonal-calendar'
 
-type RawVariant = { id: string; price: number; option1_name: string | null; option1_value: string | null; option2_value: string | null }
-
 function mapProduct(p: { id: string; handle: string; title: string; tags: string[] | null; thumbnail_image_id?: string | null; product_variants: unknown; product_images: unknown }) {
   const rawVariants = (p.product_variants ?? []) as RawVariant[]
-  const prices = rawVariants.map(v => v.price)
   const sortedImages = (p.product_images as { id: string; url: string; alt_text: string | null; position: number }[] | null)
     ?.slice().sort((a, b) => a.position - b.position) ?? []
   const thumbnail = p.thumbnail_image_id
@@ -27,7 +24,7 @@ function mapProduct(p: { id: string; handle: string; title: string; tags: string
     id: p.id,
     handle: p.handle,
     title: p.title,
-    price: prices.length > 0 ? Math.min(...prices) : 0,
+    price: lowestPrice(rawVariants),
     imageUrl: thumbnail?.url ?? null,
     imageAlt: thumbnail?.alt_text ?? null,
     productId: p.id,
@@ -38,7 +35,7 @@ function mapProduct(p: { id: string; handle: string; title: string; tags: string
 
 const PRODUCT_SELECT = `
   id, handle, title, tags, thumbnail_image_id,
-  product_variants (id, price, option1_name, option1_value, option2_value),
+  product_variants (id, price, option1_name, option1_value, option2_value, inventory_quantity, inventory_policy),
   product_images!product_images_product_id_fkey (id, url, alt_text, position)
 `
 

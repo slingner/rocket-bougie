@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { useRef, useState, useTransition } from 'react'
 import { bulkUpdateInventory } from '../actions'
 
 type VariantRow = {
@@ -26,18 +26,26 @@ export default function InventoryEditor({ grouped }: { grouped: Grouped }) {
     }
     return init
   })
+  // Only counts changed here are saved, so a sale made while this page is open isn't undone
+  const savedQuantities = useRef(quantities)
   const [isPending, startTransition] = useTransition()
   const [saved, setSaved] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   function handleSave() {
     setSaved(false)
-    const updates = Object.entries(quantities).map(([id, inventory_quantity]) => ({
-      id,
-      inventory_quantity,
-    }))
+    setError(null)
+    const updates = Object.entries(quantities)
+      .filter(([id, quantity]) => quantity !== savedQuantities.current[id])
+      .map(([id, inventory_quantity]) => ({ id, inventory_quantity }))
     startTransition(async () => {
-      await bulkUpdateInventory(updates)
-      setSaved(true)
+      try {
+        await bulkUpdateInventory(updates)
+        savedQuantities.current = quantities
+        setSaved(true)
+      } catch {
+        setError('Some counts may not have saved. Please try again.')
+      }
     })
   }
 
@@ -95,7 +103,7 @@ export default function InventoryEditor({ grouped }: { grouped: Grouped }) {
                       : [v.option1_value, v.option2_value].filter(Boolean).join(' / ')
 
                   const qty = quantities[v.id] ?? 0
-                  const isLow = qty === 0
+                  const isLow = qty <= 0
 
                   return (
                     <tr
@@ -163,6 +171,7 @@ export default function InventoryEditor({ grouped }: { grouped: Grouped }) {
         >
           {isPending ? 'Saving…' : 'Save all changes'}
         </button>
+        {error && <span style={{ fontSize: '0.875rem', color: '#991b1b' }}>{error}</span>}
         {saved && (
           <span style={{ fontSize: '0.875rem', color: '#166534', fontWeight: 500 }}>
             Inventory updated.

@@ -89,7 +89,7 @@ export default function QuickViewModal({
   // Open/close animation + scroll lock
   useEffect(() => {
     if (isOpen) {
-      setSelectedVariant(variants[0] ?? null)
+      setSelectedVariant(variants.find((v) => !v.soldOut) ?? variants[0] ?? null)
       setActiveImageUrl(imageUrl)
       setAddedId(null)
       requestAnimationFrame(() => requestAnimationFrame(() => setVisible(true)))
@@ -124,7 +124,7 @@ export default function QuickViewModal({
 
   function handleAdd() {
     const variant = selectedVariant ?? variants[0]
-    if (!variant) return
+    if (!variant || variant.soldOut) return
     addItem({
       variantId: variant.id,
       productId,
@@ -145,7 +145,8 @@ export default function QuickViewModal({
   const isMulti = variants.length > 1
   const displayPrice = selectedVariant ? selectedVariant.price : price
   const priceStr = displayPrice % 1 === 0 ? `$${displayPrice.toFixed(0)}` : `$${displayPrice.toFixed(2)}`
-  const canAdd = !isMulti || selectedVariant !== null
+  const soldOut = (selectedVariant ?? variants[0])?.soldOut ?? false
+  const canAdd = !soldOut && (!isMulti || selectedVariant !== null)
   const isAdded = addedId !== null
   const displayImageUrl = activeImageUrl ?? imageUrl
   const thumbnails = allImages.length > 1 ? allImages : []
@@ -356,12 +357,14 @@ export default function QuickViewModal({
                     <button
                       key={v.id}
                       onClick={() => handleSelectVariant(v)}
+                      disabled={v.soldOut}
                       style={{
                         padding: '0.45rem 0.875rem',
                         borderRadius: '0.625rem',
                         fontSize: '0.8rem',
                         fontWeight: isSelected ? 600 : 400,
-                        cursor: 'pointer',
+                        cursor: v.soldOut ? 'not-allowed' : 'pointer',
+                        opacity: v.soldOut ? 0.35 : 1,
                         transition: 'all 0.15s ease',
                         border: isSelected
                           ? '1.5px solid var(--foreground)'
@@ -420,6 +423,8 @@ export default function QuickViewModal({
           >
             {isAdded
               ? '✓ Added to cart'
+              : soldOut
+              ? 'Sold out'
               : isMulti && !selectedVariant
               ? 'Select an option'
               : 'Add to cart'}

@@ -111,6 +111,10 @@ export default function ProductForm({
       : [{ option1_name: 'Title', option1_value: 'Default Title', price: 0, inventory_quantity: 0, inventory_policy: 'deny' }]
   )
 
+  // Stock as it was loaded. Counts not changed here aren't saved, so editing a product
+  // can't undo a sale made in the meantime.
+  const savedStock = useRef(new Map(variants.map(v => [v.id, v.inventory_quantity])))
+
   // Track whether the handle has been manually edited so we stop auto-generating
   const handleManuallyEdited = useRef(!!product?.handle)
 
@@ -185,7 +189,10 @@ export default function ProductForm({
     startTransition(async () => {
       try {
         await updateProduct(product.id, productData)
-        await upsertVariants(product.id, variantRows)
+        await upsertVariants(product.id, variantRows.map(({ inventory_quantity, ...v }) =>
+          v.id && inventory_quantity === savedStock.current.get(v.id) ? v : { ...v, inventory_quantity }
+        ))
+        savedStock.current = new Map(variantRows.map(v => [v.id, v.inventory_quantity]))
         setSuccess(true)
       } catch (e) {
         setError(e instanceof Error ? e.message : 'Something went wrong')

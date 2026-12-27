@@ -338,7 +338,7 @@ export async function duplicateProduct(id: string): Promise<string> {
         wholesale_price: v.wholesale_price,
         retail_price: v.retail_price,
         sku: v.sku,
-        inventory_quantity: v.inventory_quantity,
+        inventory_quantity: 0, // a copy has no stock of its own yet
         inventory_policy: v.inventory_policy,
       }))
     )
@@ -711,7 +711,7 @@ export async function createFaireDraft(productId: string): Promise<{ ok: true } 
         return {
           idempotence_token: `${productId}-draft-${sku}`,
           sku,
-          available_quantity: v.inventory_quantity ?? 0,
+          available_quantity: Math.max(v.inventory_quantity ?? 0, 0),
           options,
           prices: [{
             geo_constraint: { country: 'USA' },
@@ -852,6 +852,15 @@ export async function deleteTag(tag: string) {
 
 // ---- Inventory ----
 
+/** Put a cancelled or returned order's items back in stock. Only works once per order. */
+export async function returnOrderToStock(orderId: string) {
+  await requireAdmin()
+  const { error } = await createAdminClient().rpc('return_order_to_stock', { p_order_id: orderId })
+  if (error) throw new Error(error.message)
+  revalidatePath('/admin/inventory')
+  revalidateStorefront()
+}
+
 export async function updateInventoryQuantity(variantId: string, quantity: number) {
   await requireAdmin()
   const supabase = await createAdminClient()
@@ -868,10 +877,11 @@ export async function bulkUpdateInventory(updates: Array<{ id: string; inventory
   await requireAdmin()
   const supabase = await createAdminClient()
   for (const { id, inventory_quantity } of updates) {
-    await supabase
+    const { error } = await supabase
       .from('product_variants')
       .update({ inventory_quantity, updated_at: new Date().toISOString() })
       .eq('id', id)
+    if (error) throw new Error(error.message)
   }
   revalidatePath('/admin/inventory')
   revalidateStorefront()

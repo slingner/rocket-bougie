@@ -1,3 +1,4 @@
+import { isInStock } from '@/lib/stock'
 import { createAdminClient } from '@/lib/supabase/server'
 
 // Product catalog feed for Pinterest (Ads → Catalogs → data source URL).
@@ -117,7 +118,7 @@ export async function GET() {
         .join(',')
 
       const onSale = v.compare_at_price != null && Number(v.compare_at_price) > Number(v.price)
-      const inStock = v.inventory_policy === 'continue' || (v.inventory_quantity ?? 0) > 0
+      const inStock = isInStock(v)
 
       const row: Record<(typeof COLUMNS)[number], string> = {
         id: v.id, // matches product_id sent by the Pinterest Tag and Conversions API

@@ -2,6 +2,7 @@ import Stripe from 'stripe'
 import { stripe, getShippingDetails } from '@/lib/stripe'
 import { createAdminClient } from '@/lib/supabase/server'
 import { resend, FROM_EMAIL } from '@/lib/resend'
+import { revalidateStorefrontFromRoute } from '@/lib/revalidate'
 import { sendPinterestCheckout } from '@/lib/pinterest-capi'
 import { orderConfirmationHtml, orderConfirmationSubject } from '@/emails/order-confirmation'
 import { abandonedCartHtml, abandonedCartSubject } from '@/emails/abandoned-cart'
@@ -71,6 +72,11 @@ export async function POST(req: Request) {
   return new Response('OK', { status: 200 })
 }
 
+/** What was picked, like "11x14 / Framed" */
+function optionLabel(variant?: { option1_value: string | null; option2_value: string | null }): string | null {
+  return [variant?.option1_value, variant?.option2_value].filter(Boolean).join(' / ') || null
+}
+
 async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
   // Parse the cart we stored in metadata at checkout time
   const rawCart = session.metadata?.cart
@@ -95,7 +101,7 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
   // Look up variant + product details
   const { data: variants, error: variantError } = await supabase
     .from('product_variants')
-    .select('id, price, option1_name, option1_value, products(id, title, handle, product_images!product_images_product_id_fkey(url, position))')
+    .select('id, price, option1_name, option1_value, option2_value, products(id, title, handle, product_images!product_images_product_id_fkey(url, position))')
     .in('id', variantIds)
 
   if (variantError || !variants) throw new Error(`Failed to fetch variants: ${variantError?.message}`)
@@ -159,7 +165,7 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
       product_id: product?.id ?? null,
       variant_id: item.v,
       title: product?.title ?? 'Unknown Product',
-      variant_title: isDefaultTitle ? null : (variant?.option1_value ?? null),
+      variant_title: isDefaultTitle ? null : optionLabel(variant),
       quantity: item.q,
       unit_price: Number(variant?.price ?? 0),
       total_price: Number(variant?.price ?? 0) * item.q,
@@ -167,8 +173,21 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
     }
   })
 
+  // The database lowers the stock count as these are saved (take_stock in the migrations)
   const { error: itemsError } = await supabase.from('order_items').insert(orderItems)
   if (itemsError) throw new Error(`Failed to create order items: ${itemsError.message}`)
+
+  // Refresh the cached shop pages only when something just sold out, since they don't show counts
+  const { data: soldOut } = await supabase
+    .from('product_variants')
+    .select('id, inventory_quantity')
+    .in('id', variantIds)
+    .eq('inventory_policy', 'deny')
+    .lte('inventory_quantity', 0)
+  if (soldOut?.length) revalidateStorefrontFromRoute()
+
+  // Two people can pay for the last one at the same moment. The new order email points it out.
+  const oversoldIds = new Set((soldOut ?? []).filter((v) => v.inventory_quantity < 0).map((v) => v.id))
 
   // Increment discount code usage count if one was applied
   const discountCodeId = session.metadata?.discount_code_id
@@ -263,6 +282,7 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
           variant_title: i.variant_title,
           quantity: i.quantity,
           total_price: i.total_price,
+          oversold: oversoldIds.has(i.variant_id),
         })),
         shippingTotal,
         total: charged,
@@ -333,10 +353,16 @@ async function handleCheckoutExpired(session: Stripe.Checkout.Session) {
   const supabase = await createAdminClient()
   const { data: variants } = await supabase
     .from('product_variants')
-    .select('id, price, option1_name, option1_value, products(title, product_images!product_images_product_id_fkey(url, position))')
+    .select('id, price, option1_name, option1_value, option2_value, inventory_quantity, inventory_policy, products(title, product_images!product_images_product_id_fkey(url, position))')
     .in('id', cart.map((i) => i.v))
 
   if (!variants) return
+
+  // The email's link goes straight to payment, so don't send it once there isn't enough left
+  if (cart.some((i) => {
+    const v = variants.find((v) => v.id === i.v)
+    return !v || (v.inventory_policy !== 'continue' && v.inventory_quantity < i.q)
+  })) return
 
   const items = cart.map((item) => {
     const variant = variants.find((v) => v.id === item.v)
@@ -347,7 +373,7 @@ async function handleCheckoutExpired(session: Stripe.Checkout.Session) {
 
     return {
       title: product?.title ?? 'Unknown Product',
-      variant_title: isDefaultTitle ? null : (variant?.option1_value ?? null),
+      variant_title: isDefaultTitle ? null : optionLabel(variant),
       quantity: item.q,
       unit_price: Number(variant?.price ?? 0),
       image_url: imageUrl,

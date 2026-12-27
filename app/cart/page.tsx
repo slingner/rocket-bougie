@@ -19,6 +19,7 @@ export default function CartPage() {
   } = useCart()
 
   const [checkingOut, setCheckingOut] = useState(false)
+  const [checkoutError, setCheckoutError] = useState<string | null>(null)
   const [couponInput, setCouponInput] = useState('')
   const [couponLoading, setCouponLoading] = useState(false)
   const [couponError, setCouponError] = useState<string | null>(null)
@@ -81,6 +82,7 @@ export default function CartPage() {
 
   async function handleCheckout() {
     setCheckingOut(true)
+    setCheckoutError(null)
     try {
       const res = await fetch('/api/checkout', {
         method: 'POST',
@@ -98,6 +100,7 @@ export default function CartPage() {
       window.location.href = data.url
     } catch (err) {
       console.error(err)
+      setCheckoutError(err instanceof Error ? err.message : 'Checkout failed')
       setCheckingOut(false)
     }
   }
@@ -631,6 +634,12 @@ export default function CartPage() {
               >
                 {checkingOut ? 'Redirecting...' : 'Checkout'}
               </button>
+
+              {checkoutError && (
+                <p role="alert" style={{ fontSize: '0.85rem', lineHeight: 1.45, color: '#991b1b', margin: '0.75rem 0 0' }}>
+                  {checkoutError}
+                </p>
+              )}
 
               <p
                 style={{

@@ -8,7 +8,8 @@ import { VariantImageProvider } from '@/components/VariantImageContext'
 import StarRating from '@/components/StarRating'
 import ProductCard from '@/components/ProductCard'
 import { sizedImage } from '@/lib/image-url'
-import { toCardVariants } from '@/lib/cardVariants'
+import { lowestPrice, toCardVariants, type RawVariant } from '@/lib/cardVariants'
+import { isInStock } from '@/lib/stock'
 import { OLD_PRODUCT_ADDRESSES } from '@/lib/old-product-addresses'
 
 interface ProductPageProps {
@@ -135,7 +136,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
   // Related products: same product_type first, fill with tag overlap
   const { data: sameType } = await supabase
     .from('products')
-    .select('id, handle, title, tags, thumbnail_image_id, product_variants(id, price, option1_name, option1_value, option2_value), product_images!product_images_product_id_fkey(id, url, alt_text, position)')
+    .select('id, handle, title, tags, thumbnail_image_id, product_variants(id, price, option1_name, option1_value, option2_value, inventory_quantity, inventory_policy), product_images!product_images_product_id_fkey(id, url, alt_text, position)')
     .eq('hidden', false)
     .eq('product_type', product.product_type ?? '')
     .neq('id', product.id)
@@ -147,7 +148,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
   if (relatedById.size < 4 && (product.tags ?? []).length > 0) {
     const { data: byTag } = await supabase
       .from('products')
-      .select('id, handle, title, tags, thumbnail_image_id, product_variants(id, price, option1_name, option1_value, option2_value), product_images!product_images_product_id_fkey(id, url, alt_text, position)')
+      .select('id, handle, title, tags, thumbnail_image_id, product_variants(id, price, option1_name, option1_value, option2_value, inventory_quantity, inventory_policy), product_images!product_images_product_id_fkey(id, url, alt_text, position)')
       .eq('hidden', false)
       .neq('id', product.id)
       .overlaps('tags', product.tags ?? [])
@@ -201,10 +202,8 @@ export default async function ProductPage({ params }: ProductPageProps) {
   const prices = variants.map(v => Number(v.price))
   const minPrice = Math.min(...prices)
   const maxPrice = Math.max(...prices)
-  const isInStock = variants.some(
-    v => v.inventory_policy === 'continue' || (v.inventory_quantity ?? 0) > 0
-  )
-  const availability = isInStock
+  const anyInStock = variants.some(isInStock)
+  const availability = anyInStock
     ? 'https://schema.org/InStock'
     : 'https://schema.org/OutOfStock'
   const plainDescription = product.description
@@ -433,8 +432,8 @@ export default async function ProductPage({ params }: ProductPageProps) {
             }}>
               {related.map((p, i) => {
                 const imgs = [...(p.product_images ?? [])].sort((a, b) => a.position - b.position)
-                const relVariants = (p.product_variants ?? []) as { id: string; price: number; option1_name: string | null; option1_value: string | null; option2_value: string | null }[]
-                const relPrice = relVariants.length > 0 ? Math.min(...relVariants.map((v) => Number(v.price))) : 0
+                const relVariants = (p.product_variants ?? []) as RawVariant[]
+                const relPrice = lowestPrice(relVariants)
                 return (
                   <ProductCard
                     key={p.id}

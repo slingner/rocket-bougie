@@ -139,6 +139,7 @@
 - [x] Connect Etsy API (OAuth 2.0 — Etsy v3 API)
 - [x] Create draft Etsy listings from the admin product page, with options, stock and photos
 - [x] Import Etsy listings, link them to products, and copy a chosen mix of title, description and prices either way
+- [ ] Keep stock in sync with Etsy: website count sent to linked listings, Etsy sales lower the website count, plus a daily check
 - [x] Audit against Etsy's API docs (Dec 2026)
 - [x] List site products that aren't linked to Etsy on the Etsy admin page
 - [x] Run the three Etsy migrations in Supabase (`20260325000000`, `20261226000000`, `20261226000001`)
@@ -224,7 +225,7 @@
 ### To do / decide
 - [x] Apply `supabase/migrations/20261211000000_shipping_profiles_read_only.sql` to the live database
 - [ ] Check the Stripe webhook endpoint's API version in the Stripe dashboard, and confirm recent orders have shipping addresses
-- [ ] Decide: should checkout block sold-out variants (`inventory_policy = 'deny'` with 0 stock)? It doesn't today, and orders don't reduce inventory
+- [x] Track stock on the website: orders lower the count, checkout blocks anything sold out, and a cancelled order can put its items back (`20261227000000_track_stock.sql`)
 - [ ] Newsletter signup creates a new Stripe coupon for every new email with no rate limit, and re-subscribes emails that had unsubscribed
 - [ ] Guest-order linking in `/auth/callback` updates `orders` with the user's client; no migration grants users UPDATE on orders, so this likely does nothing (read access by email still works)
 - [ ] Migration files are out of sync with the live database (e.g. `hidden` columns and `discount_codes` / `discount_rules` tables aren't in any migration)

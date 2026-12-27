@@ -7,6 +7,7 @@ export interface CardVariant {
   id: string
   price: number
   label: string
+  soldOut: boolean
 }
 
 interface Props {
@@ -86,6 +87,7 @@ export default function AddToCartButton({ handle, productId, title, imageUrl, ta
   }
 
   const isMulti = variants.length > 1
+  const soldOut = variants.every((v) => v.soldOut)
 
   return (
     <>
@@ -139,6 +141,7 @@ export default function AddToCartButton({ handle, productId, title, imageUrl, ta
                 <button
                   key={v.id}
                   onClick={(e) => handleAdd(e, v)}
+                  disabled={v.soldOut}
                   onMouseEnter={() => setHoveredId(v.id)}
                   onMouseLeave={() => setHoveredId(null)}
                   style={{
@@ -148,12 +151,13 @@ export default function AddToCartButton({ handle, productId, title, imageUrl, ta
                     width: '100%',
                     padding: '0.5rem 0.5rem',
                     borderRadius: '0.45rem',
-                    cursor: 'pointer',
+                    cursor: v.soldOut ? 'not-allowed' : 'pointer',
+                    opacity: v.soldOut ? 0.4 : 1,
                     textAlign: 'left' as const,
                     transition: 'background 0.12s, border-color 0.12s',
                     ...(isAdded
                       ? { ...confirmedStyle, border: '1px solid transparent' }
-                      : hoveredId === v.id
+                      : hoveredId === v.id && !v.soldOut
                       ? { background: 'rgba(26,26,26,0.09)', border: '1px solid rgba(26,26,26,0.12)', color: 'var(--foreground)' }
                       : { background: 'transparent', border: '1px solid rgba(26,26,26,0.07)', color: 'var(--foreground)' }
                     ),
@@ -172,7 +176,7 @@ export default function AddToCartButton({ handle, productId, title, imageUrl, ta
                   {/* Price */}
                   {!isAdded && (
                     <span style={{ fontSize: '0.72rem', opacity: 0.45, fontWeight: 400, flexShrink: 0 }}>
-                      {priceStr}
+                      {v.soldOut ? 'Sold out' : priceStr}
                     </span>
                   )}
                 </button>
@@ -195,6 +199,7 @@ export default function AddToCartButton({ handle, productId, title, imageUrl, ta
         }}
       >
         <button
+          disabled={soldOut}
           onClick={(e) => {
             e.preventDefault()
             e.stopPropagation()
@@ -218,9 +223,10 @@ export default function AddToCartButton({ handle, productId, title, imageUrl, ta
             borderRadius: '0.625rem',
             fontSize: '0.775rem',
             textAlign: 'center' as const,
+            ...(soldOut && { cursor: 'not-allowed' }),
           }}
         >
-          {!isMulti && addedId ? 'Added!' : 'Add to cart'}
+          {soldOut ? 'Sold out' : !isMulti && addedId ? 'Added!' : 'Add to cart'}
         </button>
       </div>
     </>

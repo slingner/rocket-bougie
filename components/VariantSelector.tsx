@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useCart } from '@/lib/cart'
 import { useVariantImage } from './VariantImageContext'
+import { isInStock } from '@/lib/stock'
 
 interface Variant {
   id: string
@@ -73,62 +74,27 @@ export default function VariantSelector({
   const opt2Name = variants[0]?.option2_name ?? null
   const hasOption2 = opt2Values.length > 0 && !!opt2Name
 
-  // Default selections: 8x10 first, Print (Unframed) for option2
-  const defaultOpt1 = opt1Values[0] ?? null
-  const defaultOpt2 = hasOption2
-    ? (opt2Values.includes('Unframed') ? 'Unframed' : opt2Values[0])
-    : null
+  // Start on the first one in stock: prints before framed, small before large
+  const inOrder = (hasOption2 ? opt2Values : [null]).flatMap(o2 =>
+    variants
+      .filter(v => !hasOption2 || v.option2_value === o2)
+      .sort((a, b) => opt1Values.indexOf(a.option1_value!) - opt1Values.indexOf(b.option1_value!))
+  )
+  const [selected, setSelected] = useState(inOrder.find(isInStock) ?? inOrder[0] ?? variants[0])
 
-  const [selectedOpt1, setSelectedOpt1] = useState<string | null>(defaultOpt1)
-  const [selectedOpt2, setSelectedOpt2] = useState<string | null>(defaultOpt2)
-
-  // Find the variant matching the current selection
-  const selected = variants.find(v => {
-    const matchOpt1 = v.option1_value === selectedOpt1
-    const matchOpt2 = hasOption2 ? v.option2_value === selectedOpt2 : true
-    return matchOpt1 && matchOpt2
-  }) ?? variants[0]
-
-  function handleSelectOpt1(val: string) {
-    setSelectedOpt1(val)
-    const match = variants.find(v =>
-      v.option1_value === val && (hasOption2 ? v.option2_value === selectedOpt2 : true)
-    ) ?? variants[0]
-    setJumpToId(match?.image_id ?? null)
-  }
-
-  function handleSelectOpt2(val: string) {
-    setSelectedOpt2(val)
-    const match = variants.find(v =>
-      v.option1_value === selectedOpt1 && v.option2_value === val
-    ) ?? variants[0]
-    setJumpToId(match?.image_id ?? null)
+  // Keep the other option if that pair is in stock. If not, switch to one that is.
+  function select(field: 'option1_value' | 'option2_value', val: string) {
+    const other = field === 'option1_value' ? 'option2_value' : 'option1_value'
+    const matches = inOrder.filter(v => v[field] === val && isInStock(v))
+    const match = matches.find(v => v[other] === selected[other]) ?? matches[0]
+    if (!match) return
+    setSelected(match)
+    setJumpToId(match.image_id ?? null)
   }
 
   const price = Number(selected?.price ?? 0)
   const comparePrice = selected?.compare_at_price ? Number(selected.compare_at_price) : null
-  const outOfStock =
-    selected?.inventory_policy !== 'continue' &&
-    (selected?.inventory_quantity ?? 0) <= 0
-
-  // Check if a given opt1 value is available with the current opt2 selection
-  function isOpt1Available(val: string) {
-    return variants.some(v => {
-      const matchOpt1 = v.option1_value === val
-      const matchOpt2 = hasOption2 ? v.option2_value === selectedOpt2 : true
-      return matchOpt1 && matchOpt2 &&
-        (v.inventory_policy === 'continue' || (v.inventory_quantity ?? 0) > 0)
-    })
-  }
-
-  // Check if a given opt2 value is available with the current opt1 selection
-  function isOpt2Available(val: string) {
-    return variants.some(v => {
-      return v.option1_value === selectedOpt1 &&
-        v.option2_value === val &&
-        (v.inventory_policy === 'continue' || (v.inventory_quantity ?? 0) > 0)
-    })
-  }
+  const outOfStock = !selected || !isInStock(selected)
 
   // Build cart variant title: "8x10 / Framed", or just "8x10", or null for default
   const variantTitle = (() => {
@@ -180,9 +146,9 @@ export default function VariantSelector({
         <OptionGroup
           label={opt1Name}
           values={opt1Values}
-          selected={selectedOpt1}
-          isAvailable={isOpt1Available}
-          onSelect={handleSelectOpt1}
+          selected={selected?.option1_value ?? null}
+          isAvailable={val => variants.some(v => v.option1_value === val && isInStock(v))}
+          onSelect={val => select('option1_value', val)}
         />
       )}
 
@@ -192,9 +158,9 @@ export default function VariantSelector({
           label={opt2Name}
           values={opt2Values}
           labelMap={OPT2_LABELS}
-          selected={selectedOpt2}
-          isAvailable={isOpt2Available}
-          onSelect={handleSelectOpt2}
+          selected={selected?.option2_value ?? null}
+          isAvailable={val => variants.some(v => v.option2_value === val && isInStock(v))}
+          onSelect={val => select('option2_value', val)}
           hint={opt2Values.includes('Framed') ? 'Natural wood frame, ready to hang' : undefined}
         />
       )}
@@ -211,7 +177,7 @@ export default function VariantSelector({
             : added
             ? 'var(--foreground)'
             : 'var(--accent)',
-          color: outOfStock || added ? 'var(--background)' : 'var(--foreground)',
+          color: added && !outOfStock ? 'var(--background)' : 'var(--foreground)',
           fontSize: '0.875rem',
           fontWeight: 600,
           letterSpacing: '0.01em',
