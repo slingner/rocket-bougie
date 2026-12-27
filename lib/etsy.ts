@@ -198,6 +198,10 @@ export async function getReturnPolicies(): Promise<EtsyReturnPolicy[]> {
   return (await etsyRequest<{ results: EtsyReturnPolicy[] }>(shopPath('/policies/return'))).results
 }
 
+export async function getShopSections(): Promise<{ shop_section_id: number; title: string }[]> {
+  return (await etsyRequest<{ results: { shop_section_id: number; title: string }[] }>(shopPath('/sections'))).results
+}
+
 export async function getProcessingProfiles(): Promise<EtsyProcessingProfile[]> {
   return (await etsyRequest<{ results: EtsyProcessingProfile[] }>(
     shopPath(`/readiness-state-definitions?limit=${PAGE_SIZE}`)
@@ -217,6 +221,7 @@ export function createDraftListing(fields: {
   shipping_profile_id: number
   readiness_state_id: number
   return_policy_id?: number
+  shop_section_id?: number
   tags: string[]
   materials: string[]
 }): Promise<{ listing_id: number }> {
