@@ -253,7 +253,24 @@ export function buildEtsyInventory(variants: SiteVariant[], readinessStateId: nu
   }), true)
 }
 
-const optionKey = (values: string[]) => values.map(v => cleanOption(decodeEntities(v)).toLowerCase()).sort().join(' / ')
+const SIZE = /(\d+(?:\.\d+)?)\s*(?:["”″]|''|in\b|inch(?:es)?\b)?\s*[x×]\s*(\d+(?:\.\d+)?)\s*(?:["”″]|''|in\b|inch(?:es)?\b)?/
+
+/**
+ * What an option comes down to, so the same thing matches however it's worded: 'Small (8” x 10”)' is
+ * "8x10". Unframed comes out empty, because a listing that doesn't mention frames sells plain prints.
+ */
+function optionParts(value: string): string[] {
+  const text = cleanOption(decodeEntities(value)).toLowerCase()
+  const size = text.match(SIZE)
+  const rest = (size ? text.replace(SIZE, ' ').replace(/\b(small|medium|large|print)\b/g, ' ') : text)
+    .replace(/[\s,/|:–-]+/g, ' ').trim()
+  const frame = /^(unframed( print)?|no frame|without frame)$/.test(rest) ? ''
+    : /^(framed( print)?|with frame)$/.test(rest) ? 'framed'
+    : rest
+  return [size ? `${size[1]}x${size[2]}` : '', frame].filter(Boolean)
+}
+
+const optionKey = (values: string[]) => values.flatMap(optionParts).sort().join(' / ')
 
 const onlyOne = <T,>(items: T[]): T | undefined => (items.length === 1 ? items[0] : undefined)
 
