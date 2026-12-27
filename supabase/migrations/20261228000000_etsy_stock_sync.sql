@@ -12,6 +12,8 @@ create table if not exists etsy_orders (
 );
 -- No policies, so only the server can read or change it
 alter table etsy_orders enable row level security;
+revoke all on etsy_orders from anon, authenticated;
+grant select, insert, update on etsy_orders to service_role;
 
 -- What the last stock update to this product's Etsy listing ran into, if anything
 alter table products add column if not exists etsy_stock_problem text;

@@ -5,6 +5,9 @@ import Link from 'next/link'
 import { checkEtsyStock, previewEtsyStock, turnOffEtsyStock, turnOnEtsyStock } from './actions'
 import type { StockPreview } from '@/lib/etsy-stock'
 
+const TURN_OFF = 'Stop keeping stock in sync? Etsy orders placed while it\'s off never come off the counts here, and sold out '
+  + 'listings that were hidden stay hidden until you turn them back on in Etsy.'
+
 interface Props {
   on: boolean
   lastChecked: number | null
@@ -52,7 +55,7 @@ export default function EtsyStockSync({ on, lastChecked, problems, paused, unmat
                 {isPending ? 'Working…' : 'Check everything now'}
               </button>
               <button
-                onClick={() => confirm('Stop keeping stock in sync? Counts on Etsy stay as they are.') && run(turnOffEtsyStock)}
+                onClick={() => confirm(TURN_OFF) && run(turnOffEtsyStock)}
                 disabled={isPending}
                 style={button}
               >

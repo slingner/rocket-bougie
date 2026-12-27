@@ -4,6 +4,7 @@
 import {
   getListingInventory, getReceipt, getReceiptsChangedSince, updateListing, updateListingInventory, EtsyError,
 } from './etsy'
+import { decodeEntities } from './formatting'
 import { findVariant, inventoryWithSiteStock } from './etsy-utils'
 import type { EtsyReceipt, SiteVariant, StockPlan } from './etsy-utils'
 import { revalidateStorefrontFromRoute } from './revalidate'
@@ -49,6 +50,12 @@ export async function stopStockSync() {
   if (error) throw new Error(error.message)
 }
 
+async function getProductIds(variantIds: string[]): Promise<string[]> {
+  const { data, error } = await createAdminClient().from('product_variants').select('product_id').in('id', variantIds)
+  if (error) throw new Error(error.message)
+  return data.map(v => v.product_id as string)
+}
+
 // ---- Etsy orders -------------------------------------------------
 
 async function readOrders(since: number): Promise<EtsyReceipt[]> {
@@ -62,27 +69,15 @@ async function readOrders(since: number): Promise<EtsyReceipt[]> {
   }
 }
 
-/** Take an order's items out of stock, or put them back if it was cancelled. Returns the products that changed. */
-async function recordOrder(receipt: EtsyReceipt, started: number): Promise<string[]> {
-  if (receipt.created_timestamp < started) return []
+/** Take a paid order's items out of stock. Returns the products that changed. */
+async function takeOrder(receipt: EtsyReceipt): Promise<string[]> {
   const db = createAdminClient()
-  const receiptId = String(receipt.receipt_id)
-
-  const cancelled = receipt.status.toLowerCase() === 'canceled'
-  if (!cancelled && !receipt.is_paid) return []
-
   const listingIds = [...new Set(receipt.transactions.flatMap(t => (t.listing_id ? [String(t.listing_id)] : [])))]
   const { data: products, error } = await db
     .from('products')
     .select(`id, etsy_listing_id, product_variants ( ${SITE_VARIANT_COLUMNS} )`)
     .in('etsy_listing_id', listingIds)
   if (error) throw new Error(error.message)
-
-  if (cancelled) {
-    const { data: changed, error } = await db.rpc('return_etsy_order_to_stock', { p_receipt_id: receiptId })
-    if (error) throw new Error(error.message)
-    return changed ? products.map(p => p.id) : []
-  }
 
   const items: { variant_id: string; quantity: number }[] = []
   const unmatched: string[] = []
@@ -92,12 +87,12 @@ async function recordOrder(receipt: EtsyReceipt, started: number): Promise<strin
     const property_values = product_data ?? []
     const variant = findVariant(product.product_variants as SiteVariant[], { sku, property_values })
     if (variant) items.push({ variant_id: variant.id, quantity })
-    else unmatched.push([`${quantity} of ${title}`, ...property_values.map(p => p.values.join(', '))].join(' / '))
+    else unmatched.push([`${quantity} of ${decodeEntities(title)}`, ...property_values.map(p => p.values.join(', '))].join(' / '))
   }
 
   // Saved even when nothing here changes, so linking a product later can't count an old order
   const { data: changed, error: takeError } = await db.rpc('take_stock_for_etsy_order', {
-    p_receipt_id: receiptId,
+    p_receipt_id: String(receipt.receipt_id),
     p_items: items,
     p_unmatched: unmatched.join('; ') || null,
   })
@@ -105,25 +100,52 @@ async function recordOrder(receipt: EtsyReceipt, started: number): Promise<strin
   return changed && items.length ? products.map(p => p.id) : []
 }
 
+/** Put a cancelled order's items back in stock. Returns the products that changed. */
+async function returnOrder(receiptId: string, items: { variant_id: string }[]): Promise<string[]> {
+  const db = createAdminClient()
+  const { data: changed, error } = await db.rpc('return_etsy_order_to_stock', { p_receipt_id: receiptId })
+  if (error) throw new Error(error.message)
+  return changed ? getProductIds(items.map(i => i.variant_id)) : []
+}
+
+/** Count orders that are newly paid or newly cancelled, and skip the rest. Returns the products that changed. */
+async function recordOrders(receipts: EtsyReceipt[], started: number): Promise<string[]> {
+  if (!receipts.length) return []
+  const { data: handled, error } = await createAdminClient()
+    .from('etsy_orders').select('receipt_id, status, items').in('receipt_id', receipts.map(r => String(r.receipt_id)))
+  if (error) throw new Error(error.message)
+
+  const changed: string[] = []
+  try {
+    for (const receipt of receipts) {
+      const before = handled.find(h => h.receipt_id === String(receipt.receipt_id))
+      if (receipt.status.toLowerCase() === 'canceled') {
+        if (before?.status === 'taken') changed.push(...await returnOrder(before.receipt_id, before.items))
+      } else if (!before && receipt.is_paid && receipt.created_timestamp >= started) {
+        changed.push(...await takeOrder(receipt))
+      }
+    }
+  } finally {
+    // Also when a later order fails, so shoppers see the counts that did change
+    if (changed.length) revalidateStorefrontFromRoute()
+  }
+  return changed
+}
+
 /** Record every Etsy order that is new or has changed since the last look. Returns the products that changed. */
 async function recordNewOrders(started: number, checked: number | null): Promise<string[]> {
   const startedLooking = now()
-  // Look back an extra day in case Etsy was slow to list one. Repeats are ignored.
+  // Look back an extra day in case Etsy was slow to list one
   const receipts = await readOrders(Math.max(started, (checked ?? started) - SECONDS_PER_DAY))
-  const changed: string[] = []
-  for (const receipt of receipts) changed.push(...await recordOrder(receipt, started))
+  const changed = await recordOrders(receipts, started)
   await saveTime(CHECKED, startedLooking)
-  if (changed.length) revalidateStorefrontFromRoute()
   return changed
 }
 
 /** Handle one order Etsy told us about. Returns the products that changed. */
 export async function recordEtsyOrder(receiptId: string): Promise<string[]> {
   const { started } = await getStockSyncTimes()
-  if (!started) return []
-  const changed = await recordOrder(await getReceipt(receiptId), started)
-  if (changed.length) revalidateStorefrontFromRoute()
-  return changed
+  return started ? recordOrders([await getReceipt(receiptId)], started) : []
 }
 
 // ---- Sending counts to Etsy --------------------------------------
@@ -155,11 +177,29 @@ async function getVariants(productId: string): Promise<SiteVariant[]> {
   return data
 }
 
-async function planFor({ id, etsy_listing_id }: LinkedProduct): Promise<StockPlan & { state?: string; variants: SiteVariant[] }> {
-  const inventory = await getListingInventory(etsy_listing_id)
-  if (!inventory?.products.length) throw new Error('Etsy has no stock record for this listing')
-  const variants = await getVariants(id)
-  return { state: inventory.listing?.state, variants, ...inventoryWithSiteStock(inventory, variants) }
+/** What a listing needs. Throws if it's something only the shop owner can fix. */
+async function planFor(product: LinkedProduct): Promise<StockPlan & {
+  action: 'none' | 'update' | 'hide' | 'show'
+  variants: SiteVariant[]
+}> {
+  const inventory = await getListingInventory(product.etsy_listing_id)
+  if (!inventory?.products.length || !inventory.listing) throw new Error('Etsy has no stock record for this listing')
+  const variants = await getVariants(product.id)
+  const plan = { variants, ...inventoryWithSiteStock(inventory, variants) }
+
+  const { state } = inventory.listing
+  // Etsy doesn't say if a listing can stay up with nothing to sell, so hide it until there's stock again
+  if (state === 'active') return { ...plan, action: plan.total === 0 ? 'hide' : plan.update ? 'update' : 'none' }
+  if (plan.total > 0) {
+    if (state === 'inactive' && product.etsy_paused) return { ...plan, action: 'show' }
+    // Renewing can cost a fee, so that's left to the shop owner
+    if (state === 'sold_out' || state === 'expired') {
+      throw new Error(`This listing is ${state.replace('_', ' ')} on Etsy but in stock here. Renew it on Etsy to sell it there again.`)
+    }
+  }
+  // Drafts and listings switched off by hand get their counts once they're live. Etsy may leave out
+  // their processing profile, and sending them back without it could remove it.
+  return { ...plan, action: 'none' }
 }
 
 const countsOf = (variants: SiteVariant[]) => variants.map(v => `${v.id}:${v.inventory_quantity}`).sort().join()
@@ -170,28 +210,22 @@ async function saveProduct(id: string, fields: Partial<LinkedProduct>) {
 }
 
 async function sendStock(product: LinkedProduct, attempt = 1): Promise<void> {
-  const { state, update, total, variants } = await planFor(product)
+  const { action, update, total, variants } = await planFor(product)
 
-  if (total === 0) {
-    // Etsy doesn't say if a listing can stay up with nothing to sell, so hide it until there's stock again
-    if (state === 'active') {
-      await saveProduct(product.id, { etsy_paused: true })
-      await updateListing(product.etsy_listing_id, { state: 'inactive' })
-    }
-    return
-  }
-  // Renewing can cost a fee, so that's left to the shop owner
-  if (state === 'sold_out' || state === 'expired') {
-    throw new Error(`This listing is ${state.replace('_', ' ')} on Etsy but in stock here. Renew it on Etsy to sell it there again`)
-  }
-  if (update) {
+  if (action === 'hide') {
+    await saveProduct(product.id, { etsy_paused: true })
+    await updateListing(product.etsy_listing_id, { state: 'inactive' })
+  } else if (action === 'show') {
+    await updateListing(product.etsy_listing_id, { state: 'active' })
+    await saveProduct(product.id, { etsy_paused: false })
+    // Now that it's live, it can take the new counts
+    await sendStock({ ...product, etsy_paused: false }, attempt)
+  } else {
+    if (product.etsy_paused && total > 0) await saveProduct(product.id, { etsy_paused: false }) // turned back on by hand
+    if (action === 'none' || !update) return
     await updateListingInventory(product.etsy_listing_id, update)
     // If something else sold in the meantime, those counts are already old
-    if (attempt < 3 && countsOf(await getVariants(product.id)) !== countsOf(variants)) return sendStock(product, attempt + 1)
-  }
-  if (product.etsy_paused) {
-    if (state === 'inactive') await updateListing(product.etsy_listing_id, { state: 'active' })
-    await saveProduct(product.id, { etsy_paused: false })
+    if (attempt < 3 && countsOf(await getVariants(product.id)) !== countsOf(variants)) await sendStock(product, attempt + 1)
   }
 }
 
@@ -234,18 +268,10 @@ export async function sendStockToEtsy(changed: { productIds: string[] } | { vari
     const { started, checked } = await getStockSyncTimes()
     if (!started) return
 
-    let ids: string[]
-    if ('productIds' in changed) {
-      ids = changed.productIds
-    } else {
-      const { data, error } = await createAdminClient()
-        .from('product_variants').select('product_id').in('id', changed.variantIds)
-      if (error) throw new Error(error.message)
-      ids = data.map(v => v.product_id as string)
-    }
+    const ids = 'productIds' in changed ? changed.productIds : await getProductIds(changed.variantIds)
     // Orders first, or a sale on Etsy a moment ago would be put back on sale
-    ids.push(...await recordNewOrders(started, checked))
-    await sendAllStock(await getLinkedProducts([...new Set(ids)]))
+    const sold = await recordNewOrders(started, checked)
+    await sendAllStock(await getLinkedProducts([...new Set([...ids, ...sold])]))
   } catch (err) {
     console.error('[etsy] stock update failed:', err)
   }
@@ -265,8 +291,8 @@ export async function previewStock(): Promise<StockPreview[]> {
   await readOrders(now()) // so a missing permission shows up here and not after turning it on
   const previews = await forEachProduct(await getLinkedProducts(), async (product): Promise<StockPreview> => {
     try {
-      const { changes, total, state } = await planFor(product)
-      return { title: product.title, changes, willHide: total === 0 && state === 'active', problem: null }
+      const { action, changes } = await planFor(product)
+      return { title: product.title, changes: action === 'none' ? [] : changes, willHide: action === 'hide', problem: null }
     } catch (err) {
       return { title: product.title, changes: [], willHide: false, problem: messageFrom(err) }
     }

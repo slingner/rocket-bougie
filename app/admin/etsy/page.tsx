@@ -145,7 +145,7 @@ export default async function EtsyPage({
       />
 
       {!fetchError && (
-        <EtsyManager listings={rows} linkedMap={linkedMap} unlinkedProducts={unlinkedProducts} />
+        <EtsyManager listings={rows} linkedMap={linkedMap} unlinkedProducts={unlinkedProducts} stockSyncOn={!!syncTimes.started} />
       )}
 
       <UnlinkedProducts products={unlinkedProducts} />

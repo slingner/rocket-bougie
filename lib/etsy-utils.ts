@@ -341,7 +341,9 @@ export function inventoryWithSiteStock(inventory: EtsyInventory, variants: SiteV
     throw new Error(`These Etsy options don't match any on this site: ${unmatched.map(etsyOptionName).join('; ')}`)
   }
   const taken = new Set(forSale.map(p => matches.get(p)))
-  if (taken.size < forSale.length) throw new Error('Two or more Etsy options match the same one on this site')
+  if (taken.size < forSale.length) {
+    throw new Error(`More than one Etsy option matches the same one on this site: ${forSale.map(etsyOptionName).join('; ')}`)
+  }
   // An option that's switched off on Etsy only comes back if nothing else is selling that variant
   for (const product of inventory.products) {
     if (forSale.includes(product)) continue

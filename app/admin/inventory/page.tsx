@@ -3,6 +3,9 @@ import InventoryEditor from './InventoryEditor'
 
 export const metadata = { title: 'Inventory | Admin' }
 
+// Saving a lot of counts at once also updates each Etsy listing, which can take longer than the default limit
+export const maxDuration = 60
+
 export default async function InventoryPage() {
   const supabase = await createAdminClient()
 
