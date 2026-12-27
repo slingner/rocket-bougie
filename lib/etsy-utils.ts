@@ -265,7 +265,7 @@ function optionParts(value: string): string[] {
   const rest = (size ? text.replace(SIZE, ' ').replace(/\b(small|medium|large|print)\b/g, ' ') : text)
     .replace(/[\s,/|:–-]+/g, ' ').trim()
   const frame = /^(unframed( print)?|no frame|without frame)$/.test(rest) ? ''
-    : /^(framed( print)?|with frame)$/.test(rest) ? 'framed'
+    : /^((\+|and|with|with a) )?framed?( print)?$/.test(rest) ? 'framed'
     : rest
   return [size ? `${size[1]}x${size[2]}` : '', frame].filter(Boolean)
 }
