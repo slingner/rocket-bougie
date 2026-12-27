@@ -16,6 +16,7 @@ export interface EtsyListing {
 }
 
 export interface EtsyListingImage {
+  listing_image_id: number
   url_570xN: string
   url_fullxfull: string
   rank: number

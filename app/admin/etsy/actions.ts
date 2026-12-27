@@ -16,6 +16,8 @@ import {
   previewStock, sendStockToEtsy, startStockSync, stopStockSync, syncStock, SITE_VARIANT_COLUMNS,
 } from '@/lib/etsy-stock'
 import type { StockPreview } from '@/lib/etsy-stock'
+import { previewPhotos, setPhotoSync, syncPhotos } from '@/lib/etsy-photos'
+import type { PhotoPreview } from '@/lib/etsy-photos'
 import { generateEtsyTagsAndMaterials } from '@/lib/etsy-seo'
 import { decodeEntities, stripHtml } from '@/lib/formatting'
 import { revalidateStorefront } from '@/lib/revalidate'
@@ -335,7 +337,7 @@ export async function publishProductToEtsy(productId: string, opts: {
 export async function unlinkEtsyListing(productId: string): Promise<Result> {
   await requireAdmin()
   const { error } = await createAdminClient().from('products').update({
-    etsy_listing_id: null, etsy_stock_problem: null, etsy_paused: false,
+    etsy_listing_id: null, etsy_stock_problem: null, etsy_photo_problem: null, etsy_paused: false,
   }).eq('id', productId)
   if (error) return { ok: false, error: error.message }
   revalidatePath('/admin/etsy')
@@ -388,4 +390,37 @@ export async function turnOffEtsyStock(): Promise<Result> {
   }
   revalidatePath('/admin/etsy')
   return { ok: true }
+}
+
+// ---- Photo sync --------------------------------------------------
+
+/** Which photos would be copied for these products. Nothing is copied. */
+export async function previewEtsyPhotos(productIds: string[]): Promise<Result<{ listings: PhotoPreview[] }>> {
+  await requireAdmin()
+  try {
+    return { ok: true, listings: await previewPhotos(productIds) }
+  } catch (err) {
+    return { ok: false, error: messageFrom(err) }
+  }
+}
+
+/** Copy the photos these products are missing, here or on Etsy. */
+export async function copyEtsyPhotos(productIds: string[]): Promise<Result> {
+  await requireAdmin()
+  try {
+    await syncPhotos(productIds)
+    return { ok: true }
+  } catch (err) {
+    return { ok: false, error: messageFrom(err) }
+  }
+}
+
+export async function setEtsyPhotoSync(on: boolean): Promise<Result> {
+  await requireAdmin()
+  try {
+    await setPhotoSync(on)
+    return { ok: true }
+  } catch (err) {
+    return { ok: false, error: messageFrom(err) }
+  }
 }

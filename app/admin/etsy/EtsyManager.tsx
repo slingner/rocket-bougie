@@ -13,6 +13,7 @@ interface Props {
   linkedMap: Record<string, LocalProduct>
   unlinkedProducts: LocalProduct[]
   stockSyncOn: boolean
+  photoSyncOn: boolean
 }
 
 const SYNC_FIELDS: { field: SyncField; label: string }[] = [
@@ -39,7 +40,7 @@ function guessMatch(etsyTitle: string, products: LocalProduct[]): LocalProduct |
   return bestScore >= 0.2 ? best : null
 }
 
-export default function EtsyManager({ listings, linkedMap, unlinkedProducts, stockSyncOn }: Props) {
+export default function EtsyManager({ listings, linkedMap, unlinkedProducts, stockSyncOn, photoSyncOn }: Props) {
   const [syncFields, setSyncFields] = useState<SyncField[]>(['description'])
 
   if (listings.length === 0) {
@@ -85,6 +86,7 @@ export default function EtsyManager({ listings, linkedMap, unlinkedProducts, sto
               linkedProduct={linkedMap[listing.id] ?? null}
               unlinkedProducts={unlinkedProducts}
               stockSyncOn={stockSyncOn}
+              photoSyncOn={photoSyncOn}
             />
           ))}
         </tbody>
@@ -99,12 +101,14 @@ function EtsyRow({
   linkedProduct,
   unlinkedProducts,
   stockSyncOn,
+  photoSyncOn,
 }: {
   listing: ListingRow
   syncFields: SyncField[]
   linkedProduct: LocalProduct | null
   unlinkedProducts: LocalProduct[]
   stockSyncOn: boolean
+  photoSyncOn: boolean
 }) {
   const [isPending, startTransition] = useTransition()
   const [message, setMessage] = useState('')
@@ -150,7 +154,11 @@ function EtsyRow({
   }
 
   function handleLink(product: LocalProduct) {
-    if (stockSyncOn && !confirm(`Link to "${product.title}"? Its stock counts here will replace the ones on this Etsy listing.`)) return
+    const effects = [
+      stockSyncOn && 'Its stock counts here will replace the ones on this Etsy listing.',
+      photoSyncOn && 'Photos missing from either one will be copied over.',
+    ].filter(Boolean)
+    if (effects.length && !confirm(`Link to "${product.title}"? ${effects.join(' ')}`)) return
     startTransition(async () => {
       const r = await linkProductToEtsyListing(product.id, listing.id)
       if (r.ok) {
