@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic'
 import TagInput from '@/components/admin/TagInput'
 import AutocompleteInput from '@/components/admin/AutocompleteInput'
 import ImageUploader from '@/components/admin/ImageUploader'
+import VideoUploader from '@/components/admin/VideoUploader'
 import { updateProduct, upsertVariants, deleteVariant } from '../actions'
 import { stripHtml } from '@/lib/formatting'
 import { sizedImage } from '@/lib/image-url'
@@ -548,19 +549,10 @@ export default function ProductForm({
             onImagesChange={setImageList}
           />
 
-          {product.video_url && (
-            <div style={{ marginTop: '1.25rem', paddingTop: '1.25rem', borderTop: '1px solid var(--border)' }}>
-              <SectionTitle>Video</SectionTitle>
-              <video
-                src={product.video_url}
-                controls
-                muted
-                playsInline
-                preload="metadata"
-                style={{ height: 240, maxWidth: '100%', borderRadius: '0.5rem', background: 'var(--border)', display: 'block' }}
-              />
-            </div>
-          )}
+          <div style={{ marginTop: '1.25rem', paddingTop: '1.25rem', borderTop: '1px solid var(--border)' }}>
+            <SectionTitle>Video</SectionTitle>
+            <VideoUploader productId={product.id} initialUrl={product.video_url ?? null} />
+          </div>
 
           {/* Thumbnail picker */}
           {imageList.length > 0 && (

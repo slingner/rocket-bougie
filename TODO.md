@@ -139,6 +139,7 @@
 - [x] Connect Etsy API (OAuth 2.0 — Etsy v3 API)
 - [x] Create draft Etsy listings from the admin product page, with options, stock, photos and video
 - [x] Put Etsy drafts in the shop section that matches the product type
+- [x] Add, replace and remove product videos in the admin
 - [x] Import Etsy listings, link them to products, and copy a chosen mix of title, description and prices either way
 - [x] Keep stock in sync with Etsy: website count sent to linked listings, Etsy sales lower the website count, plus a daily check
 - [x] Audit against Etsy's API docs (Dec 2026)
