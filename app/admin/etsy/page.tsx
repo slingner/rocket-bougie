@@ -1,9 +1,11 @@
 import { isEtsyConnected, getActiveListings } from '@/lib/etsy'
+import { isPhotoSyncOn } from '@/lib/etsy-photos'
 import { getStockSyncTimes, getUnmatchedSales } from '@/lib/etsy-stock'
 import { etsyPriceToDecimal } from '@/lib/etsy-utils'
 import { decodeEntities } from '@/lib/formatting'
 import { createAdminClient } from '@/lib/supabase/server'
 import EtsyManager from './EtsyManager'
+import EtsyPhotoSync from './EtsyPhotoSync'
 import EtsyStockSync from './EtsyStockSync'
 import UnlinkedProducts from './UnlinkedProducts'
 import type { ListingRow, LocalProduct } from './EtsyManager'
@@ -17,12 +19,12 @@ export const maxDuration = 60
 async function getProducts() {
   const PAGE = 1000
   const products: (LocalProduct & {
-    etsy_listing_id: string | null; etsy_stock_problem: string | null; etsy_paused: boolean
+    etsy_listing_id: string | null; etsy_stock_problem: string | null; etsy_photo_problem: string | null; etsy_paused: boolean
   })[] = []
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await createAdminClient()
       .from('products')
-      .select('id, title, etsy_listing_id, hidden, etsy_stock_problem, etsy_paused')
+      .select('id, title, etsy_listing_id, hidden, etsy_stock_problem, etsy_photo_problem, etsy_paused')
       .order('title')
       .order('id')
       .range(from, from + PAGE - 1)
@@ -76,7 +78,7 @@ export default async function EtsyPage({
     )
   }
 
-  const [{ listings, fetchError }, products, syncTimes, unmatchedSales] = await Promise.all([
+  const [{ listings, fetchError }, products, syncTimes, unmatchedSales, photoSyncOn] = await Promise.all([
     getActiveListings().then(
       results => ({ listings: results, fetchError: null }),
       (err: unknown) => ({ listings: [], fetchError: err instanceof Error ? err.message : 'Failed to load listings' }),
@@ -84,6 +86,7 @@ export default async function EtsyPage({
     getProducts(),
     getStockSyncTimes(),
     getUnmatchedSales(),
+    isPhotoSyncOn(),
   ])
 
   // Send the browser only what the table shows
@@ -143,9 +146,14 @@ export default async function EtsyPage({
         paused={products.filter(p => p.etsy_paused).map(({ id, title }) => ({ id, title }))}
         unmatchedSales={unmatchedSales}
       />
+      <EtsyPhotoSync
+        on={photoSyncOn}
+        linkedIds={products.filter(p => p.etsy_listing_id).map(p => p.id)}
+        problems={products.flatMap(p => (p.etsy_photo_problem ? [{ id: p.id, title: p.title, text: p.etsy_photo_problem }] : []))}
+      />
 
       {!fetchError && (
-        <EtsyManager listings={rows} linkedMap={linkedMap} unlinkedProducts={unlinkedProducts} stockSyncOn={!!syncTimes.started} />
+        <EtsyManager listings={rows} linkedMap={linkedMap} unlinkedProducts={unlinkedProducts} stockSyncOn={!!syncTimes.started} photoSyncOn={photoSyncOn} />
       )}
 
       <UnlinkedProducts products={unlinkedProducts} />

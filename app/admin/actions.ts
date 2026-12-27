@@ -12,6 +12,7 @@ import { reviewRequestHtml, reviewRequestSubject } from '@/emails/review-request
 import { getFaireProduct, updateFaireProduct, createFaireProduct } from '@/lib/faire'
 import { stripHtml } from '@/lib/formatting'
 import { sendStockToEtsy } from '@/lib/etsy-stock'
+import { sendNewPhotos } from '@/lib/etsy-photos'
 
 // ---- Orders ----
 
@@ -462,6 +463,7 @@ export async function addProductImage(productId: string, url: string, position: 
     .from('product_images')
     .insert({ product_id: productId, url, position })
   if (error) throw new Error(error.message)
+  after(() => sendNewPhotos(productId))
   revalidatePath(`/admin/products/${productId}`)
   revalidateStorefront()
 }
@@ -508,6 +510,7 @@ export async function uploadProductImage(productId: string, formData: FormData):
     .insert({ product_id: productId, url: publicUrl, position: nextPosition })
 
   if (insertError) throw new Error(insertError.message)
+  after(() => sendNewPhotos(productId))
 
   revalidatePath(`/admin/products/${productId}`)
   revalidateStorefront()

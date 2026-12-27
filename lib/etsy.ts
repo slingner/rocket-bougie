@@ -1,11 +1,12 @@
 // Etsy Open API v3 client (server only)
 // Docs: https://developer.etsy.com/documentation/
 
+import sharp from 'sharp'
 import { createAdminClient } from '@/lib/supabase/server'
 import { withoutParentheses } from './etsy-utils'
 import type {
-  EtsyInventory, EtsyInventoryUpdate, EtsyListing, EtsyProcessingProfile, EtsyReceipt, EtsyReturnPolicy,
-  EtsyShippingProfile,
+  EtsyInventory, EtsyInventoryUpdate, EtsyListing, EtsyListingImage, EtsyProcessingProfile, EtsyReceipt,
+  EtsyReturnPolicy, EtsyShippingProfile,
 } from './etsy-utils'
 
 const API_BASE = 'https://openapi.etsy.com/v3/application'
@@ -252,29 +253,49 @@ export async function updateListingInventory(listingId: string, inventory: EtsyI
   }
 }
 
+/** A photo in a format Etsy takes. Anything else is saved as a JPEG. */
+export async function downloadPhoto(url: string): Promise<Blob> {
+  const resp = await fetch(url, { signal: timeout() })
+  if (!resp.ok) throw new Error(`could not download a photo (${resp.status})`)
+  const file = await resp.blob()
+  if (['image/jpeg', 'image/png', 'image/gif'].includes(file.type)) return file
+  const jpeg = await sharp(Buffer.from(await file.arrayBuffer())).flatten({ background: '#fff' }).jpeg({ quality: 92 }).toBuffer()
+  return new Blob([new Uint8Array(jpeg)], { type: 'image/jpeg' })
+}
+
+async function sendListingImage(listingId: string, file: Blob, altText: string, rank: number): Promise<string> {
+  const form = new FormData()
+  form.append('image', file, `image-${rank}.${file.type.split('/')[1]}`)
+  form.append('rank', String(rank))
+  form.append('alt_text', altText.slice(0, 500))
+  const { listing_image_id } = await etsyRequest<EtsyListingImage>(
+    shopPath(`/listings/${listingId}/images`), { method: 'POST', body: form },
+  )
+  return String(listing_image_id)
+}
+
+/** Add a photo to a listing at a position, counting from 1. Returns the photo's id on Etsy. */
+export async function uploadListingImage(
+  listingId: string,
+  { url, altText, rank }: { url: string; altText: string; rank: number },
+): Promise<string> {
+  return sendListingImage(listingId, await downloadPhoto(url), altText, rank)
+}
+
 /** Upload images in order. Returns how many failed, so one bad photo doesn't stop the rest. */
 export async function uploadListingImages(
   listingId: number,
   images: { url: string; altText: string }[],
 ): Promise<{ failed: number; firstError?: string }> {
   // Download together, then upload one at a time so they keep their order on Etsy
-  const downloads = images.slice(0, MAX_IMAGES).map(async ({ url }) => {
-    const resp = await fetch(url)
-    if (!resp.ok) throw new Error(`could not download a photo (${resp.status})`)
-    return resp.blob()
-  })
-  const files = await Promise.allSettled(downloads)
+  const files = await Promise.allSettled(images.slice(0, MAX_IMAGES).map(({ url }) => downloadPhoto(url)))
 
   let rank = 1
   const errors: string[] = []
   for (const [i, file] of files.entries()) {
     try {
       if (file.status === 'rejected') throw file.reason
-      const form = new FormData()
-      form.append('image', file.value, `image-${i + 1}.${file.value.type.split('/')[1] || 'jpg'}`)
-      form.append('rank', String(rank))
-      form.append('alt_text', images[i].altText.slice(0, 500))
-      await etsyRequest(shopPath(`/listings/${listingId}/images`), { method: 'POST', body: form })
+      await sendListingImage(String(listingId), file.value, images[i].altText, rank)
       rank++
     } catch (err) {
       console.error('[etsy] image upload failed:', err)
@@ -282,4 +303,20 @@ export async function uploadListingImages(
     }
   }
   return { failed: errors.length, firstError: errors[0] }
+}
+
+/** The photo each option shows when a shopper picks it. */
+type VariationImage = { property_id: number; value_id: number; image_id: number }
+
+export async function getVariationImages(listingId: string): Promise<VariationImage[]> {
+  return (await etsyRequest<{ results: VariationImage[] }>(shopPath(`/listings/${listingId}/variation-images`))).results
+}
+
+/** Replaces all of the listing's option photos. */
+export async function setVariationImages(listingId: string, variation_images: VariationImage[]): Promise<void> {
+  await etsyRequest(shopPath(`/listings/${listingId}/variation-images`), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ variation_images }),
+  })
 }

@@ -1,8 +1,8 @@
 'use client'
 
 import { useState, useTransition } from 'react'
-import Link from 'next/link'
 import { checkEtsyStock, previewEtsyStock, turnOffEtsyStock, turnOnEtsyStock } from './actions'
+import { button, Group, list, panel, ProductLink } from './SyncPanel'
 import type { StockPreview } from '@/lib/etsy-stock'
 
 const TURN_OFF = 'Stop keeping stock in sync? Etsy orders placed while it\'s off never come off the counts here, and sold out '
@@ -40,7 +40,7 @@ export default function EtsyStockSync({ on, lastChecked, problems, paused, unmat
   }
 
   return (
-    <section style={{ border: '1px solid var(--border)', borderRadius: 6, padding: '1rem', marginBottom: '1.5rem', fontSize: '0.85rem' }}>
+    <section style={panel}>
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem 0.75rem' }}>
         <h2 style={{ fontSize: '0.95rem', fontWeight: 600, margin: 0 }}>Stock sync is {on ? 'on' : 'off'}</h2>
         {on && lastChecked && (
@@ -122,27 +122,4 @@ export default function EtsyStockSync({ on, lastChecked, problems, paused, unmat
       )}
     </section>
   )
-}
-
-function Group({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div style={{ marginTop: '1rem' }}>
-      <p style={{ margin: 0, fontWeight: 500 }}>{title}</p>
-      <ul style={list}>{children}</ul>
-    </div>
-  )
-}
-
-function ProductLink({ id, title }: { id: string; title: string }) {
-  return <Link href={`/admin/products/${id}`} style={{ color: 'inherit', fontWeight: 500 }}>{title}</Link>
-}
-
-const list: React.CSSProperties = {
-  margin: '0.5rem 0 0.75rem', paddingLeft: '1.1rem', listStyle: 'disc', display: 'grid', gap: '0.4rem',
-  maxHeight: 320, overflowY: 'auto',
-}
-
-const button: React.CSSProperties = {
-  fontSize: '0.8rem', padding: '0.35rem 0.75rem', border: '1px solid var(--border)', borderRadius: 4,
-  background: 'transparent', cursor: 'pointer', fontFamily: 'inherit', color: 'var(--foreground)',
 }
