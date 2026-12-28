@@ -191,7 +191,8 @@
 - [ ] Add lunar holiday dates after 2040 (`LUNAR_DATES` in `lib/seasonal-calendar.ts`)
 - [x] Reviews and Our Story at the bottom of the homepage redesigned to match the illustrated banners (pictures in `public/homepage/`)
 - [x] "Shop by collection" button over the homepage banner when it hides everything below it (`components/ScrollHint.tsx`)
-- [x] Colorful deal strips on the Stickers and Mini Prints pages, with cutouts of real products (`components/DealBanner.tsx`, pictures in `public/deals`)
+- [x] Colorful deal strips on the Stickers, Prints and Mini Prints pages, with cutouts of real products (`components/DealBanner.tsx`, pictures in `public/deals`)
+- [x] Volume deals can target one size of unframed print with a tag like `8x10-print`; the Prints strip shows only while both print deals are on
 - [x] Removed the old sticker photo hero, so the banner leads straight into the collections
 - [ ] Drop the now-unused `seasonal_banners` and `homepage_settings` tables
 

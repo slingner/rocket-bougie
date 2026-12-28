@@ -31,6 +31,22 @@ export interface DealNudge {
   itemsNeeded: number
 }
 
+// Unframed prints also get a tag for their size, like "8x10-print", so a deal can apply to one
+// size. The size comes from the variant, e.g. "8x10 / Unframed" or "8x10 Print".
+export function dealTags(tags: string[], variantTitle: string | null): string[] {
+  const size = variantTitle?.match(/^\d+x\d+/i)?.[0].toLowerCase()
+  const framed = /\bframed\b/i.test(variantTitle ?? '')
+  return tags.includes('print') && size && !framed ? [...tags, `${size}-print`] : tags
+}
+
+// The Prints page advertises these prices, so it shows its strip only while both are running.
+export function printDealsActive(rules: DiscountRule[]): boolean {
+  return [['8x10-print', 36], ['11x14-print', 55]].every(([tag, price]) =>
+    rules.some(r => r.active && r.type === 'bundle_price' && r.applies_to_tag === tag
+      && r.bundle_qty === 2 && Number(r.bundle_price) === price)
+  )
+}
+
 // Expand cart items into individual price units for clean group math
 function expandUnits(items: CartItemForDiscount[], tag: string | null): number[] {
   const units: number[] = []
