@@ -6,7 +6,7 @@ const DEALS = {
   stickers: {
     headline: 'Buy any 3 stickers, get one free',
     line: 'Mix and match freely. Discount applied automatically at checkout.',
-    images: ['ice-cream-bear', 'egg-tart', 'whale', 'dancing-poppy'],
+    images: ['cali-bear', 'moon-rabbit', 'egg-tart', 'dancing-poppy'],
   },
   'mini-prints': {
     headline: 'Mix & match any 4 mini prints for $16',
@@ -15,7 +15,8 @@ const DEALS = {
   },
 }
 
-// The pictures stand taller than the strip: they poke out of the top and are cut off at the
+// The stickers are cut along their real die lines, so they sit whole in one evenly spaced
+// row inside the strip. The mini prints poke out of the top and are cut off at the
 // bottom. clip-path does this because overflow can't hide only one side.
 const CSS = `
 .deal-banner {
@@ -39,10 +40,16 @@ const CSS = `
   .deal-art span:hover { transform: rotate(calc(var(--tilt) * -1)) translateY(-6px); }
 }
 
-.deal-ice-cream-bear { left: 0; top: -20px; width: 116px; --tilt: -5deg; }
-.deal-egg-tart { left: 118px; top: 12px; width: 132px; --tilt: 6deg; }
-.deal-whale { left: 246px; top: 20px; width: 156px; --tilt: -6deg; }
-.deal-dancing-poppy { left: 424px; top: -16px; width: 126px; --tilt: 5deg; }
+/* Sized to look equal: the round one is narrower */
+.deal-stickers { clip-path: none; padding-right: 2rem; }
+.deal-stickers .deal-art { display: flex; align-items: center; justify-content: space-between; width: 636px; zoom: 0.78; }
+.deal-stickers .deal-art span { position: static; zoom: 1; }
+.deal-stickers .deal-art img { animation-name: dealStick; }
+@keyframes dealStick { from { transform: scale(0); } }
+.deal-cali-bear { width: 156px; --tilt: -4deg; }
+.deal-moon-rabbit { width: 122px; --tilt: 4deg; }
+.deal-egg-tart { width: 148px; --tilt: -4deg; }
+.deal-dancing-poppy { width: 144px; --tilt: 4deg; }
 
 .deal-happy-sun { left: 0; top: -16px; width: 104px; --tilt: -7deg; }
 .deal-happy-hedgehogs { left: 118px; top: 6px; width: 172px; --tilt: 4deg; }
@@ -54,6 +61,8 @@ const CSS = `
   .deal-banner { gap: 1rem; padding-left: 1.5rem; }
   .deal-art { width: 392px; }
   .deal-art span { zoom: 0.7; }
+  .deal-stickers { padding-right: 1.5rem; }
+  .deal-stickers .deal-art { zoom: 0.62; }
 }
 /* Phones: words on top, pictures along the bottom */
 @media (max-width: 700px) {
@@ -62,12 +71,16 @@ const CSS = `
   .deal-banner p { font-size: 0.78rem; }
   .deal-art { position: absolute; left: 50%; bottom: 0; width: 308px; height: 66px; margin-left: -154px; }
   .deal-art span { zoom: 0.56; }
+  .deal-stickers { padding-right: 1.1rem; }
+  .deal-stickers .deal-art { zoom: 0.47; height: 150px; margin-left: -318px; }
 }
 @media (max-width: 370px) {
   .deal-banner { padding: 1.1rem 0.5rem 0; }
   .deal-banner h2 { font-size: 1.25rem; }
   .deal-art { width: 258px; margin-left: -129px; }
   .deal-art span { zoom: 0.47; }
+  .deal-stickers { padding-right: 0.5rem; }
+  .deal-stickers .deal-art { zoom: 0.39; }
 }
 @media (prefers-reduced-motion: reduce) {
   .deal-art img { animation: none; }
