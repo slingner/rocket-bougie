@@ -1,0 +1,98 @@
+// The colorful deal strips at the top of the Stickers and Mini Prints pages. The pictures show
+// the deal: three stickers plus a free one, or four mini prints. They're cutouts of real
+// products, saved in public/deals.
+
+const DEALS = {
+  stickers: {
+    headline: 'Buy any 3 stickers, get one free',
+    line: 'Mix and match freely. Discount applied automatically at checkout.',
+    images: ['ice-cream-bear', 'egg-tart', 'whale', 'dancing-poppy'],
+  },
+  'mini-prints': {
+    headline: 'Mix & match any 4 mini prints for $16',
+    line: 'Discount applied automatically at checkout, no code needed.',
+    images: ['happy-sun', 'happy-hedgehogs', 'white-rabbit', 'happy-moon'],
+  },
+}
+
+// The pictures stand taller than the strip: they poke out of the top and are cut off at the
+// bottom. clip-path does this because overflow can't hide only one side.
+const CSS = `
+.deal-banner {
+  position: relative; display: flex; align-items: center; justify-content: space-between; gap: 2rem;
+  height: 108px; margin-bottom: 2.5rem; padding-left: 2rem; border-radius: 1rem;
+  clip-path: inset(-40px 0 0 0 round 1rem);
+}
+.deal-banner h2 { font-weight: 400; font-size: clamp(1.5rem, 2.7vw, 2.4rem); line-height: 1; letter-spacing: -0.025em; margin: 0 0 0.5rem; text-wrap: balance; }
+.deal-banner p { font-size: 0.875rem; line-height: 1.4; margin: 0; text-wrap: balance; }
+.deal-stickers { background: #F9B7C4; color: #4A0F1C; }
+.deal-mini-prints { background: #FFD648; color: #1D3F8F; }
+
+.deal-art { position: relative; flex: none; align-self: stretch; width: 560px; }
+.deal-art span { position: absolute; transform: rotate(var(--tilt)); transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.deal-art img { display: block; width: 100%; height: auto; filter: drop-shadow(0 2px 4px rgba(40,20,0,0.22)); animation: dealPop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) backwards; }
+.deal-art span:nth-child(2) img { animation-delay: 0.1s; }
+.deal-art span:nth-child(3) img { animation-delay: 0.2s; }
+.deal-art span:nth-child(4) img { animation-delay: 0.45s; }
+@keyframes dealPop { from { transform: translateY(130%); } }
+@media (hover: hover) {
+  .deal-art span:hover { transform: rotate(calc(var(--tilt) * -1)) translateY(-6px); }
+}
+
+.deal-ice-cream-bear { left: 0; top: -20px; width: 116px; --tilt: -5deg; }
+.deal-egg-tart { left: 118px; top: 12px; width: 132px; --tilt: 6deg; }
+.deal-whale { left: 246px; top: 20px; width: 156px; --tilt: -6deg; }
+.deal-dancing-poppy { left: 424px; top: -16px; width: 126px; --tilt: 5deg; }
+
+.deal-happy-sun { left: 0; top: -16px; width: 104px; --tilt: -7deg; }
+.deal-happy-hedgehogs { left: 118px; top: 6px; width: 172px; --tilt: 4deg; }
+.deal-white-rabbit { left: 306px; top: -18px; width: 104px; --tilt: -5deg; }
+.deal-happy-moon { left: 426px; top: -14px; width: 104px; --tilt: 7deg; }
+
+/* Tablets: the same pictures, smaller */
+@media (max-width: 1000px) {
+  .deal-banner { gap: 1rem; padding-left: 1.5rem; }
+  .deal-art { width: 392px; }
+  .deal-art span { zoom: 0.7; }
+}
+/* Phones: words on top, pictures along the bottom */
+@media (max-width: 700px) {
+  .deal-banner { display: block; height: 168px; padding: 1.1rem 1.1rem 0; text-align: center; }
+  .deal-banner h2 { font-size: 1.45rem; margin-bottom: 0.35rem; }
+  .deal-banner p { font-size: 0.78rem; }
+  .deal-art { position: absolute; left: 50%; bottom: 0; width: 308px; height: 66px; margin-left: -154px; }
+  .deal-art span { zoom: 0.56; }
+}
+@media (max-width: 370px) {
+  .deal-banner { padding: 1.1rem 0.5rem 0; }
+  .deal-banner h2 { font-size: 1.25rem; }
+  .deal-art { width: 258px; margin-left: -129px; }
+  .deal-art span { zoom: 0.47; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .deal-art img { animation: none; }
+  .deal-art span { transition: none; }
+}
+`
+
+export default function DealBanner({ deal }: { deal: keyof typeof DEALS }) {
+  const { headline, line, images } = DEALS[deal]
+
+  return (
+    <section className={`deal-banner deal-${deal}`}>
+      <style>{CSS}</style>
+      <div>
+        <h2>{headline}</h2>
+        <p>{line}</p>
+      </div>
+      <div className="deal-art" aria-hidden>
+        {images.map(image => (
+          <span key={image} className={`deal-${image}`}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={`/deals/${image}.webp`} alt="" />
+          </span>
+        ))}
+      </div>
+    </section>
+  )
+}
