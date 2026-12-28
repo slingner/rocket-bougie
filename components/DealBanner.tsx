@@ -10,8 +10,8 @@ const DEALS = {
   },
   // Not a discount: packs always cost this, and singles are $4 each
   'sticker-packs': {
-    headline: '5 stickers for $12',
-    line: 'That\u2019s $8 less than buying five singles.',
+    headline: '5 stickers for $14',
+    line: 'That\u2019s $6 less than buying five singles.',
     images: ['croissant', 'eclair', 'palmier', 'canele', 'cream-puff'],
   },
   prints: {
