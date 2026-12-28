@@ -1,6 +1,6 @@
-// The colorful deal strips at the top of the Stickers, Prints and Mini Prints pages. The
-// pictures show the deal: three stickers plus a free one, two prints of each size, or four mini
-// prints. They're cutouts of real products, saved in public/deals.
+// The colorful deal strips at the top of the Stickers, Prints, Mini Prints and Greeting
+// Cards pages. The pictures show the deal: three stickers plus a free one, two prints of each
+// size, four mini prints, or four cards. They're cutouts of real products, saved in public/deals.
 
 const DEALS = {
   stickers: {
@@ -12,6 +12,11 @@ const DEALS = {
     headline: 'Any two 8x10 prints for $36',
     line: 'Or two 11x14 prints for $55. Unframed prints only, applied automatically at checkout.',
     images: ['baked-goods', 'trees', 'kyoto', 'planets'],
+  },
+  cards: {
+    headline: 'Mix & match any 4 cards for $20',
+    line: 'Discount applied automatically at checkout, no code needed.',
+    images: ['bunny-sunflower-card', 'heart-card', 'dinomite-card', 'corgi-balloons-card'],
   },
   'mini-prints': {
     headline: 'Mix & match any 4 mini prints for $16',
@@ -34,6 +39,7 @@ const CSS = `
 .deal-stickers { background: #F9B7C4; color: #4A0F1C; }
 .deal-mini-prints { background: #FFD648; color: #1D3F8F; }
 .deal-prints { background: #8FD6EE; color: #17324A; }
+.deal-cards { background: #17806A; color: #FFF4DC; }
 
 .deal-art { position: relative; flex: none; align-self: stretch; width: 560px; }
 .deal-art span { position: absolute; transform: rotate(var(--tilt)); transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1); }
@@ -70,6 +76,14 @@ const CSS = `
 .deal-kyoto { left: 224px; bottom: -50px; width: 140px; --tilt: -6deg; }
 .deal-planets { left: 346px; bottom: -54px; width: 140px; --tilt: 6deg; }
 
+.deal-cards { padding-right: 2rem; }
+.deal-cards .deal-art { width: 496px; }
+.deal-art span[class$='-card'] { width: 112px; }
+.deal-bunny-sunflower-card { left: 0; top: -16px; --tilt: -6deg; }
+.deal-heart-card { left: 128px; top: -10px; --tilt: 4deg; }
+.deal-dinomite-card { left: 256px; top: -16px; --tilt: -4deg; }
+.deal-corgi-balloons-card { left: 384px; top: -10px; --tilt: 6deg; }
+
 /* Tablets: the same pictures, smaller */
 @media (max-width: 1000px) {
   .deal-banner { gap: 1rem; padding-left: 1.5rem; }
@@ -79,6 +93,8 @@ const CSS = `
   .deal-stickers .deal-art { zoom: 0.62; }
   .deal-prints { padding-right: 1.5rem; }
   .deal-prints .deal-art { width: 350px; }
+  .deal-cards { padding-right: 1.5rem; }
+  .deal-cards .deal-art { width: 348px; }
 }
 /* Phones: words on top, pictures along the bottom */
 @media (max-width: 700px) {
@@ -91,6 +107,8 @@ const CSS = `
   .deal-stickers .deal-art { zoom: 0.47; height: 150px; margin-left: -318px; }
   .deal-prints { padding-right: 1.1rem; }
   .deal-prints .deal-art { width: 280px; margin-left: -140px; }
+  .deal-cards { padding-right: 1.1rem; }
+  .deal-cards .deal-art { width: 278px; margin-left: -139px; }
 }
 @media (max-width: 370px) {
   .deal-banner { padding: 1.1rem 0.5rem 0; }
@@ -101,6 +119,8 @@ const CSS = `
   .deal-stickers .deal-art { zoom: 0.39; }
   .deal-prints { padding-right: 0.5rem; }
   .deal-prints .deal-art { width: 235px; margin-left: -117px; }
+  .deal-cards { padding-right: 0.5rem; }
+  .deal-cards .deal-art { width: 234px; margin-left: -117px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .deal-art img { animation: none; }
