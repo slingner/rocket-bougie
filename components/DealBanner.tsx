@@ -1,5 +1,5 @@
-// The colorful deal strips at the top of the Stickers, Prints, Mini Prints and Greeting
-// Cards pages. The pictures show the deal: three stickers plus a free one, two prints of each
+// The colorful deal strips at the top of the Stickers, Sticker Packs, Prints, Mini Prints and Greeting
+// Cards pages. The pictures show the deal: three stickers plus a free one, the five in a pack, two prints of each
 // size, four mini prints, or four cards. They're cutouts of real products, saved in public/deals.
 
 const DEALS = {
@@ -7,6 +7,12 @@ const DEALS = {
     headline: 'Buy any 3 stickers, get one free',
     line: 'Mix and match freely. Discount applied automatically at checkout.',
     images: ['cali-bear', 'moon-rabbit', 'egg-tart', 'dancing-poppy'],
+  },
+  // Not a discount: packs always cost this, and singles are $4 each
+  'sticker-packs': {
+    headline: '5 stickers for $14',
+    line: 'That\u2019s $6 less than buying five singles.',
+    images: ['croissant', 'eclair', 'palmier', 'canele', 'cream-puff'],
   },
   prints: {
     headline: 'Any two 8x10 prints for $36',
@@ -39,6 +45,7 @@ const CSS = `
 .deal-stickers { background: #F9B7C4; color: #4A0F1C; }
 .deal-mini-prints { background: #FFD648; color: #1D3F8F; }
 .deal-prints { background: #8FD6EE; color: #17324A; }
+.deal-sticker-packs { background: #CDB4F0; color: #35184F; }
 .deal-cards { background: #17806A; color: #FFF4DC; }
 
 .deal-art { position: relative; flex: none; align-self: stretch; width: 560px; }
@@ -47,6 +54,8 @@ const CSS = `
 .deal-art span:nth-child(2) img { animation-delay: 0.1s; }
 .deal-art span:nth-child(3) img { animation-delay: 0.2s; }
 .deal-art span:nth-child(4) img { animation-delay: 0.45s; }
+.deal-sticker-packs .deal-art span:nth-child(4) img { animation-delay: 0.3s; }
+.deal-sticker-packs .deal-art span:nth-child(5) img { animation-delay: 0.4s; }
 @keyframes dealPop { from { transform: translateY(130%); } }
 @media (hover: hover) {
   .deal-art span:hover { transform: rotate(calc(var(--tilt) * -1)) translateY(-6px); }
@@ -67,6 +76,17 @@ const CSS = `
 .deal-happy-hedgehogs { left: 118px; top: 6px; width: 172px; --tilt: 4deg; }
 .deal-white-rabbit { left: 306px; top: -18px; width: 104px; --tilt: -5deg; }
 .deal-happy-moon { left: 426px; top: -14px; width: 104px; --tilt: 7deg; }
+
+/* The five stickers in the French Pastries pack, in one row like the single stickers */
+.deal-sticker-packs { clip-path: none; padding-right: 2rem; }
+.deal-sticker-packs .deal-art { display: flex; align-items: center; justify-content: space-between; width: 486px; }
+.deal-sticker-packs .deal-art span { position: static; zoom: 1; }
+.deal-sticker-packs .deal-art img { animation-name: dealStick; }
+.deal-croissant { width: 100px; --tilt: -4deg; }
+.deal-eclair { width: 70px; --tilt: 4deg; }
+.deal-palmier { width: 92px; --tilt: -4deg; }
+.deal-canele { width: 77px; --tilt: 4deg; }
+.deal-cream-puff { width: 78px; --tilt: -4deg; }
 
 /* An overlapping pair of each size, small then large, tucked below the bottom edge */
 .deal-prints { padding-right: 2rem; }
@@ -91,6 +111,8 @@ const CSS = `
   .deal-art span { zoom: 0.7; }
   .deal-stickers { padding-right: 1.5rem; }
   .deal-stickers .deal-art { zoom: 0.62; }
+  .deal-sticker-packs { padding-right: 1.5rem; }
+  .deal-sticker-packs .deal-art { zoom: 0.8; }
   .deal-prints { padding-right: 1.5rem; }
   .deal-prints .deal-art { width: 350px; }
   .deal-cards { padding-right: 1.5rem; }
@@ -105,6 +127,8 @@ const CSS = `
   .deal-art span { zoom: 0.56; }
   .deal-stickers { padding-right: 1.1rem; }
   .deal-stickers .deal-art { zoom: 0.47; height: 150px; margin-left: -318px; }
+  .deal-sticker-packs { height: 150px; padding-right: 1.1rem; }
+  .deal-sticker-packs .deal-art { zoom: 0.62; height: 125px; margin-left: -243px; }
   .deal-prints { padding-right: 1.1rem; }
   .deal-prints .deal-art { width: 280px; margin-left: -140px; }
   .deal-cards { padding-right: 1.1rem; }
@@ -117,6 +141,8 @@ const CSS = `
   .deal-art span { zoom: 0.47; }
   .deal-stickers { padding-right: 0.5rem; }
   .deal-stickers .deal-art { zoom: 0.39; }
+  .deal-sticker-packs { padding-right: 0.5rem; }
+  .deal-sticker-packs .deal-art { zoom: 0.52; }
   .deal-prints { padding-right: 0.5rem; }
   .deal-prints .deal-art { width: 235px; margin-left: -117px; }
   .deal-cards { padding-right: 0.5rem; }
