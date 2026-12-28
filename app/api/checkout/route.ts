@@ -1,7 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/server'
 import { stripe } from '@/lib/stripe'
-import { calculateRuleDiscounts } from '@/lib/discounts'
+import { calculateRuleDiscounts, dealTags } from '@/lib/discounts'
 import type { DiscountRule } from '@/lib/discounts'
 import { calculateShipping, FREE_SHIPPING_THRESHOLD } from '@/lib/shipping'
 import type { ShippingProfile } from '@/lib/shipping'
@@ -135,7 +135,7 @@ export async function POST(req: Request) {
       const variant = variants.find((v) => v.id === item.variantId)
       const product = variant?.products as unknown as { tags: string[] } | null
       return {
-        tags: product?.tags ?? [],
+        tags: dealTags(product?.tags ?? [], variant?.option1_value ? `${variant.option1_value} / ${variant.option2_value ?? ''}` : null),
         price: Number(variant?.price ?? 0),
         quantity: item.quantity,
       }
@@ -151,11 +151,12 @@ export async function POST(req: Request) {
     }, 0)
 
     if (totalVolumeCents > 0) {
+      const names = ruleDiscounts.map(rd => rd.name).join(' + ')
       const coupon = await stripe.coupons.create({
         amount_off: totalVolumeCents,
         currency: 'usd',
         duration: 'once',
-        name: ruleDiscounts.map(rd => rd.name).join(' + '),
+        name: names.length <= 40 ? names : 'Bundle deals', // Stripe allows 40 characters
       })
       volumeCouponId = coupon.id
     }

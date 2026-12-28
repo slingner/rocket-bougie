@@ -574,7 +574,7 @@ export default function DiscountsManager({
                   type="text"
                   value={ruleTag}
                   onChange={e => setRuleTag(e.target.value)}
-                  placeholder="mini-print, sticker, print…"
+                  placeholder="mini-print, sticker, 8x10-print…"
                   style={{ ...inputStyle, maxWidth: 280 }}
                 />
               </label>

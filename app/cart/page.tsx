@@ -6,7 +6,7 @@ import Link from 'next/link'
 import Nav from '@/components/Nav'
 import { useCart } from '@/lib/cart'
 import { validateDiscountCode, getActiveDiscountRules } from '@/lib/discount-actions'
-import { calculateRuleDiscounts, calculateDealNudges } from '@/lib/discounts'
+import { calculateRuleDiscounts, calculateDealNudges, dealTags } from '@/lib/discounts'
 import type { DiscountRule } from '@/lib/discounts'
 import { FREE_SHIPPING_THRESHOLD } from '@/lib/shipping'
 
@@ -36,7 +36,7 @@ export default function CartPage() {
   }, [])
 
   const cartItemsForDiscount = items.map(i => ({
-    tags: i.tags ?? [],
+    tags: dealTags(i.tags ?? [], i.variantTitle),
     price: i.price,
     quantity: i.quantity,
   }))
