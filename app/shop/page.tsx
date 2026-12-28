@@ -7,7 +7,7 @@ import StickerClubPromo from '@/components/StickerClubPromo'
 import { STICKER_CLUB_ENABLED } from '@/lib/features'
 import ShopControls from '@/components/ShopControls'
 import { getActiveDiscountRules } from '@/lib/discount-actions'
-import { printDealsActive } from '@/lib/discounts'
+import { advertisedDealsActive } from '@/lib/discounts'
 import { getShopCollections, getShopProducts, getShopSection } from '@/lib/shop-products'
 
 const typeTagMap: Record<string, string[]> = {
@@ -121,7 +121,10 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
     sort: activeSort,
   }, 1)
   const showCardSidebar = activeType === 'cards'
-  const showPrintDeals = activeType === 'prints' && printDealsActive(await getActiveDiscountRules())
+  const deal =
+    activeType === 'stickers' || activeType === 'mini-prints' ? activeType
+    : (activeType === 'prints' || activeType === 'cards') && advertisedDealsActive(activeType, await getActiveDiscountRules()) ? activeType
+    : null
 
   const activeCollectionMeta = activeCollection ? (collectionMetaMap[activeCollection] ?? null) : null
   const typeTitleMap: Record<string, string> = {
@@ -173,7 +176,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
         <ShopControls activeType={activeType} activeSort={activeSort} activeCollection={activeCollection} />
 
         {/* Deal banners */}
-        {(activeType === 'stickers' || activeType === 'mini-prints' || showPrintDeals) && <DealBanner deal={activeType} />}
+        {deal && <DealBanner deal={deal} />}
 
         {/* Content — sidebar + grid */}
         <div className={showCardSidebar ? 'shop-grid-with-sidebar' : undefined} style={{

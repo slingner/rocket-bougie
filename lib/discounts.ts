@@ -39,11 +39,17 @@ export function dealTags(tags: string[], variantTitle: string | null): string[] 
   return tags.includes('print') && size && !framed ? [...tags, `${size}-print`] : tags
 }
 
-// The Prints page advertises these prices, so it shows its strip only while both are running.
-export function printDealsActive(rules: DiscountRule[]): boolean {
-  return [['8x10-print', 36], ['11x14-print', 55]].every(([tag, price]) =>
+// The deals advertised on the Prints and Greeting Cards pages, as [tag, quantity, price]. Each
+// page shows its strip only while its deals are running at these prices.
+const ADVERTISED_DEALS: Record<string, [string, number, number][]> = {
+  prints: [['8x10-print', 2, 36], ['11x14-print', 2, 55]],
+  cards: [['greeting-card', 4, 20]],
+}
+
+export function advertisedDealsActive(page: 'prints' | 'cards', rules: DiscountRule[]): boolean {
+  return ADVERTISED_DEALS[page].every(([tag, qty, price]) =>
     rules.some(r => r.active && r.type === 'bundle_price' && r.applies_to_tag === tag
-      && r.bundle_qty === 2 && Number(r.bundle_price) === price)
+      && r.bundle_qty === qty && Number(r.bundle_price) === price)
   )
 }
 
