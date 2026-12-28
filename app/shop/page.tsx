@@ -2,6 +2,7 @@ import Link from 'next/link'
 import Nav from '@/components/Nav'
 import ProductGrid from '@/components/ProductGrid'
 import ProductCard from '@/components/ProductCard'
+import DealBanner from '@/components/DealBanner'
 import StickerClubPromo from '@/components/StickerClubPromo'
 import { STICKER_CLUB_ENABLED } from '@/lib/features'
 import ShopControls from '@/components/ShopControls'
@@ -169,47 +170,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
         <ShopControls activeType={activeType} activeSort={activeSort} activeCollection={activeCollection} />
 
         {/* Deal banners */}
-        {activeType === 'stickers' && (
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', alignItems: 'center', gap: '2rem', background: 'var(--muted)', borderRadius: '1rem', padding: '1.5rem 2rem', marginBottom: '2.5rem', borderLeft: '3px solid var(--accent)' }}>
-            <div>
-              <p style={{ fontFamily: 'var(--font-serif)', fontSize: 'clamp(1.1rem, 2.5vw, 1.4rem)', fontWeight: 400, letterSpacing: '-0.02em', margin: '0 0 0.3rem', lineHeight: 1.2 }}>
-                Buy any 3 stickers, get one free
-              </p>
-              <p style={{ fontSize: '0.825rem', opacity: 0.5, margin: 0, lineHeight: 1.5 }}>
-                Mix and match freely. Discount applied automatically at checkout.
-              </p>
-            </div>
-            <div style={{ textAlign: 'right', flexShrink: 0 }}>
-              <p style={{ fontFamily: 'var(--font-serif)', fontSize: 'clamp(1.75rem, 4vw, 2.5rem)', fontWeight: 400, color: 'var(--accent)', margin: 0, letterSpacing: '-0.03em', lineHeight: 1, filter: 'brightness(0.78)' }}>
-                1 free
-              </p>
-              <p style={{ fontSize: '0.7rem', letterSpacing: '0.1em', textTransform: 'uppercase', opacity: 0.4, margin: '0.2rem 0 0', fontWeight: 600 }}>
-                with any 3
-              </p>
-            </div>
-          </div>
-        )}
-
-        {activeType === 'mini-prints' && (
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', alignItems: 'center', gap: '2rem', background: 'var(--muted)', borderRadius: '1rem', padding: '1.5rem 2rem', marginBottom: '2.5rem', borderLeft: '3px solid var(--accent)' }}>
-            <div>
-              <p style={{ fontFamily: 'var(--font-serif)', fontSize: 'clamp(1.1rem, 2.5vw, 1.4rem)', fontWeight: 400, letterSpacing: '-0.02em', margin: '0 0 0.3rem', lineHeight: 1.2 }}>
-                Mix &amp; match any 4 mini prints
-              </p>
-              <p style={{ fontSize: '0.825rem', opacity: 0.5, margin: 0, lineHeight: 1.5 }}>
-                Discount applied automatically at checkout, no code needed.
-              </p>
-            </div>
-            <div style={{ textAlign: 'right', flexShrink: 0 }}>
-              <p style={{ fontFamily: 'var(--font-serif)', fontSize: 'clamp(1.75rem, 4vw, 2.5rem)', fontWeight: 400, color: 'var(--accent)', margin: 0, letterSpacing: '-0.03em', lineHeight: 1, filter: 'brightness(0.78)' }}>
-                $16
-              </p>
-              <p style={{ fontSize: '0.7rem', letterSpacing: '0.1em', textTransform: 'uppercase', opacity: 0.4, margin: '0.2rem 0 0', fontWeight: 600 }}>
-                for any 4
-              </p>
-            </div>
-          </div>
-        )}
+        {(activeType === 'stickers' || activeType === 'mini-prints') && <DealBanner deal={activeType} />}
 
         {/* Content — sidebar + grid */}
         <div className={showCardSidebar ? 'shop-grid-with-sidebar' : undefined} style={{
