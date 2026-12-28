@@ -62,15 +62,13 @@ const CSS = `
 .deal-white-rabbit { left: 306px; top: -18px; width: 104px; --tilt: -5deg; }
 .deal-happy-moon { left: 426px; top: -14px; width: 104px; --tilt: 7deg; }
 
-/* Two small and two large, at their true sizes, standing on the bottom of the strip */
+/* An overlapping pair of each size, small then large, tucked below the bottom edge */
 .deal-prints { padding-right: 2rem; }
-.deal-prints .deal-art { display: flex; align-items: flex-end; gap: 14px; width: auto; }
-.deal-prints .deal-art span { position: static; zoom: 1; --tilt: 0deg; }
-.deal-prints .deal-art img { animation-name: dealRise; }
-@keyframes dealRise { from { transform: translateY(105%); } }
-.deal-baked-goods, .deal-trees { width: 77px; }
-.deal-kyoto, .deal-planets { width: 106px; }
-.deal-art .deal-kyoto { margin-left: 26px; }
+.deal-prints .deal-art { width: 500px; }
+.deal-baked-goods { left: 0; bottom: -20px; width: 104px; --tilt: -7deg; }
+.deal-trees { left: 86px; bottom: -24px; width: 104px; --tilt: 5deg; }
+.deal-kyoto { left: 224px; bottom: -50px; width: 140px; --tilt: -6deg; }
+.deal-planets { left: 346px; bottom: -54px; width: 140px; --tilt: 6deg; }
 
 /* Tablets: the same pictures, smaller */
 @media (max-width: 1000px) {
@@ -80,7 +78,7 @@ const CSS = `
   .deal-stickers { padding-right: 1.5rem; }
   .deal-stickers .deal-art { zoom: 0.62; }
   .deal-prints { padding-right: 1.5rem; }
-  .deal-prints .deal-art { zoom: 0.72; }
+  .deal-prints .deal-art { width: 350px; }
 }
 /* Phones: words on top, pictures along the bottom */
 @media (max-width: 700px) {
@@ -92,7 +90,7 @@ const CSS = `
   .deal-stickers { padding-right: 1.1rem; }
   .deal-stickers .deal-art { zoom: 0.47; height: 150px; margin-left: -318px; }
   .deal-prints { padding-right: 1.1rem; }
-  .deal-prints .deal-art { zoom: 0.5; left: 0; right: 0; justify-content: center; margin-left: 0; }
+  .deal-prints .deal-art { width: 280px; margin-left: -140px; }
 }
 @media (max-width: 370px) {
   .deal-banner { padding: 1.1rem 0.5rem 0; }
@@ -101,6 +99,8 @@ const CSS = `
   .deal-art span { zoom: 0.47; }
   .deal-stickers { padding-right: 0.5rem; }
   .deal-stickers .deal-art { zoom: 0.39; }
+  .deal-prints { padding-right: 0.5rem; }
+  .deal-prints .deal-art { width: 235px; margin-left: -117px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .deal-art img { animation: none; }
