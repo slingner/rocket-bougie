@@ -122,7 +122,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
   }, 1)
   const showCardSidebar = activeType === 'cards'
   const deal =
-    activeType === 'stickers' || activeType === 'mini-prints' ? activeType
+    activeType === 'stickers' || activeType === 'sticker-packs' || activeType === 'mini-prints' ? activeType
     : (activeType === 'prints' || activeType === 'cards') && advertisedDealsActive(activeType, await getActiveDiscountRules()) ? activeType
     : null
 
