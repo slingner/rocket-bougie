@@ -2,7 +2,6 @@ import { redirect } from 'next/navigation'
 import { createAdminClient } from '@/lib/supabase/server'
 import { getAllTypes, getAllTags, createBlankProduct } from '../actions'
 import ProductFilters from './ProductFilters'
-import FaireSyncQueue from './FaireSyncQueue'
 import ProductSearch from './ProductSearch'
 import Pagination from './Pagination'
 import ProductTable from './ProductTable'
@@ -25,9 +24,9 @@ export default async function ProductsPage({
   let query = supabase
     .from('products')
     .select(`
-      id, title, product_type, hidden, handle, tags, faire_product_id,
+      id, title, product_type, hidden, handle, tags,
       product_variants ( price ),
-      product_images!product_images_product_id_fkey ( url, position, synced_to_faire )
+      product_images!product_images_product_id_fkey ( url, position )
     `)
 
   if (params.hidden === 'yes') query = query.eq('hidden', true)
@@ -52,34 +51,6 @@ export default async function ProductsPage({
   const totalPages = Math.ceil(sorted.length / PAGE_SIZE)
   const page = Math.min(Math.max(1, Number(params.page) || 1), Math.max(1, totalPages))
   const pageProducts = sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
-
-  // Global Faire sync queue — all products across all pages, not just current
-  const { data: unsyncedImgRows } = await supabase
-    .from('product_images')
-    .select('product_id')
-    .eq('synced_to_faire', false)
-
-  const unsyncedByProduct = (unsyncedImgRows ?? []).reduce((acc, img) => {
-    acc[img.product_id] = (acc[img.product_id] ?? 0) + 1
-    return acc
-  }, {} as Record<string, number>)
-
-  const queueProductIds = Object.keys(unsyncedByProduct)
-
-  let syncQueue: { id: string; title: string; unsyncedCount: number }[] = []
-  if (queueProductIds.length > 0) {
-    const { data: queueProducts } = await supabase
-      .from('products')
-      .select('id, title')
-      .in('id', queueProductIds)
-      .not('faire_product_id', 'is', null)
-      .order('title')
-    syncQueue = (queueProducts ?? []).map(p => ({
-      id: p.id,
-      title: p.title,
-      unsyncedCount: unsyncedByProduct[p.id] ?? 0,
-    }))
-  }
 
   // Fetch all types/tags across all products (not just current page) for filter dropdowns
   const [allTypes, allTags] = await Promise.all([getAllTypes(), getAllTags()])
@@ -110,7 +81,6 @@ export default async function ProductsPage({
           </span>
         </h1>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <FaireSyncQueue products={syncQueue} />
           <form action={async () => {
             'use server'
             const id = await createBlankProduct()

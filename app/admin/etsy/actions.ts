@@ -10,9 +10,9 @@ import {
   uploadListingVideo, MAX_IMAGES,
 } from '@/lib/etsy'
 import {
-  buildEtsyInventory, cleanEtsyTitle, etsyDescriptionToHtml, etsyPriceToDecimal, inventoryWithSitePrices, matchVariants,
+  buildEtsyInventory, cleanEtsyTitle, etsyPriceToDecimal, inventoryWithSitePrices, matchVariants,
 } from '@/lib/etsy-utils'
-import type { EtsyListing, EtsyProcessingProfile, EtsyReturnPolicy, EtsyShippingProfile, SiteVariant } from '@/lib/etsy-utils'
+import type { EtsyProcessingProfile, EtsyReturnPolicy, EtsyShippingProfile, SiteVariant } from '@/lib/etsy-utils'
 import {
   previewStock, sendStockToEtsy, startStockSync, stopStockSync, syncStock, SITE_VARIANT_COLUMNS,
 } from '@/lib/etsy-stock'
@@ -20,14 +20,13 @@ import type { StockPreview } from '@/lib/etsy-stock'
 import { previewPhotos, setPhotoSync, syncPhotos } from '@/lib/etsy-photos'
 import type { PhotoPreview } from '@/lib/etsy-photos'
 import { generateEtsyTagsAndMaterials } from '@/lib/etsy-seo'
-import { decodeEntities, stripHtml } from '@/lib/formatting'
+import { decodeEntities, stripHtml, textToHtml } from '@/lib/formatting'
+import { importProduct } from '@/lib/import-product'
 import { revalidateStorefront } from '@/lib/revalidate'
+import type { SyncField } from '@/components/admin/marketplace/ListingManager'
 
 /** `warning` means the main step worked but something smaller didn't. */
 type Result<T = object> = ({ ok: true; warning?: string } & T) | { ok: false; error: string }
-
-/** The parts of a listing that can be copied between this site and Etsy. */
-export type SyncField = 'title' | 'description' | 'prices'
 
 // Etsy category for each product type (checked against the live API, 2026-03-25)
 const TAXONOMY_BY_TYPE: Record<string, number> = {
@@ -60,37 +59,6 @@ async function getLinkedProduct(productId: string) {
   return { ...data, listingId: data.etsy_listing_id as string, variants: data.product_variants as SiteVariant[] }
 }
 
-/** Copy a listing's photos into our own storage, since the site can only show images from there. */
-async function copyImages(productId: string, listing: EtsyListing): Promise<number> {
-  const db = createAdminClient()
-  const images = [...(listing.images ?? [])].sort((a, b) => a.rank - b.rank)
-
-  const copies = await Promise.allSettled(images.map(async (image, i) => {
-    const resp = await fetch(image.url_fullxfull)
-    if (!resp.ok) throw new Error(`Photo download failed (${resp.status})`)
-    const file = await resp.blob()
-    const path = `products/${productId}/etsy-${i + 1}.${file.type.split('/')[1] || 'jpg'}`
-    const { error } = await db.storage.from('product-images').upload(path, file, {
-      contentType: file.type,
-      cacheControl: '31536000',
-    })
-    if (error) throw new Error(error.message)
-    return {
-      product_id: productId,
-      url: db.storage.from('product-images').getPublicUrl(path).data.publicUrl,
-      position: i + 1,
-      alt_text: image.alt_text || decodeEntities(listing.title),
-    }
-  }))
-
-  const rows = copies.flatMap(copy => (copy.status === 'fulfilled' ? [copy.value] : []))
-  if (rows.length > 0) {
-    const { error } = await db.from('product_images').insert(rows)
-    if (error) return images.length
-  }
-  return images.length - rows.length
-}
-
 /** Import an Etsy listing as a new product. It starts hidden so it can be checked first. */
 export async function importEtsyListing(listingId: string): Promise<Result> {
   await requireAdmin()
@@ -102,29 +70,11 @@ export async function importEtsyListing(listingId: string): Promise<Result> {
     const [listing, inventory] = await Promise.all([getListing(listingId), getListingInventory(listingId)])
     const title = decodeEntities(listing.title)
 
-    const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 80).replace(/^-|-$/g, '')
-    const { data: sameHandle } = await db.from('products').select('id').eq('handle', slug).limit(1)
-    const handle = !slug || sameHandle?.length ? `${slug || 'etsy'}-${listingId}` : slug
-
-    const { data: product, error: productError } = await db
-      .from('products')
-      .insert({
-        handle,
-        title,
-        description: etsyDescriptionToHtml(listing.description),
-        hidden: true,
-        etsy_listing_id: listingId,
-      })
-      .select('id')
-      .single()
-    if (productError) return { ok: false, error: productError.message }
-
     const rows = (inventory?.products ?? []).map(({ sku, property_values, offerings }) => {
       const options = property_values.map(p => [decodeEntities(p.property_name), decodeEntities(p.values.join(', '))])
       const [option1 = ['Title', 'Default Title'], option2 = [null, null], option3 = [null, null]] = options
       const offering = offerings[0]
       return {
-        product_id: product.id,
         sku: sku || null,
         option1_name: option1[0], option1_value: option1[1],
         option2_name: option2[0], option2_value: option2[1],
@@ -134,22 +84,25 @@ export async function importEtsyListing(listingId: string): Promise<Result> {
         inventory_policy: 'deny',
       }
     })
-    const { error: variantError } = await db.from('product_variants').insert(rows.length > 0 ? rows : {
-      product_id: product.id,
-      option1_name: 'Title',
-      option1_value: 'Default Title',
-      price: etsyPriceToDecimal(listing.price),
+    const result = await importProduct({
+      title,
+      description: textToHtml(listing.description),
+      link: { etsy_listing_id: listingId },
+      source: 'etsy',
+      sourceId: listingId,
+      variants: rows.length > 0 ? rows : [{
+        option1_name: 'Title',
+        option1_value: 'Default Title',
+        price: etsyPriceToDecimal(listing.price),
+      }],
+      photos: [...(listing.images ?? [])].sort((a, b) => a.rank - b.rank)
+        .map(image => ({ url: image.url_fullxfull, alt_text: image.alt_text })),
     })
-    if (variantError) {
-      // Without variants the product can't be sold, so don't leave half of it behind
-      await db.from('products').delete().eq('id', product.id)
-      return { ok: false, error: variantError.message }
+    if (result.ok) {
+      revalidatePath('/admin/products')
+      revalidatePath('/admin/etsy')
     }
-
-    const failedImages = await copyImages(product.id, listing)
-    revalidatePath('/admin/products')
-    revalidatePath('/admin/etsy')
-    return { ok: true, warning: failedImages ? `${failedImages} photo(s) could not be copied` : undefined }
+    return result
   } catch (err) {
     return { ok: false, error: messageFrom(err) }
   }
@@ -217,7 +170,7 @@ export async function pullFromEtsy(productId: string, fields: SyncField[]): Prom
 
     const { error } = await db.from('products').update({
       ...(fields.includes('title') && { title: decodeEntities(listing.title) }),
-      ...(fields.includes('description') && { description: etsyDescriptionToHtml(listing.description) }),
+      ...(fields.includes('description') && { description: textToHtml(listing.description) }),
       updated_at,
     }).eq('id', productId)
     if (error) return { ok: false, error: error.message }

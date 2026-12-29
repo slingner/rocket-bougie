@@ -4,11 +4,12 @@ import { getStockSyncTimes, getUnmatchedSales } from '@/lib/etsy-stock'
 import { etsyPriceToDecimal } from '@/lib/etsy-utils'
 import { decodeEntities } from '@/lib/formatting'
 import { createAdminClient } from '@/lib/supabase/server'
-import EtsyManager from './EtsyManager'
+import ListingManager from '@/components/admin/marketplace/ListingManager'
+import UnlinkedProducts from '@/components/admin/marketplace/UnlinkedProducts'
+import type { ListingRow, LocalProduct, Marketplace } from '@/components/admin/marketplace/ListingManager'
+import { importEtsyListing, linkProductToEtsyListing, pullFromEtsy, syncProductToEtsy } from './actions'
 import EtsyPhotoSync from './EtsyPhotoSync'
 import EtsyStockSync from './EtsyStockSync'
-import UnlinkedProducts from './UnlinkedProducts'
-import type { ListingRow, LocalProduct } from './EtsyManager'
 
 export const metadata = { title: 'Etsy | Admin' }
 
@@ -104,6 +105,21 @@ export default async function EtsyPage({
     else unlinkedProducts.push({ id, title, hidden })
   }
 
+  const etsy: Marketplace = {
+    name: 'Etsy',
+    color: '#F1641E',
+    priceLabel: 'Price',
+    pricesLabel: 'Prices',
+    linkEffects: [
+      ...(syncTimes.started ? ['Its stock counts here will replace the ones on this Etsy listing.'] : []),
+      ...(photoSyncOn ? ['Photos this listing is missing will be copied from here to Etsy.'] : []),
+    ],
+    importListing: importEtsyListing,
+    linkProduct: linkProductToEtsyListing,
+    push: syncProductToEtsy,
+    pull: pullFromEtsy,
+  }
+
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: '1rem', marginBottom: '1.5rem' }}>
@@ -153,10 +169,10 @@ export default async function EtsyPage({
       />
 
       {!fetchError && (
-        <EtsyManager listings={rows} linkedMap={linkedMap} unlinkedProducts={unlinkedProducts} stockSyncOn={!!syncTimes.started} photoSyncOn={photoSyncOn} />
+        <ListingManager marketplace={etsy} listings={rows} linkedMap={linkedMap} unlinkedProducts={unlinkedProducts} />
       )}
 
-      <UnlinkedProducts products={unlinkedProducts} />
+      <UnlinkedProducts marketplace="Etsy" draftButton="Publish to Etsy" products={unlinkedProducts} />
     </div>
   )
 }

@@ -3,10 +3,11 @@ import Link from 'next/link'
 import { createAdminClient } from '@/lib/supabase/server'
 import { getAllTags, getAllTypes } from '../../actions'
 import ProductForm from '../ProductForm'
-import FaireSyncButton from '../FaireSyncButton'
+import FaireDraftButton from '../FaireDraftButton'
 import DeleteProductButton from '../DeleteProductButton'
 import EtsyPublishButton from '../EtsyPublishButton'
 import { isEtsyConnected } from '@/lib/etsy'
+import { isFaireConnected } from '@/lib/faire'
 
 export const metadata = { title: 'Edit Product | Admin' }
 
@@ -73,7 +74,9 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
         >
           View on shop ↗
         </Link>
-        <FaireSyncButton productId={product.id} linked={!!product.faire_product_id} imageCount={images?.length ?? 0} />
+        {isFaireConnected() && (
+          <FaireDraftButton productId={product.id} linked={!!product.faire_product_id} hasPhotos={!!images?.length} />
+        )}
         {etsyConnected && (
           <EtsyPublishButton productId={product.id} listingId={product.etsy_listing_id} />
         )}

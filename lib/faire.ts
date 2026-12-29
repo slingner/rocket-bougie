@@ -1,7 +1,13 @@
 // Faire API client
 // Uses OAuth tokens — requires X-FAIRE-APP-CREDENTIALS + X-FAIRE-OAUTH-ACCESS-TOKEN headers
+// Checked against Faire's API definition (Dec 2026), exported from https://developers.faire.com/docs
 
 const BASE_URL = 'https://www.faire.com/external-api/v2'
+
+export function isFaireConnected(): boolean {
+  const { FAIRE_APPLICATION_ID, FAIRE_APPLICATION_SECRET, FAIRE_ACCESS_TOKEN } = process.env
+  return !!(FAIRE_APPLICATION_ID && FAIRE_APPLICATION_SECRET && FAIRE_ACCESS_TOKEN)
+}
 
 function faireHeaders() {
   const appId = process.env.FAIRE_APPLICATION_ID!
@@ -36,11 +42,22 @@ export type FaireImage = {
   tags?: string[]
 }
 
+type FaireMoney = { amount_minor: number; currency: string }
+
+/** A variant has one of these for each country or region it's sold in. */
+export type FairePrice = {
+  geo_constraint: { country?: string; country_group?: string }
+  wholesale_price?: FaireMoney
+  retail_price?: FaireMoney
+}
+
 export type FaireVariant = {
   id: string
-  sku: string
-  available_quantity: number
-  options: { name: string; value: string }[]
+  sku?: string
+  lifecycle_state?: FaireProduct['lifecycle_state']
+  available_quantity?: number
+  options?: { name: string; value: string }[]
+  prices?: FairePrice[]
 }
 
 export type FaireProduct = {
@@ -117,11 +134,7 @@ export type FaireProductCreatePayload = {
     sku: string
     available_quantity: number
     options: { name: string; value: string }[]
-    prices: Array<{
-      geo_constraint: { country?: string; country_group?: string }
-      wholesale_price: { amount_minor: number; currency: string }
-      retail_price?: { amount_minor: number; currency: string }
-    }>
+    prices: FairePrice[]
   }>
   images?: { url: string }[]
 }
@@ -133,30 +146,57 @@ export async function createFaireProduct(payload: FaireProductCreatePayload): Pr
   })
 }
 
-// ---- Inventory updates -------------------------------------------
+// ---- Prices and stock --------------------------------------------
 
-export async function updateFaireInventoryBySkus(
-  updates: Record<string, number>
-) {
-  return faireRequest('/product-inventory/by-skus', {
-    method: 'PATCH',
-    body: JSON.stringify({
-      inventories: Object.entries(updates).map(([sku, available_quantity]) => ({
-        sku, available_quantity,
-      })),
-    }),
-  })
+// Updates are sent this many variants at a time
+const BATCH = 50
+
+function batches<T>(items: T[]): T[][] {
+  return Array.from({ length: Math.ceil(items.length / BATCH) }, (_, i) => items.slice(i * BATCH, (i + 1) * BATCH))
 }
 
-export async function updateFaireInventoryByVariantIds(
-  updates: Record<string, number>
-) {
-  return faireRequest('/product-inventory/by-product-variant-ids', {
-    method: 'PATCH',
-    body: JSON.stringify({
-      inventories: Object.entries(updates).map(([product_variant_id, available_quantity]) => ({
-        product_variant_id, available_quantity,
-      })),
-    }),
-  })
+/** Faire applies what it can and lists the rest here, by variant ID. */
+type BulkErrors = Record<string, { error_code: string; message?: string }>
+
+/** Set prices by variant ID. Returns the IDs of variants Faire didn't update. */
+export async function updateFairePrices(updates: { product_variant_id: string; prices: FairePrice[] }[]): Promise<string[]> {
+  const failed: string[] = []
+  for (const prices of batches(updates)) {
+    const { bulk_validation_errors } = await faireRequest('/product-prices/by-product-variant-ids', {
+      method: 'PATCH',
+      body: JSON.stringify({ prices, accept_partial_success: true }),
+    }) as { bulk_validation_errors?: BulkErrors }
+    failed.push(...Object.keys(bulk_validation_errors ?? {}))
+  }
+  return failed
+}
+
+/** The units on hand for each variant ID, or null where Faire isn't counting. */
+export async function getFaireStock(variantIds: string[]): Promise<Map<string, number | null>> {
+  const stock = new Map<string, number | null>()
+  for (const ids of batches(variantIds)) {
+    const { inventories } = await faireRequest(
+      `/product-inventory/by-product-variant-ids?ids=${ids.map(encodeURIComponent).join(',')}`,
+    ) as { inventories?: Record<string, { on_hand_quantity?: { type?: 'QUANTITY' | 'UNTRACKED'; quantity?: number } }> }
+    for (const [id, { on_hand_quantity }] of Object.entries(inventories ?? {})) {
+      stock.set(id, on_hand_quantity?.type === 'UNTRACKED' ? null : on_hand_quantity?.quantity ?? null)
+    }
+  }
+  return stock
+}
+
+/**
+ * Set the units on hand by variant ID. Faire takes its own unshipped orders off this number to get
+ * what's available. Returns the IDs of variants Faire didn't update.
+ */
+export async function updateFaireStock(updates: { product_variant_id: string; on_hand_quantity: number }[]): Promise<string[]> {
+  const failed: string[] = []
+  for (const inventories of batches(updates)) {
+    const { bulk_validation_errors } = await faireRequest('/product-inventory/by-product-variant-ids', {
+      method: 'PATCH',
+      body: JSON.stringify({ inventories, accept_partial_success: true }),
+    }) as { bulk_validation_errors?: BulkErrors }
+    failed.push(...Object.keys(bulk_validation_errors ?? {}))
+  }
+  return failed
 }

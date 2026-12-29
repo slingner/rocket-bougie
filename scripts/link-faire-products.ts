@@ -63,7 +63,7 @@ async function main() {
     for (const dbVariant of dbVariants ?? []) {
       // Try to match by option value
       const faireVariant = faireProduct.variants.find((v) =>
-        v.options.some(
+        v.options?.some(
           (o) =>
             normalize(o.value) === normalize(dbVariant.option1_value ?? '') ||
             normalize(o.value) === normalize(dbVariant.option2_value ?? '')

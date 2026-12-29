@@ -1,6 +1,6 @@
 import Link from 'next/link'
 
-// Shared by the stock and photo sync boxes
+// Shared by the sync boxes on the Etsy and Faire admin pages
 
 export function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (
