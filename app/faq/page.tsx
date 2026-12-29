@@ -32,11 +32,11 @@ const sections: FaqSection[] = [
     items: [
       {
         q: 'How long will it take to get my order?',
-        a: 'Shipping times vary based on the destination and shipping method. Most domestic (US) orders will take 5–7 business days to arrive. Overseas deliveries can take 7 days or more. Please note that delivery times do not include processing time for us to put your order together.',
+        a: 'Shipping times vary based on the destination and shipping method. Most orders will take 5–7 business days to arrive. Please note that delivery times do not include processing time for us to put your order together.',
       },
       {
         q: 'Do you ship overseas?',
-        a: 'Yes, we ship all over the world! Shipping costs will apply and be added at checkout. Please note that you are responsible for any import fees at customs when orders arrive at your country.',
+        a: 'Not right now. We currently ship within the United States only.',
       },
       {
         q: 'Can I pick up my order in person?',

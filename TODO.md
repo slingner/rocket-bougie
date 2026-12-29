@@ -229,6 +229,7 @@
 - [x] Admin thumbnails, order pages, emails and share images use small versions instead of the originals (`lib/image-url.ts`)
 - [x] Newsletter photo picker finds photos again (its query was ambiguous, so it always came back empty), and photos in newsletters link to small versions
 - [x] Product cards and footer links no longer load their pages ahead of a click
+- [x] Shipping page and FAQ say we ship within the U.S. only, matching checkout
 
 ### To do / decide
 - [x] Apply `supabase/migrations/20261211000000_shipping_profiles_read_only.sql` to the live database

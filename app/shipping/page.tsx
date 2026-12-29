@@ -19,7 +19,7 @@ export default function ShippingPage() {
           Shipping Policy
         </h1>
         <p style={{ opacity: 0.45, fontSize: '0.875rem', margin: '0 0 3rem' }}>
-          Last updated: February 2026
+          Last updated: December 2026
         </p>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '2.5rem', lineHeight: 1.75, fontSize: '0.95rem' }}>
@@ -27,26 +27,17 @@ export default function ShippingPage() {
           <section>
             <h2 style={h2}>Shipping times</h2>
             <p style={p}>
-              Most domestic US orders arrive within <strong>5–7 business days</strong> via USPS First
+              Most orders arrive within <strong>5–7 business days</strong> via USPS First
               Class Mail. Processing time — packing and preparing your order — is not included in
               that estimate, so please allow a couple of extra days after you receive your shipping
               confirmation.
             </p>
-            <p style={p}>
-              International deliveries typically take <strong>7 or more business days</strong> after
-              dispatch, depending on destination and customs processing.
-            </p>
           </section>
 
           <section>
-            <h2 style={h2}>International shipping</h2>
+            <h2 style={h2}>Where we ship</h2>
             <p style={p}>
-              We ship worldwide. Shipping costs are calculated at checkout based on your destination.
-            </p>
-            <p style={p}>
-              International customers are responsible for any import duties, customs fees, or taxes
-              that apply when your order arrives in your country. These charges are set by your local
-              customs authority and are outside our control.
+              We currently ship within the United States only.
             </p>
           </section>
 
