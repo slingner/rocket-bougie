@@ -190,6 +190,7 @@
 - [x] Seven products with the wrong address renamed (`20261222000000_fix_product_addresses.sql`, already run)
 - [ ] Add lunar holiday dates after 2040 (`LUNAR_DATES` in `lib/seasonal-calendar.ts`)
 - [x] Reviews and Our Story at the bottom of the homepage redesigned to match the illustrated banners (pictures in `public/homepage/`)
+- [x] Reviews made smaller and simpler: speech bubbles on the plain page background, no sticker characters
 - [x] "Shop by collection" button over the homepage banner when it hides everything below it (`components/ScrollHint.tsx`)
 - [x] Colorful deal strips on the Stickers, Sticker Packs, Prints, Mini Prints and Greeting Cards pages, with cutouts of real products (`components/DealBanner.tsx`, pictures in `public/deals`)
 - [x] Volume deals can target one size of unframed print with a tag like `8x10-print`; the Prints and Greeting Cards strips show only while their deals are on

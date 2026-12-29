@@ -1,46 +1,39 @@
 import { createAdminClient } from '@/lib/supabase/server'
 import TestimonialsGrid, { type Review } from './TestimonialsGrid'
 
-// Flat color, big type and sticker characters, to match the illustrated banners at the top
-// of the homepage.
+// Small speech bubbles on the plain page background, with the same heading size as the
+// other homepage sections.
 const CSS = `
-.testimonials { background: #8FD6EE; color: #17324A; padding: clamp(2rem, 3vw, 2.75rem) 0; overflow: hidden; }
+.testimonials { padding: clamp(2rem, 4vw, 3rem) 0; overflow: hidden; }
 .testimonials-inner { max-width: 1448px; margin: 0 auto; padding: 0 1.5rem; }
-.testimonials h2 {
-  font-weight: 400; font-size: clamp(2.25rem, 3.6vw, 3rem); line-height: 1; letter-spacing: -0.025em;
-  margin: 0; text-align: center; text-wrap: balance;
+.testimonials h2 { font-weight: 400; font-size: clamp(1.5rem, 3vw, 2rem); letter-spacing: -0.02em; margin: 0 0 1.25rem; }
+.testimonials-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.5rem 1.25rem; }
+.testimonial { display: flex; flex-direction: column; }
+.testimonial-bubble {
+  position: relative; flex: 1; margin: 0; padding: 1rem 1.25rem 1.125rem; border-radius: 1.25rem;
+  background: #CDEBF5; color: #17324A;
+  font-family: var(--font-serif), Georgia, serif; font-size: 1.2rem; line-height: 1.25; letter-spacing: -0.01em;
+  text-wrap: pretty; overflow-wrap: anywhere;
 }
-/* The space on top is for the characters */
-.testimonials-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.25rem; padding-top: 10.5rem; }
-.testimonial { position: relative; display: flex; }
-.testimonial-card {
-  position: relative; flex: 1; display: flex; flex-direction: column; border-radius: 1.25rem;
-  padding: 1.25rem 1.25rem 1.125rem; background: #FFF8E8;
+/* The bubble's tail, pointing down at the name */
+.testimonial-bubble::after {
+  content: ''; position: absolute; top: calc(100% - 1px); left: 1.5rem; width: 1.125rem; height: 0.875rem;
+  background: inherit; clip-path: polygon(0 0, 100% 0, 0 100%);
 }
-.testimonial-stars { font-size: 0.95rem; line-height: 1; letter-spacing: 0.12em; }
-.testimonial-card p {
-  flex: 1; font-family: var(--font-serif), Georgia, serif; font-size: 1.3rem; line-height: 1.2; letter-spacing: -0.01em;
-  margin: 0.75rem 0 1rem; text-wrap: pretty; overflow-wrap: anywhere;
-}
-.testimonial-name { font-size: 0.875rem; font-weight: 600; }
-
-/* Behind the card, so its top edge hides the rest of the sticker */
-.testimonial-character { position: absolute; left: 50%; bottom: 100%; height: auto; }
-.character-golden-gate-bridge { width: 12rem; transform: translate(-50%, 14%); }
-.character-twin-peaks { width: 14.5rem; transform: translate(-50%, 12%); }
-.character-cable-car { width: 14.5rem; transform: translate(-50%, 2%); }
-.character-egg-tart { width: 13rem; transform: translate(-50%, 25%); }
+.testimonial-byline { display: flex; align-items: center; flex-wrap: wrap; gap: 0.125rem 0.5rem; margin: 1.125rem 0 0 1.5rem; font-size: 0.875rem; }
+.testimonial-name { font-weight: 600; }
+.testimonial-stars { color: var(--accent); letter-spacing: 0.08em; }
 
 .testimonials-more {
-  display: block; margin: 1.5rem auto 0; padding: 0 0 0.12em; background: none; border: none; border-bottom: 1.5px solid;
-  color: inherit; font: inherit; font-size: 0.95rem; font-weight: 600; cursor: pointer; transition: opacity 0.2s;
+  display: block; margin: 1.5rem auto 0; padding: 0; background: none; border: none;
+  color: inherit; font: inherit; font-size: 0.875rem; font-weight: 500; opacity: 0.6; cursor: pointer; transition: opacity 0.15s;
 }
-.testimonials-more:hover { opacity: 0.65; }
+.testimonials-more:hover { opacity: 1; }
 
 /* Phones and tablets swipe through one row */
 @media (max-width: 1000px) {
   .testimonials-grid {
-    display: flex; gap: 1rem; margin: 0 -1.5rem; padding-left: 1.5rem; padding-right: 1.5rem;
+    display: flex; gap: 1rem; margin: 0 -1.5rem; padding: 0 1.5rem;
     overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 1.5rem; scrollbar-width: none;
   }
   .testimonials-grid::-webkit-scrollbar { display: none; }
