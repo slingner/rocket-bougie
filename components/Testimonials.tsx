@@ -15,6 +15,9 @@ const CSS = `
   font-family: var(--font-serif), Georgia, serif; font-size: 1.2rem; line-height: 1.25; letter-spacing: -0.01em;
   text-wrap: pretty; overflow-wrap: anywhere;
 }
+.testimonial:nth-child(4n+2) .testimonial-bubble { background: #FBE3A6; }
+.testimonial:nth-child(4n+3) .testimonial-bubble { background: #FFD3C7; }
+.testimonial:nth-child(4n+4) .testimonial-bubble { background: #D5E6C3; }
 /* The bubble's tail, pointing down at the name */
 .testimonial-bubble::after {
   content: ''; position: absolute; top: calc(100% - 1px); left: 1.5rem; width: 1.125rem; height: 0.875rem;
