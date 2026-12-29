@@ -68,7 +68,7 @@ export default async function HomePage() {
   // The season's art, skipping any product that's been hidden or deleted.
   const seasonArt: BannerArt[] = (season?.season.art ?? []).flatMap(a => {
     const p = bannerProducts?.find(p => p.id === a.productId)
-    return p ? [{ title: p.title.replace(/ Print$/, ''), handle: p.handle, imageUrl: a.image, madeIn: a.madeIn, whiteBorder: a.whiteBorder }] : []
+    return p ? [{ headline: a.headline, title: p.title.replace(/ Print$/, ''), handle: p.handle, imageUrl: a.image, madeIn: a.madeIn, whiteBorder: a.whiteBorder }] : []
   })
 
   // ── Illustrated banner (lib/collection-banners.ts and lib/product-banners.ts) ──
