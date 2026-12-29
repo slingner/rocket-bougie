@@ -101,7 +101,8 @@ interface Season {
   // Holidays beat seasons; higher wins when windows overlap.
   priority: number
   // Artwork to show in the frame, in order. Hidden or deleted products are skipped.
-  art: Art[]
+  // Each one has a headline that ties it to the holiday or season.
+  art: (Art & { headline: string })[]
   // Room photo behind the art.
   background: BannerBackground
   // Illustrated banner shown in place of the room. The room is the backup if its product is
@@ -116,7 +117,7 @@ interface Season {
 interface Art {
   productId: string
   image: string
-  madeIn: string // how the original was made, for "An original ___, printed in the San Francisco Bay Area."
+  madeIn: string // how the original was made, for "Happy Sun, an original ___."
   whiteBorder?: number // extra white around the print, as a fraction of the frame opening
 }
 
@@ -149,7 +150,10 @@ const SEASONS: Season[] = [
     // Right after Halloween through Christmas Day.
     window: y => ({ start: day(y, 11, 1), end: day(y, 12, 25) }),
     priority: 2,
-    art: [CATS_IN_PARIS, LIBRARY_CAT],
+    art: [
+      { ...CATS_IN_PARIS, headline: 'Have a merry little night in Paris' },
+      { ...LIBRARY_CAT, headline: 'Not a creature is stirring' },
+    ],
     background: CHRISTMAS_BACKGROUND,
   },
   {
@@ -157,7 +161,10 @@ const SEASONS: Season[] = [
     name: "New Year's",
     window: y => ({ start: day(y - 1, 12, 26), end: day(y, 1, 9) }),
     priority: 2,
-    art: [PLANETS, UNICORN_IN_SPACE],
+    art: [
+      { ...PLANETS, headline: "Here's to another trip around the sun" },
+      { ...UNICORN_IN_SPACE, headline: 'Leap into the new year' },
+    ],
     background: NEW_YEAR_BACKGROUND,
   },
   {
@@ -166,7 +173,9 @@ const SEASONS: Season[] = [
     deliverBy: { label: "Valentine's Day", date: y => day(y, 2, 14) },
     window: y => ({ start: day(y, 1, 10), end: day(y, 2, 14) }),
     priority: 2,
-    art: [SLEEPY_BUNS],
+    art: [
+      { ...SLEEPY_BUNS, headline: 'For your favorite snuggler' },
+    ],
     background: VALENTINES_BACKGROUND,
     banner: PRODUCT_BANNERS.heart,
   },
@@ -176,7 +185,9 @@ const SEASONS: Season[] = [
     // Just the day itself, because people are still ordering for Valentine's Day.
     window: y => ({ start: day(y, 2, 2), end: day(y, 2, 2) }),
     priority: 3,
-    art: [HAPPY_SUN],
+    art: [
+      { ...HAPPY_SUN, headline: "We're rooting for an early spring" },
+    ],
     background: GROUNDHOG_DAY_BACKGROUND,
   },
   {
@@ -195,7 +206,10 @@ const SEASONS: Season[] = [
       return { start, end }
     },
     priority: 4,
-    art: [DIM_SUM, BAKED_GOODS],
+    art: [
+      { ...DIM_SUM, headline: 'Start the new year with dim sum' },
+      { ...BAKED_GOODS, headline: "Here's to a sweet new year" },
+    ],
     background: WINTER_BACKGROUND,
     banner: PRODUCT_BANNERS['lunar-new-year'],
   },
@@ -205,7 +219,10 @@ const SEASONS: Season[] = [
     deliverBy: { label: "Mother's Day", date: y => nthWeekday(y, 5, 0, 2) },
     window: y => ({ start: addDays(nthWeekday(y, 5, 0, 2), -35), end: nthWeekday(y, 5, 0, 2) }),
     priority: 2,
-    art: [POPPY_BUTTERFLY, BAKED_GOODS],
+    art: [
+      { ...POPPY_BUTTERFLY, headline: "Flowers for Mom that won't wilt" },
+      { ...BAKED_GOODS, headline: 'Something sweet for Mom' },
+    ],
     background: MOTHERS_DAY_BACKGROUND,
     banner: PRODUCT_BANNERS.mom,
   },
@@ -215,7 +232,10 @@ const SEASONS: Season[] = [
     // May, once Mother's Day is over.
     window: y => ({ start: addDays(nthWeekday(y, 5, 0, 2), 1), end: day(y, 5, 31) }),
     priority: 3,
-    art: [DIM_SUM, BAKED_GOODS],
+    art: [
+      { ...DIM_SUM, headline: 'An AAPI Heritage Month feast' },
+      { ...BAKED_GOODS, headline: 'AAPI Heritage Month, fresh from the bakery' },
+    ],
     background: SPRING_BACKGROUND,
     banner: PRODUCT_BANNERS['dim-sum-pack'],
   },
@@ -225,16 +245,26 @@ const SEASONS: Season[] = [
     deliverBy: { label: "Father's Day", date: y => nthWeekday(y, 6, 0, 3) },
     window: y => ({ start: addDays(nthWeekday(y, 6, 0, 3), -35), end: nthWeekday(y, 6, 0, 3) }),
     priority: 2,
-    art: [YOSEMITE_BEARS, RIVER_OTTERS],
+    art: [
+      { ...YOSEMITE_BEARS, headline: 'For the papa bear' },
+      { ...RIVER_OTTERS, headline: "For dads who'd rather be outside" },
+    ],
     background: FATHERS_DAY_BACKGROUND,
-    banner: PRODUCT_BANNERS['muir-woods'],
+    // The same banner takes its turn the rest of the year under its own name.
+    banner: {
+      ...PRODUCT_BANNERS['muir-woods'],
+      headline: "For dads who'd rather be outside",
+      line: 'River Otters at Muir Woods, an original watercolor and gouache painting.',
+    },
   },
   {
     key: 'july-4',
     name: 'Fourth of July',
     window: y => ({ start: day(y, 6, 26), end: day(y, 7, 4) }),
     priority: 2,
-    art: [BIG_SUR],
+    art: [
+      { ...BIG_SUR, headline: 'From sea to shining sea' },
+    ],
     background: JULY_4_BACKGROUND,
   },
   {
@@ -242,7 +272,9 @@ const SEASONS: Season[] = [
     name: 'Mid-Autumn Festival',
     window: y => lunarWindow(y, 'midAutumn'),
     priority: 3,
-    art: [HAPPY_MOON],
+    art: [
+      { ...HAPPY_MOON, headline: 'Happy Moon Festival' },
+    ],
     background: FALL_BACKGROUND,
     banner: PRODUCT_BANNERS['moon-rabbit'],
   },
@@ -253,7 +285,10 @@ const SEASONS: Season[] = [
     deliverBy: { label: 'Halloween', date: y => day(y, 10, 31) },
     window: y => ({ start: day(y, 9, 22), end: day(y, 10, 31) }),
     priority: 2,
-    art: [HAPPY_MOON, LIBRARY_CAT],
+    art: [
+      { ...HAPPY_MOON, headline: 'Stay up late for Halloween' },
+      { ...LIBRARY_CAT, headline: 'The coziest place to hide from ghosts' },
+    ],
     background: HALLOWEEN_BACKGROUND,
   },
 
@@ -263,7 +298,11 @@ const SEASONS: Season[] = [
     name: 'Winter',
     window: y => ({ start: day(y - 1, 12, 1), end: addDays(day(y, 3, 1), -1) }),
     priority: 1,
-    art: [YOSEMITE_BEARS, SLEEPY_BUNS, HAPPY_MOON],
+    art: [
+      { ...YOSEMITE_BEARS, headline: 'Too pretty to hibernate' },
+      { ...SLEEPY_BUNS, headline: 'Snuggle season is here' },
+      { ...HAPPY_MOON, headline: 'For the long winter nights' },
+    ],
     background: WINTER_BACKGROUND,
   },
   {
@@ -271,7 +310,10 @@ const SEASONS: Season[] = [
     name: 'Spring',
     window: y => ({ start: day(y, 3, 1), end: day(y, 5, 31) }),
     priority: 1,
-    art: [POPPY_BUTTERFLY, BAKED_GOODS],
+    art: [
+      { ...POPPY_BUTTERFLY, headline: 'Spring is in full bloom' },
+      { ...BAKED_GOODS, headline: 'Spring is on the rise' },
+    ],
     background: SPRING_BACKGROUND,
     banner: PRODUCT_BANNERS.poppy,
   },
@@ -280,7 +322,11 @@ const SEASONS: Season[] = [
     name: 'Summer',
     window: y => ({ start: day(y, 6, 1), end: day(y, 8, 31) }),
     priority: 1,
-    art: [SEA_CHANGE, BIG_SUR, HAPPY_SUN],
+    art: [
+      { ...SEA_CHANGE, headline: 'Spend the summer by the sea' },
+      { ...BIG_SUR, headline: 'Take the coast road this summer' },
+      { ...HAPPY_SUN, headline: 'Hello, sunshine' },
+    ],
     background: SUMMER_BACKGROUND,
     banner: PRODUCT_BANNERS['cali-bear'],
   },
@@ -289,7 +335,11 @@ const SEASONS: Season[] = [
     name: 'Fall',
     window: y => ({ start: day(y, 9, 1), end: day(y, 11, 30) }),
     priority: 1,
-    art: [DIM_SUM, BAKED_GOODS, LIBRARY_CAT],
+    art: [
+      { ...DIM_SUM, headline: 'Fall is for gathering around the table' },
+      { ...BAKED_GOODS, headline: 'It smells like fall in here' },
+      { ...LIBRARY_CAT, headline: 'Fall is for curling up with a book' },
+    ],
     background: FALL_BACKGROUND,
   },
 ]

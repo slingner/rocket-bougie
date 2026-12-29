@@ -188,6 +188,7 @@
 - [x] 11 illustrated banners for stickers, cards and prints (`lib/product-banners.ts`, pictures in `public/banners/`) — Lunar New Year, Valentine's Day, Mother's Day, AAPI Heritage Month, Father's Day, the Mid-Autumn Festival, spring and summer use one in place of the room; the San Francisco pack, White Rabbit, River Otters and the cable car take turns with the collection banners
 - [x] Old product addresses forward to the product's current one (`lib/old-product-addresses.ts`)
 - [x] Seven products with the wrong address renamed (`20261222000000_fix_product_addresses.sql`, already run)
+- [x] Every holiday and season banner has its own headline tied to the occasion, with the art's name on the line below
 - [ ] Add lunar holiday dates after 2040 (`LUNAR_DATES` in `lib/seasonal-calendar.ts`)
 - [x] Reviews and Our Story at the bottom of the homepage redesigned to match the illustrated banners (pictures in `public/homepage/`)
 - [x] Reviews made smaller and simpler: speech bubbles on the plain page background, no sticker characters

@@ -28,7 +28,7 @@ export const PRODUCT_BANNERS = {
     image: 'i-love-you-heart',
     headline: 'I Love You Heart Card',
     headlineInArt: true,
-    line: 'Printed, scored and packed by hand in the San Francisco Bay Area.',
+    line: 'A valentine for your favorite person.',
     link: { label: 'Shop the card', productId: '0ed6cf99-9dac-4ba0-817e-7fe79f30b25b' },
   },
   mom: {
@@ -36,7 +36,7 @@ export const PRODUCT_BANNERS = {
     image: 'mothers-day-card',
     headline: 'MOM Mother’s Day Card',
     headlineInArt: true,
-    line: 'A card spelled out in flowers, blank inside.',
+    line: 'A Mother’s Day bouquet that won’t wilt.',
     link: { label: 'Shop the card', productId: '640ae1dc-a5e8-4460-89a7-610ab6375b63' },
   },
   'cable-car': {
@@ -50,7 +50,7 @@ export const PRODUCT_BANNERS = {
     key: 'lunar-new-year',
     image: 'lunar-new-year',
     headline: 'Lunar New Year',
-    line: 'Dim sum and Chinese bakery stickers and prints.',
+    line: 'Start the year with something sweet and a little dim sum.',
     link: { label: 'Shop AAPI art', href: '/shop?collection=aapi' },
     // The bao, the egg tart, and the pack with the siu mai
     alsoShows: [
@@ -68,14 +68,14 @@ export const PRODUCT_BANNERS = {
     key: 'moon-rabbit',
     image: 'moon-rabbit',
     headline: 'Moon Rabbit',
-    line: 'A vinyl sticker for the Mid-Autumn Festival.',
+    line: 'Keeping the moon company for the Mid-Autumn Festival.',
     link: { label: 'Shop the sticker', productId: 'd533cd17-49ea-4ac8-bcc3-07f02757ecf3' },
   },
   'dim-sum-pack': {
     key: 'dim-sum-pack',
     image: 'dim-sum-pack',
     headline: 'Dim Sum Sticker Pack',
-    line: 'Chicken claw, har gow, siu mai, cheung fun and custard tart.',
+    line: 'Five dim sum favorites, all together for AAPI Heritage Month.',
     link: { label: 'Shop the pack', productId: 'fa70f0d5-4e33-42d5-a902-5a86cc8e4de1' },
   },
   'san-francisco': {
@@ -88,15 +88,15 @@ export const PRODUCT_BANNERS = {
   poppy: {
     key: 'poppy',
     image: 'poppy-butterfly',
-    headline: 'Poppy + Butterfly',
-    line: 'An original watercolor and gouache painting.',
+    headline: 'Spring is in full bloom',
+    line: 'Poppy + Butterfly, an original painting.',
     link: { label: 'Shop the print', productId: '94bec10d-da55-46cb-9dae-148fc8814589' },
   },
   'cali-bear': {
     key: 'cali-bear',
     image: 'cali-bear',
-    headline: 'Cali Bear',
-    line: 'A vinyl sticker, a mini print and a full-size print.',
+    headline: 'Hello, summer',
+    line: 'Cali Bear picked you a poppy.',
     link: { label: 'Shop the print', productId: 'b220103c-7133-410b-89a7-381e9fc7a873' },
   },
   'muir-woods': {

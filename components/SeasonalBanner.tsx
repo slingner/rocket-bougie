@@ -31,6 +31,7 @@ const PRINT_HEIGHT = 0.77
 const ROTATE_MS = 4500
 
 export interface BannerArt {
+  headline: string // ties the art to the holiday or season
   title: string
   handle: string
   imageUrl: string
@@ -46,7 +47,7 @@ interface SeasonalBannerProps {
   background: BannerBackground
 }
 
-// Reads like the label beside a painting: the print's name, then how it was made.
+// A headline for the holiday, then the print's name and how it was made.
 function CopyBlock({
   note, art, index, onSelect,
 }: {
@@ -58,12 +59,12 @@ function CopyBlock({
   return (
     <div className="seasonal-banner-copy-inner">
       {/* Every print's label sits in the same spot and only the current one shows, so the
-          banner keeps one height while names of different lengths rotate through. */}
+          banner keeps one height while headlines of different lengths rotate through. */}
       <div className="seasonal-banner-labels">
         {art.map((a, i) => (
           <div key={a.handle} className={`seasonal-banner-label${i === index ? ' active' : ''}`} aria-hidden={i !== index}>
-            <h2>{a.title}</h2>
-            <p>An original {a.madeIn}, printed in the San Francisco Bay Area.</p>
+            <h2>{a.headline}</h2>
+            <p>{a.title}, an original {a.madeIn}.</p>
           </div>
         ))}
       </div>
