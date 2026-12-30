@@ -46,6 +46,15 @@ function loadCollections() {
 
 const MORE_WIDTH = 460
 
+// How wide each menu photo is actually drawn. The panels are taller than they are wide, so a
+// photo is scaled up to fill the height and its sides are cropped. Using the panel width here
+// makes the browser pick a file that's too small, and the photo looks blurry.
+const MENU_PHOTO_SIZES = {
+  collections: '540px',
+  shop: '465px',
+  more: '320px',
+}
+
 type DropdownKey = 'collections' | 'shop' | 'more' | null
 
 export default function Nav() {
@@ -327,7 +336,7 @@ export default function Nav() {
                 alt={collectionsLabel}
                 fill
                 style={{ objectFit: 'cover' }}
-                sizes="210px"
+                sizes={MENU_PHOTO_SIZES.collections}
               />
             )}
             <div style={{
@@ -409,7 +418,7 @@ export default function Nav() {
             onClick={() => setActiveDropdown(null)}
             style={{ width: 200, flexShrink: 0, position: 'relative', background: 'var(--muted)', overflow: 'hidden', minHeight: 280, display: 'block' }}
           >
-            <Image key={shopImg} src={shopImg} alt={shopLabel} fill style={{ objectFit: 'cover' }} sizes="200px" />
+            <Image key={shopImg} src={shopImg} alt={shopLabel} fill style={{ objectFit: 'cover' }} sizes={MENU_PHOTO_SIZES.shop} />
             <div style={{
               position: 'absolute', bottom: 0, left: 0, right: 0, height: '45%',
               background: 'linear-gradient(to top, rgba(26,26,26,0.72) 0%, transparent 100%)',
@@ -496,7 +505,7 @@ export default function Nav() {
               alt={activeMore.label}
               fill
               style={{ objectFit: 'cover' }}
-              sizes="180px"
+              sizes={MENU_PHOTO_SIZES.more}
             />
             <div style={{
               position: 'absolute', bottom: 0, left: 0, right: 0, height: '50%',
