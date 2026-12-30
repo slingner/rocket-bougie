@@ -1,5 +1,6 @@
-import InfoPage, { InfoSection } from '@/components/InfoPage'
-import { SECTION_COLORS } from '@/lib/wholesale-terms'
+import type { CSSProperties } from 'react'
+import Image from 'next/image'
+import Nav from '@/components/Nav'
 
 export const revalidate = 3600 // so an event moves to the past list by itself
 
@@ -36,59 +37,126 @@ const EVENTS: Event[] = [
 const formatDate = (date: string, options: Intl.DateTimeFormatOptions) =>
   new Date(date).toLocaleDateString('en-US', { ...options, timeZone: 'UTC' })
 
+// The scalloped edges and the navy come from the banner on our booth
+const CSS = `
+.ev { --navy: #17324A; }
+.ev-wrap { max-width: 1240px; margin: 0 auto; padding: 0 1.5rem; }
+.ev h1, .ev h2, .ev h3 { font-weight: 400; letter-spacing: -0.03em; line-height: 1; margin: 0; text-wrap: balance; }
+.ev a { color: inherit; font-weight: 600; }
+
+.ev-photo { position: relative; height: clamp(300px, 46vw, 660px); }
+.ev-photo img { object-fit: cover; object-position: 50% 30%; }
+.ev-scallop { position: absolute; left: 0; right: 0; height: 16px; background: radial-gradient(circle at 50% 100%, var(--edge) 15.5px, transparent 16px) 0 0 / 32px 16px round; }
+
+.ev-top { display: grid; grid-template-columns: 1.15fr 1fr; gap: 3rem clamp(3rem, 8vw, 7rem); padding-top: clamp(2.5rem, 5vw, 4.5rem); padding-bottom: clamp(4rem, 8vw, 7rem); }
+.ev h1 { font-size: clamp(3rem, 7vw, 6rem); }
+.ev-intro { font-size: 1.1rem; line-height: 1.55; margin: 1.4rem 0 0; color: #55524d; }
+.ev-next { align-self: end; }
+.ev-next h2 { font-size: 2rem; }
+.ev-next p { margin: 0.75rem 0 0; line-height: 1.6; color: #55524d; text-wrap: pretty; }
+.ev-next a { color: var(--foreground); }
+.ev-dates { list-style: none; margin: 1.5rem 0 0; padding: 0; display: grid; gap: 1.5rem; }
+.ev-dates li { display: grid; grid-template-columns: 4.5rem 1fr; gap: 1.25rem; align-items: center; }
+.ev-dates time { background: var(--navy); color: #FFF4DC; border-radius: 0.625rem; padding: 0.6rem 0 0.7rem; text-align: center; font-size: 0.85rem; }
+.ev-dates b { display: block; font-family: var(--font-serif), Georgia, serif; font-weight: 400; font-size: 2.2rem; line-height: 1; }
+.ev-next .ev-dates + p { margin-top: 1.5rem; }
+.ev-dates h3 { font-size: 1.5rem; line-height: 1.1; letter-spacing: -0.015em; }
+.ev-dates p { margin-top: 0.3rem; line-height: 1.5; }
+
+.ev-past { position: relative; background: var(--navy); color: #FFF4DC; padding: clamp(3rem, 6vw, 5rem) 0 clamp(3.5rem, 7vw, 6rem); }
+.ev-past h2 { font-size: clamp(2.2rem, 4vw, 3.5rem); margin-bottom: clamp(2rem, 4vw, 3.5rem); }
+.ev-year { display: grid; grid-template-columns: 1fr 3fr; gap: 1rem 2rem; }
+.ev-year + .ev-year { margin-top: clamp(2.5rem, 5vw, 4rem); }
+.ev-year h3 { font-size: clamp(3rem, 5.5vw, 4.75rem); line-height: 0.8; color: #FFD648; }
+.ev-year ul { list-style: none; margin: 0; padding: 0; columns: 2; column-gap: 3rem; }
+.ev-year li { display: grid; grid-template-columns: 3rem 1fr; break-inside: avoid; padding-bottom: 1rem; line-height: 1.4; font-size: 1.05rem; }
+.ev-year span { color: #8FD6EE; }
+
+@media (max-width: 800px) {
+  .ev-photo img { object-position: 62% 30%; }
+  .ev-top, .ev-year { grid-template-columns: 1fr; }
+  .ev-year { gap: 1.5rem; }
+  .ev-year ul { columns: 1; }
+}
+`
+
 export default function EventsPage() {
   // Today in California, written like 2026-02-26
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' })
   const sorted = [...EVENTS].sort((a, b) => a.date.localeCompare(b.date))
   const upcoming = sorted.filter(e => e.date >= today)
   const past = sorted.filter(e => e.date < today).reverse()
+  const years = [...new Set(past.map(e => e.date.slice(0, 4)))]
+
+  const instagram = <a href="https://www.instagram.com/rocketboogieco" target="_blank" rel="noopener noreferrer">our Instagram</a>
 
   return (
-    <InfoPage
-      title="Come see us in person"
-      intro="We set up a booth at craft fairs and pop-ups in California."
-      colors={SECTION_COLORS['mini-prints']}
-      end={<>Dates can change, so check <a href="https://www.instagram.com/rocketboogieco" target="_blank" rel="noopener noreferrer">our Instagram</a> before you head out.</>}
-    >
-      <InfoSection heading="Upcoming" colors={SECTION_COLORS.prints}>
-        <dl className="info-list">
-          {upcoming.map(({ name, date, city, details }) => (
-            <div key={date + name}>
-              <dt>{name}</dt>
-              <dd>
-                {formatDate(date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })} in {city}
-                {details && <><br />{details}</>}
-              </dd>
-            </div>
-          ))}
-          {upcoming.length === 0 && (
-            <div>
-              <dt>We don’t have any dates yet</dt>
-              <dd>We’ll add our next event here as soon as it’s set.</dd>
-            </div>
-          )}
-        </dl>
-      </InfoSection>
+    <>
+      <Nav />
+      <main className="ev">
+        <style>{CSS}</style>
 
-      {past.length > 0 && (
-        <InfoSection heading="Past events" colors={SECTION_COLORS.stickers}>
-          <ul className="past-events">
-            <style>{`
-              .past-events { list-style: none; margin: 0; padding: 0; }
-              .past-events li { display: flex; justify-content: space-between; gap: 1.5rem; padding: 0.7rem 0; line-height: 1.5; }
-              .past-events li + li { border-top: 1px solid var(--border); }
-              .past-events li:first-child { padding-top: 0.45rem; }
-              .past-events span { flex: none; color: #55524d; }
-            `}</style>
-            {past.map(({ name, date }) => (
-              <li key={date + name}>
-                {name}
-                <span>{formatDate(date, { month: 'short', year: 'numeric' })}</span>
-              </li>
-            ))}
-          </ul>
-        </InfoSection>
-      )}
-    </InfoPage>
+        <div className="ev-photo">
+          <Image src="/about-booth.jpg" alt="Scott and Tammy laughing with two customers at the Rocket Boogie Co. booth" fill priority sizes="100vw" />
+          <div className="ev-scallop" style={{ bottom: -1, '--edge': 'var(--background)' } as CSSProperties} />
+        </div>
+
+        <div className="ev-wrap ev-top">
+          <div>
+            <h1>Come see us in person</h1>
+            <p className="ev-intro">We set up a booth at craft fairs and pop-ups in California.</p>
+          </div>
+          <section className="ev-next">
+            {upcoming.length > 0 ? (
+              <>
+                <h2>Where we’ll be next</h2>
+                <ul className="ev-dates">
+                  {upcoming.map(({ name, date, city, details }) => (
+                    <li key={date + name}>
+                      <time dateTime={date}>
+                        {formatDate(date, { month: 'short' })}
+                        <b>{formatDate(date, { day: 'numeric' })}</b>
+                      </time>
+                      <div>
+                        <h3>{name}</h3>
+                        <p>{formatDate(date, { weekday: 'long' })} in {city}{details && <><br />{details}</>}</p>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+                <p>Dates can change, so check {instagram} before you head out.</p>
+              </>
+            ) : (
+              <>
+                <h2>We don’t have any dates yet</h2>
+                <p>We’ll add our next event here as soon as it’s set. You can also follow {instagram}.</p>
+              </>
+            )}
+          </section>
+        </div>
+
+        {past.length > 0 && (
+          <section className="ev-past">
+            <div className="ev-scallop" style={{ top: -15, '--edge': 'var(--navy)' } as CSSProperties} />
+            <div className="ev-wrap">
+              <h2>Where we’ve been</h2>
+              {years.map(year => (
+                <div key={year} className="ev-year">
+                  <h3>{year}</h3>
+                  <ul>
+                    {past.filter(e => e.date.startsWith(year)).map(({ name, date }) => (
+                      <li key={date + name}>
+                        <span>{formatDate(date, { month: 'short' })}</span>
+                        {name}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+      </main>
+    </>
   )
 }

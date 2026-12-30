@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import Link from 'next/link'
-import InfoPage, { InfoSection } from '@/components/InfoPage'
+import Nav from '@/components/Nav'
 import { FREE_SHIPPING_THRESHOLD } from '@/lib/shipping'
 import { SECTION_COLORS } from '@/lib/wholesale-terms'
 
@@ -84,26 +84,62 @@ const SECTIONS: Section[] = [
   },
 ]
 
+const CSS = `
+.faq-wrap { max-width: 1080px; margin: 0 auto; padding: 0 1.5rem; }
+.faq h1, .faq h2 { font-weight: 400; line-height: 1; margin: 0; text-wrap: balance; }
+.faq a { color: inherit; font-weight: 600; }
+
+.faq-hero .faq-wrap { padding-top: clamp(2.5rem, 5vw, 4rem); padding-bottom: clamp(2.5rem, 5vw, 4rem); }
+.faq h1 { font-size: clamp(2.5rem, 5vw, 4rem); letter-spacing: -0.03em; }
+.faq-hero p { font-size: 1.05rem; line-height: 1.5; margin: 1rem 0 0; }
+
+.faq-section { display: grid; grid-template-columns: 260px 1fr; gap: 3rem; padding: clamp(2.5rem, 5vw, 3.75rem) 0; border-bottom: 1px solid var(--border); }
+.faq-section h2 { justify-self: start; align-self: start; padding: 0.5rem 0.9rem 0.6rem; border-radius: 0.625rem; font-size: 1.5rem; letter-spacing: -0.015em; }
+.faq-list { margin: 0; display: grid; gap: 2rem; }
+.faq-list dt { font-family: var(--font-serif), Georgia, serif; font-size: 1.5rem; line-height: 1.2; letter-spacing: -0.015em; }
+.faq-list dd { margin: 0.4rem 0 0; line-height: 1.6; max-width: 38em; color: #55524d; text-wrap: pretty; }
+.faq-list a { color: var(--foreground); }
+
+.faq-end { padding: clamp(2.5rem, 5vw, 3.75rem) 0 clamp(3.5rem, 6vw, 5rem); line-height: 1.6; margin: 0; }
+
+@media (max-width: 800px) {
+  .faq-section { grid-template-columns: 1fr; gap: 1.5rem; }
+}
+`
+
 export default function FaqPage() {
   return (
-    <InfoPage
-      title="Frequently asked questions"
-      intro="Here are answers about orders, shipping and our shop."
-      colors={SECTION_COLORS.stickers}
-      end={<>If you have another question, email us at {emailLink} and we’ll get back to you in 1 to 2 business days.</>}
-    >
-      {SECTIONS.map(({ heading, colors, items }) => (
-        <InfoSection key={heading} heading={heading} colors={colors}>
-          <dl className="info-list">
-            {items.map(({ q, a }) => (
-              <div key={q}>
-                <dt>{q}</dt>
-                <dd>{a}</dd>
-              </div>
-            ))}
-          </dl>
-        </InfoSection>
-      ))}
-    </InfoPage>
+    <>
+      <Nav />
+      <main className="faq">
+        <style>{CSS}</style>
+
+        <section className="faq-hero" style={SECTION_COLORS.stickers}>
+          <div className="faq-wrap">
+            <h1>Frequently asked questions</h1>
+            <p>Here are answers about orders, shipping and our shop.</p>
+          </div>
+        </section>
+
+        <div className="faq-wrap">
+          {SECTIONS.map(({ heading, colors, items }) => (
+            <section key={heading} className="faq-section">
+              <h2 style={colors}>{heading}</h2>
+              <dl className="faq-list">
+                {items.map(({ q, a }) => (
+                  <div key={q}>
+                    <dt>{q}</dt>
+                    <dd>{a}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          ))}
+          <p className="faq-end">
+            If you have another question, email us at {emailLink} and we’ll get back to you in 1 to 2 business days.
+          </p>
+        </div>
+      </main>
+    </>
   )
 }
