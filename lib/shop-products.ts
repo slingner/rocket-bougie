@@ -9,6 +9,14 @@ const CACHE = { tags: ['shop'], revalidate: 3600 }
 
 export const PAGE_SIZE = 24
 
+export const typeSections = [
+  { slug: 'stickers',      label: 'Stickers',       tags: ['sticker'] },
+  { slug: 'sticker-packs', label: 'Sticker Packs',  tags: ['sticker-pack'] },
+  { slug: 'prints',        label: 'Prints',          tags: ['print'] },
+  { slug: 'mini-prints',   label: 'Mini Prints',     tags: ['mini-print'] },
+  { slug: 'cards',         label: 'Greeting Cards',  tags: ['greeting-card'] },
+]
+
 const PRODUCT_SELECT = `
   id, handle, title, tags, thumbnail_image_id,
   product_variants (id, price, option1_name, option1_value, option2_value, inventory_quantity, inventory_policy),
