@@ -8,17 +8,6 @@ export const metadata = {
   description: 'Scott and Tammy create original watercolor and gouache art in San Francisco.',
 }
 
-const STEPS = [
-  { title: 'We paint it', section: 'stickers', text: 'Every design begins as an original painting in gouache or watercolor.' },
-  { title: 'We print it', section: 'mini-prints', text: 'We print the art ourselves in our studio in the San Francisco Bay Area.' },
-  { title: 'We finish it', section: 'prints', text: 'We cut and laminate the stickers, and score and pack the cards.' },
-]
-
-const PAINTINGS = [
-  { src: '/collections/california-muir-woods.webp', alt: 'Painting of a stream running between redwood trees' },
-  { src: '/collections/california-yosemite.webp', alt: 'Painting of a waterfall and bears in a mountain valley' },
-]
-
 const LINKS = [
   { title: 'Shop our art', href: '/shop', text: 'Browse our prints, greeting cards, stickers and more.' },
   { title: 'Meet us at a market', href: '/events', text: 'We’re at Bay Area markets through the year, and at holiday shows in November and December.' },
@@ -26,84 +15,51 @@ const LINKS = [
   { title: 'Invite us to your office', href: '/contact', text: 'We set up pop-ups for companies, so send us a note about yours.' },
 ]
 
-// Laid out to match the wholesale page
 const CSS = `
 .ab-wrap { max-width: 1400px; margin: 0 auto; padding: 0 1.5rem; }
+/* Every section uses the same three columns, so their edges line up down the page */
+.ab-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: clamp(2rem, 4vw, 3.5rem); }
+.ab-wide { grid-column: span 2; }
 .ab h1, .ab h2, .ab h3 { font-weight: 400; letter-spacing: -0.03em; line-height: 1; margin: 0; text-wrap: balance; }
-.ab h2 { font-size: clamp(2rem, 3.6vw, 3.25rem); }
 .ab p { margin: 0; text-wrap: pretty; }
 
-.ab-hero { overflow: hidden; }
-.ab-hero-inner { display: grid; grid-template-columns: 1.05fr 1fr; align-items: center; gap: 2rem; min-height: 430px; }
-.ab-hero-text { padding: 2.5rem 0; }
-.ab h1 { font-size: clamp(2.9rem, 5.2vw, 5rem); }
-.ab-hero-text p { font-size: clamp(1rem, 1.3vw, 1.2rem); line-height: 1.5; margin: 1.2rem 0 1.6rem; max-width: 31em; }
-.ab-buttons { display: flex; flex-wrap: wrap; gap: 0.75rem; }
-.ab-button { padding: 0.85rem 1.5rem; border-radius: 0.625rem; border: 1.5px solid currentColor; color: inherit; font-weight: 600; font-size: 0.95rem; text-decoration: none; transition: opacity 0.15s; }
-.ab-button:hover { opacity: 0.8; }
-.ab-button-main { background: var(--accent); border-color: var(--accent-border); color: var(--foreground); }
+.ab-intro .ab-wrap { padding-top: clamp(2rem, 3.5vw, 3rem); padding-bottom: clamp(2.25rem, 4vw, 3.5rem); }
+.ab-top { align-items: center; }
+.ab-photo { position: relative; aspect-ratio: 6 / 5; border-radius: 1rem; overflow: hidden; }
+.ab-photo img { object-fit: cover; object-position: 75% 50%; }
+.ab h1 { font-size: clamp(2.75rem, 6vw, 6rem); }
+.ab-story p { font-size: clamp(1.05rem, 1.35vw, 1.2rem); line-height: 1.55; margin-top: 1.1rem; max-width: 40em; }
 
-/* The booth photo, drawn as a print with a painting peeking out behind it */
-.ab-photos { position: relative; justify-self: center; width: min(470px, 36vw); aspect-ratio: 3 / 2; }
-.ab-print { position: absolute; background: #FFF; padding: 12px; border-radius: 0.6rem; box-shadow: 0 14px 34px rgba(23, 50, 74, 0.24); }
-.ab-print span { position: relative; display: block; width: 100%; height: 100%; }
-.ab-print img { object-fit: cover; border-radius: 0.25rem; }
-.ab-booth { inset: 0; transform: translateX(-5%) rotate(-3deg); }
-.ab-behind { width: 54%; height: 104%; right: -9%; top: -3%; transform: rotate(8deg); }
+.ab-facts { row-gap: 1.75rem; margin-top: clamp(1.75rem, 3vw, 2.5rem); }
+.ab-facts h2 { font-size: 2rem; }
+.ab-facts p { margin-top: 0.6rem; line-height: 1.55; }
 
-.ab-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; padding-top: clamp(1.5rem, 2.5vw, 2.25rem); padding-bottom: clamp(3.5rem, 6vw, 5.5rem); }
-.ab-card { border-radius: 1rem; padding: 1.4rem 1.4rem 1.6rem; }
-.ab-card h2 { font-size: 2rem; font-style: italic; letter-spacing: -0.02em; margin-bottom: 0.7rem; }
-.ab-card p { line-height: 1.5; }
+.ab-make .ab-wrap { padding-top: clamp(3rem, 6vw, 5rem); padding-bottom: clamp(3rem, 6vw, 5rem); }
+.ab-make h2 { font-size: 1.5rem; letter-spacing: -0.015em; }
+.ab-make p { font-family: var(--font-serif), Georgia, serif; font-size: clamp(1.8rem, 3.7vw, 3.25rem); line-height: 1.17; letter-spacing: -0.025em; margin-top: 1rem; }
 
-.ab-how { background: #FFF; border-block: 1px solid var(--border); padding: clamp(3.5rem, 6vw, 5.5rem) 0; }
-.ab-how-inner { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(2.5rem, 6vw, 6rem); align-items: center; }
-.ab-steps { list-style: none; margin: 2.25rem 0 0; padding: 0; display: grid; gap: 1.75rem; }
-.ab-steps li { display: grid; grid-template-columns: 2.6rem 1fr; column-gap: 1.1rem; }
-.ab-steps b { grid-row: span 2; display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 50%; font-family: var(--font-serif), Georgia, serif; font-weight: 400; font-size: 1.45rem; }
-.ab-steps h3 { font-family: inherit; font-size: 1.1rem; font-weight: 600; letter-spacing: 0; line-height: 1.3; }
-.ab-steps p { margin-top: 0.25rem; line-height: 1.55; color: #55524d; max-width: 28em; }
-.ab-paintings { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
-.ab-paintings span { position: relative; aspect-ratio: 4 / 5; border-radius: 1rem; overflow: hidden; }
-.ab-paintings img { object-fit: cover; }
+.ab-find { row-gap: 2rem; padding-top: clamp(3rem, 6vw, 5rem); padding-bottom: clamp(3.5rem, 6vw, 5.5rem); }
+.ab-find h2 { font-size: clamp(2.1rem, 3.6vw, 3.25rem); }
+.ab-links { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 2.25rem clamp(2rem, 4vw, 3.5rem); }
+.ab-links h3 { font-size: 1.75rem; letter-spacing: -0.02em; line-height: 1.15; }
+.ab-links a { color: inherit; text-decoration-line: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 0.18em; }
+.ab-links a:hover { text-decoration-color: currentColor; }
+.ab-links p { margin-top: 0.6rem; line-height: 1.55; color: #55524d; }
 
-.ab-find { padding-top: clamp(3.5rem, 6vw, 5.5rem); padding-bottom: clamp(3.5rem, 6vw, 5.5rem); }
-.ab-links { list-style: none; margin: 2rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--border); border-radius: 1rem; background: #FFF; overflow: hidden; }
-.ab-links li + li { border-left: 1px solid var(--border); }
-.ab-links a { display: block; height: 100%; padding: 1.5rem; color: inherit; text-decoration: none; transition: background 0.15s; }
-.ab-links a:hover { background: var(--muted); }
-.ab-links a:focus-visible { outline-offset: -3px; border-radius: 1rem; }
-.ab-links h3 { font-size: 1.6rem; letter-spacing: -0.02em; line-height: 1.1; }
-.ab-links p { margin-top: 0.6rem; font-size: 0.95rem; line-height: 1.55; color: #55524d; }
-
-@media (max-width: 1000px) {
-  .ab-cards, .ab-links { grid-template-columns: 1fr 1fr; }
-  .ab-links li:nth-child(odd) { border-left: none; }
-  .ab-links li:nth-child(n + 3) { border-top: 1px solid var(--border); }
-}
 @media (max-width: 800px) {
-  .ab-hero-inner, .ab-how-inner { grid-template-columns: 1fr; gap: 0; }
-  .ab-hero-text { padding: 2rem 0 1.75rem; }
-  .ab-photos { width: min(270px, 70vw); margin-bottom: 2.5rem; }
-  .ab-print { padding: 8px; }
-  .ab-paintings { margin-top: 2.5rem; }
+  .ab-grid { grid-template-columns: minmax(0, 1fr); }
+  .ab-wide { grid-column: auto; }
+  .ab-top { row-gap: 1.5rem; }
+  .ab-story { order: -1; }
+  .ab-photo { aspect-ratio: 3 / 2; }
 }
 @media (max-width: 560px) {
-  .ab-cards, .ab-links { grid-template-columns: 1fr; }
-  .ab-cards { gap: 0.75rem; }
-  .ab-links li + li { border-left: none; border-top: 1px solid var(--border); }
+  .ab-links { grid-template-columns: 1fr; gap: 1.75rem; }
 }
 `
 
 export default function AboutPage() {
   const years = new Date().getFullYear() - 2015
-
-  const cards = [
-    { title: 'Scott', section: 'stickers', text: 'Scott brings the quirky, fun-loving energy, and dreams up the playful characters that give Rocket Boogie its personality.' },
-    { title: 'Tammy', section: 'sticker-packs', text: 'Tammy is the heart of the designs. She adds the beauty, warmth and technical artistry that make each illustration worth keeping.' },
-    { title: 'Our name', section: 'mini-prints', text: 'We wanted a name that was as fun as our art, and Rocket Boogie made us smile.' },
-    { title: 'Our business', section: 'cards', text: `We’re a women-owned and AAPI-owned small business, and we’ve spent ${years} years making art together.` },
-  ]
 
   return (
     <>
@@ -111,79 +67,62 @@ export default function AboutPage() {
       <main className="ab">
         <style>{CSS}</style>
 
-        <section className="ab-hero" style={SECTION_COLORS.prints}>
-          <div className="ab-wrap ab-hero-inner">
-            <div className="ab-hero-text">
-              <h1>We’re Scott and Tammy</h1>
-              <p>
-                We’re the husband-and-wife team behind Rocket Boogie Co., a small art and stationery studio.
-                Our paintings become prints, greeting cards and everyday objects that we hope bring a little
-                more joy to the people who receive them.
-              </p>
-              <div className="ab-buttons">
-                <Link href="/shop" className="ab-button ab-button-main">Shop our art</Link>
-                <Link href="/events" className="ab-button">See our events</Link>
+        <section className="ab-intro" style={SECTION_COLORS.prints}>
+          <div className="ab-wrap">
+            <div className="ab-grid ab-top">
+              <div className="ab-photo">
+                <Image
+                  src="/about-booth.jpg"
+                  alt="Scott and Tammy laughing with two customers at their booth at Accenture’s Lunar New Year Pop-Up Market"
+                  fill
+                  priority
+                  sizes="(max-width: 800px) 100vw, 640px"
+                />
+              </div>
+              <div className="ab-wide ab-story">
+                <h1>We’re Scott and Tammy</h1>
+                <p>
+                  We’re the husband-and-wife team behind Rocket Boogie Co., a small art and stationery studio.
+                  We’ve spent {years} years making art together, and our paintings become prints, greeting cards
+                  and everyday objects that we hope bring a little more joy to the people who receive them.
+                </p>
+                <p>We’re a women-owned and AAPI-owned small business.</p>
               </div>
             </div>
-            <div className="ab-photos">
-              <div className="ab-print ab-behind">
-                <span><Image src="/homepage/happy-sun.webp" alt="" fill sizes="384px" /></span>
+            <div className="ab-grid ab-facts">
+              <div>
+                <h2>Scott</h2>
+                <p>Scott brings the quirky, fun-loving energy, and dreams up the playful characters that give Rocket Boogie its personality.</p>
               </div>
-              <div className="ab-print ab-booth">
-                <span>
-                  <Image
-                    src="/about-booth.jpg"
-                    alt="Scott and Tammy laughing with two customers at their booth at Accenture’s Lunar New Year Pop-Up Market"
-                    fill
-                    priority
-                    sizes="(max-width: 800px) 270px, 470px"
-                  />
-                </span>
+              <div>
+                <h2>Tammy</h2>
+                <p>Tammy is the heart of the designs. She adds the beauty, warmth and technical artistry that make each illustration worth keeping.</p>
+              </div>
+              <div>
+                <h2>Our name</h2>
+                <p>We wanted a name that was as fun as our art, and Rocket Boogie made us smile.</p>
               </div>
             </div>
           </div>
         </section>
 
-        <section className="ab-wrap ab-cards" aria-label="About us">
-          {cards.map(({ title, section, text }) => (
-            <div key={title} className="ab-card" style={SECTION_COLORS[section]}>
-              <h2>{title}</h2>
-              <p>{text}</p>
-            </div>
-          ))}
-        </section>
-
-        <section className="ab-how">
-          <div className="ab-wrap ab-how-inner">
-            <div>
-              <h2>How we make things</h2>
-              <ol className="ab-steps">
-                {STEPS.map(({ title, section, text }, i) => (
-                  <li key={title}>
-                    <b style={SECTION_COLORS[section]}>{i + 1}</b>
-                    <h3>{title}</h3>
-                    <p>{text}</p>
-                  </li>
-                ))}
-              </ol>
-            </div>
-            <div className="ab-paintings">
-              {PAINTINGS.map(({ src, alt }) => (
-                <span key={src}><Image src={src} alt={alt} fill sizes="(max-width: 800px) 50vw, 330px" /></span>
-              ))}
-            </div>
+        <section className="ab-make" style={SECTION_COLORS.stickers}>
+          <div className="ab-wrap">
+            <h2>How we make things</h2>
+            <p>
+              Every design begins as an original painting in gouache or watercolor. We print the art in our
+              San Francisco Bay Area studio, where we also cut and laminate the stickers, and score and pack the cards ourselves.
+            </p>
           </div>
         </section>
 
-        <section className="ab-wrap ab-find">
+        <section className="ab-wrap ab-grid ab-find">
           <h2>Where to find us</h2>
-          <ul className="ab-links">
+          <ul className="ab-wide ab-links">
             {LINKS.map(({ title, href, text }) => (
               <li key={href}>
-                <Link href={href}>
-                  <h3>{title}</h3>
-                  <p>{text}</p>
-                </Link>
+                <h3><Link href={href}>{title}</Link></h3>
+                <p>{text}</p>
               </li>
             ))}
           </ul>
