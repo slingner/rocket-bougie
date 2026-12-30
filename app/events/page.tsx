@@ -43,8 +43,8 @@ const CSS = `
 .ev h1, .ev h2, .ev h3 { font-weight: 400; letter-spacing: -0.03em; line-height: 1; margin: 0; text-wrap: balance; }
 .ev a { color: inherit; font-weight: 600; }
 
-.ev-photo { position: relative; height: clamp(300px, 46vw, 660px); }
-.ev-photo img { object-fit: cover; object-position: 50% 30%; }
+.ev-photo { position: relative; height: clamp(300px, 46vw, 760px); }
+.ev-photo img { object-fit: cover; object-position: 50% 37%; }
 .ev-scallop { position: absolute; left: 0; right: 0; height: 16px; background: radial-gradient(circle at 50% 100%, var(--edge) 15.5px, transparent 16px) 0 0 / 32px 16px round; }
 
 .ev-top { display: grid; grid-template-columns: 1.15fr 1fr; gap: 3rem clamp(3rem, 8vw, 7rem); padding-top: clamp(2.5rem, 5vw, 4.5rem); padding-bottom: clamp(4rem, 8vw, 7rem); }
@@ -72,7 +72,7 @@ const CSS = `
 .ev-year span { color: #8FD6EE; }
 
 @media (max-width: 800px) {
-  .ev-photo img { object-position: 62% 30%; }
+  .ev-photo img { object-position: 8% 50%; }
   .ev-top, .ev-year { grid-template-columns: 1fr; }
   .ev-year { gap: 1.5rem; }
   .ev-year ul { columns: 1; }
@@ -96,7 +96,7 @@ export default function EventsPage() {
         <style>{CSS}</style>
 
         <div className="ev-photo">
-          <Image src="/about-booth.jpg" alt="Scott and Tammy laughing with two customers at the Rocket Boogie Co. booth" fill priority sizes="100vw" />
+          <Image src="/events-booth.webp" alt="Two people looking through prints at the Rocket Boogie Co. booth, with the Bay Bridge behind it" fill priority sizes="100vw" />
           <div className="ev-scallop" style={{ bottom: -1, '--edge': 'var(--background)' } as CSSProperties} />
         </div>
 
