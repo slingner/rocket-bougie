@@ -118,7 +118,7 @@ export default function AboutPage() {
             <Image src="/collections/california-muir-woods.webp" alt="Our painting of a stream running through the redwoods in Muir Woods" fill sizes="(max-width: 700px) 100vw, 580px" style={{ objectPosition: '50% 75%' }} />
           </div>
           <div className="ab-words">
-            <h2>From our paintings to your mailbox</h2>
+            <h2>Painted, printed and packed by us</h2>
             <p>Every design begins as an original painting in gouache or watercolor.</p>
             <p>
               We print the art in our San Francisco Bay Area studio, where we also cut and laminate the
