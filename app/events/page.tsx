@@ -25,7 +25,7 @@ const EVENTS: Event[] = [
   { name: 'LinkedIn Asian Maker Market', date: '2025-12-11', city: 'San Francisco' },
   { name: 'SJMADE ILLO Mart', date: '2025-09-27', city: 'San José' },
   { name: 'MAUM Market at the Ferry Building', date: '2025-09-21', city: 'San Francisco' },
-  { name: 'Clear the Shelters', date: '2025-08-23', city: 'Santa Clara County' },
+  { name: 'Clear the Shelters pet adoption day at the Santa Clara County animal shelter in San Martin', date: '2025-08-23', city: 'San Martin' },
   { name: 'SJMADE Summer Fair', date: '2025-07-19', city: 'Santa Clara' },
   { name: 'Fort Mason Night Market', date: '2025-06-27', city: 'San Francisco' },
   { name: 'Creative Communal Sunshine Soiree', date: '2025-06-14', city: 'Berkeley' },
