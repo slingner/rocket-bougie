@@ -236,6 +236,8 @@
 - [x] Product cards and footer links no longer load their pages ahead of a click
 - [x] Shipping page and FAQ say we ship within the U.S. only, matching checkout
 - [x] FAQ page redesigned in the shop colors, and every answer checked and rewritten
+- [x] Events page redesigned around the booth photo, with past events listed by year
+- [x] Add the past events we went to (`EVENTS` in `app/events/page.tsx`)
 
 ### To do / decide
 - [x] Apply `supabase/migrations/20261211000000_shipping_profiles_read_only.sql` to the live database
