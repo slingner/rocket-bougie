@@ -40,6 +40,7 @@
 - [x] Favicon + Apple touch icon
 - [x] Collection cards with real product images
 - [x] Wholesale page (Faire embed)
+- [x] Wholesale link in the header menu, which is now called More and opens under its button
 - [x] Wholesale page redesign with direct ordering and Faire (order terms are in `lib/wholesale-terms.ts`)
 - [x] Wholesale catalog PDF at `/wholesale/catalog.pdf`, made from products that have a wholesale price and shown on the wholesale page
 - [x] Etsy Shop link corrected to RocketBoogieCo shop
