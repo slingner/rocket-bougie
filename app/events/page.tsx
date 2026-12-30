@@ -18,7 +18,6 @@ type Event = {
 
 // Add events here in any order. The page sorts them into upcoming and past.
 const EVENTS: Event[] = [
-  { name: 'SJMADE Winter Wonder Market', date: '2026-12-12', city: 'San José' },
   { name: 'SJMADE Holiday Fair', date: '2026-11-27', city: 'Santa Clara' },
   { name: 'Accenture Pop-up Market', date: '2026-02-26', city: 'San Francisco' },
   { name: 'SJMADE Winter Wonder Market', date: '2025-12-13', city: 'San José' },
