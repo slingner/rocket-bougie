@@ -97,14 +97,14 @@ export default function AboutPage() {
           <Image src="/collections/california-yosemite.webp" alt="Our painting of Yosemite, with a waterfall and a family of bears" fill priority sizes="(max-width: 1000px) 50vw, 25vw" style={{ objectPosition: '50% 80%' }} />
         </div>
 
-        <section className="ab-tile ab-scott" style={SECTION_COLORS.stickers}>
+        <section className="ab-tile ab-scott" style={SECTION_COLORS['sticker-packs']}>
           <h2>Scott</h2>
           <p>Scott brings the quirky, fun-loving energy, and dreams up the playful characters that give Rocket Boogie its personality.</p>
         </section>
         <div className="ab-art ab-sun">
           <Image src="/homepage/happy-sun.webp" alt="Our painting of a smiling sun on a coral sky" fill priority sizes="(max-width: 1000px) 50vw, 33vw" />
         </div>
-        <section className="ab-tile ab-tammy" style={SECTION_COLORS['sticker-packs']}>
+        <section className="ab-tile ab-tammy" style={SECTION_COLORS.stickers}>
           <h2>Tammy</h2>
           <p>Tammy is the heart of the designs. She adds the beauty, warmth and technical artistry that make each illustration worth keeping.</p>
         </section>
