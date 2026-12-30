@@ -21,7 +21,15 @@ const EVENTS: Event[] = [
   { name: 'SJMADE Holiday Fair', date: '2026-11-27', city: 'Santa Clara' },
   { name: 'Accenture Pop-up Market', date: '2026-02-26', city: 'San Francisco' },
   { name: 'SJMADE Winter Wonder Market', date: '2025-12-13', city: 'San José' },
+  { name: 'LinkedIn Asian Maker Market', date: '2025-12-11', city: 'San Francisco' },
   { name: 'SJMADE ILLO Mart', date: '2025-09-27', city: 'San José' },
+  { name: 'MAUM Market at the Ferry Building', date: '2025-09-21', city: 'San Francisco' },
+  { name: 'Clear the Shelters', date: '2025-08-23', city: 'Santa Clara County' },
+  { name: 'SJMADE Summer Fair', date: '2025-07-19', city: 'Santa Clara' },
+  { name: 'Fort Mason Night Market', date: '2025-06-27', city: 'San Francisco' },
+  { name: 'Creative Communal Sunshine Soiree', date: '2025-06-14', city: 'Berkeley' },
+  { name: 'Renegade Craft Los Angeles', date: '2025-04-26', city: 'Los Angeles' },
+  { name: 'Andytown Winter Wonderland-ytown', date: '2017-12-09', city: 'San Francisco' },
 ]
 
 // Dates are written out at midnight UTC so they never shift by a day
