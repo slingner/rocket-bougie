@@ -19,7 +19,7 @@ export default function TermsPage() {
           Terms of Service
         </h1>
         <p style={{ opacity: 0.45, fontSize: '0.875rem', margin: '0 0 3rem' }}>
-          Last updated: February 2026
+          Last updated: December 2026
         </p>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '2.5rem', lineHeight: 1.75, fontSize: '0.95rem' }}>
@@ -70,7 +70,7 @@ export default function TermsPage() {
             <h2 style={h2}>Returns and refunds</h2>
             <p style={p}>
               If your order arrives damaged or there's an error on our part, contact us within
-              14 days of delivery at{' '}
+              7 days of delivery at{' '}
               <a href="mailto:hello@rocketboogie.com" style={{ color: 'inherit' }}>hello@rocketboogie.com</a>{' '}
               and we'll make it right. Because our products are small-batch and often made to order,
               we generally cannot accept returns for buyer's remorse, but we'll always try to work
