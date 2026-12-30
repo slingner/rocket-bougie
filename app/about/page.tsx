@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import Nav from '@/components/Nav'
@@ -8,11 +9,15 @@ export const metadata = {
   description: 'Scott and Tammy create original watercolor and gouache art in San Francisco.',
 }
 
+// The section above hangs over this one in scallops, like the edge of our booth banner
+const band = (section: string, above: string) =>
+  ({ ...SECTION_COLORS[section], '--above': SECTION_COLORS[above].background }) as CSSProperties
+
 const LINKS = [
-  { title: 'Shop our art', href: '/shop', text: 'Browse our prints, greeting cards, stickers and more.' },
-  { title: 'Meet us at a market', href: '/events', text: 'We’re at Bay Area markets through the year, and at holiday shows in November and December.' },
-  { title: 'Carry us in your shop', href: '/wholesale', text: 'You can order wholesale directly from us or through Faire.' },
-  { title: 'Invite us to your office', href: '/contact', text: 'We set up pop-ups for companies, so send us a note about yours.' },
+  { title: 'Shop our art', href: '/shop', color: SECTION_COLORS.stickers.background, text: 'Browse our prints, greeting cards, stickers and more.' },
+  { title: 'Meet us at a market', href: '/events', color: SECTION_COLORS.prints.background, text: 'We’re at Bay Area markets through the year, and at holiday shows in November and December.' },
+  { title: 'Carry us in your shop', href: '/wholesale', color: SECTION_COLORS['mini-prints'].background, text: 'You can order wholesale directly from us or through Faire.' },
+  { title: 'Invite us to your office', href: '/contact', color: SECTION_COLORS['sticker-packs'].background, text: 'We set up pop-ups for companies, so send us a note about yours.' },
 ]
 
 const CSS = `
@@ -23,26 +28,30 @@ const CSS = `
 .ab h1, .ab h2, .ab h3 { font-weight: 400; letter-spacing: -0.03em; line-height: 1; margin: 0; text-wrap: balance; }
 .ab p { margin: 0; text-wrap: pretty; }
 
-.ab-intro .ab-wrap { padding-top: clamp(2rem, 3.5vw, 3rem); padding-bottom: clamp(2.25rem, 4vw, 3.5rem); }
+.ab-band { position: relative; }
+.ab-band::before { content: ''; position: absolute; top: -1px; left: 0; right: 0; height: 20px; background: radial-gradient(circle at 50% 0, var(--above) 19.5px, transparent 20px) 0 0 / 40px 20px round; }
+
+.ab-intro .ab-wrap { padding-top: clamp(2rem, 3vw, 2.75rem); padding-bottom: clamp(1.75rem, 2.5vw, 2.25rem); }
 .ab-top { align-items: center; }
 .ab-photo { position: relative; aspect-ratio: 6 / 5; border-radius: 1rem; overflow: hidden; }
 .ab-photo img { object-fit: cover; object-position: 75% 50%; }
-.ab h1 { font-size: clamp(2.75rem, 6vw, 6rem); }
+.ab h1 { font-size: clamp(2.75rem, 7.4vw, 7.4rem); }
 .ab-story p { font-size: clamp(1.05rem, 1.35vw, 1.2rem); line-height: 1.55; margin-top: 1.1rem; max-width: 40em; }
 
-.ab-facts { row-gap: 1.75rem; margin-top: clamp(1.75rem, 3vw, 2.5rem); }
-.ab-facts h2 { font-size: 2rem; }
+.ab-facts { row-gap: 1.75rem; padding-top: clamp(3rem, 4vw, 3.75rem); padding-bottom: clamp(2rem, 3.5vw, 3.25rem); }
+.ab-facts h2 { font-size: clamp(2.4rem, 3.4vw, 3.25rem); }
 .ab-facts p { margin-top: 0.6rem; line-height: 1.55; }
 
-.ab-make .ab-wrap { padding-top: clamp(3rem, 6vw, 5rem); padding-bottom: clamp(3rem, 6vw, 5rem); }
-.ab-make h2 { font-size: 1.5rem; letter-spacing: -0.015em; }
-.ab-make p { font-family: var(--font-serif), Georgia, serif; font-size: clamp(1.8rem, 3.7vw, 3.25rem); line-height: 1.17; letter-spacing: -0.025em; margin-top: 1rem; }
+.ab-make .ab-wrap { padding-top: clamp(4.5rem, 7vw, 6.5rem); padding-bottom: clamp(3.5rem, 6vw, 5.5rem); }
+.ab-make h2 { font-size: clamp(1.5rem, 2.2vw, 2rem); letter-spacing: -0.015em; }
+.ab-make p { font-family: var(--font-serif), Georgia, serif; font-size: clamp(2.2rem, 5vw, 4.75rem); line-height: 1.08; letter-spacing: -0.03em; margin-top: 1.25rem; }
+.ab-make em { font-style: normal; color: #FFD648; }
 
-.ab-find { row-gap: 2rem; padding-top: clamp(3rem, 6vw, 5rem); padding-bottom: clamp(3.5rem, 6vw, 5.5rem); }
-.ab-find h2 { font-size: clamp(2.1rem, 3.6vw, 3.25rem); }
+.ab-find { row-gap: 2rem; padding-top: clamp(4.5rem, 7vw, 6.5rem); padding-bottom: clamp(3.5rem, 6vw, 5.5rem); }
+.ab-find h2 { font-size: clamp(2.4rem, 4.6vw, 4.25rem); }
 .ab-links { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 2.25rem clamp(2rem, 4vw, 3.5rem); }
-.ab-links h3 { font-size: 1.75rem; letter-spacing: -0.02em; line-height: 1.15; }
-.ab-links a { color: inherit; text-decoration-line: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 0.18em; }
+.ab-links h3 { font-size: clamp(1.9rem, 2.4vw, 2.25rem); letter-spacing: -0.02em; line-height: 1.15; }
+.ab-links a { color: inherit; text-decoration-line: underline; text-decoration-color: var(--line); text-decoration-thickness: 5px; text-decoration-skip-ink: none; text-underline-offset: 0.18em; }
 .ab-links a:hover { text-decoration-color: currentColor; }
 .ab-links p { margin-top: 0.6rem; line-height: 1.55; color: #55524d; }
 
@@ -89,43 +98,49 @@ export default function AboutPage() {
                 <p>We’re a women-owned and AAPI-owned small business.</p>
               </div>
             </div>
-            <div className="ab-grid ab-facts">
-              <div>
-                <h2>Scott</h2>
-                <p>Scott brings the quirky, fun-loving energy, and dreams up the playful characters that give Rocket Boogie its personality.</p>
-              </div>
-              <div>
-                <h2>Tammy</h2>
-                <p>Tammy is the heart of the designs. She adds the beauty, warmth and technical artistry that make each illustration worth keeping.</p>
-              </div>
-              <div>
-                <h2>Our name</h2>
-                <p>We wanted a name that was as fun as our art, and Rocket Boogie made us smile.</p>
-              </div>
+          </div>
+        </section>
+
+        <section className="ab-band" style={band('stickers', 'prints')}>
+          <div className="ab-wrap ab-grid ab-facts">
+            <div>
+              <h2>Scott</h2>
+              <p>Scott brings the quirky, fun-loving energy, and dreams up the playful characters that give Rocket Boogie its personality.</p>
+            </div>
+            <div>
+              <h2>Tammy</h2>
+              <p>Tammy is the heart of the designs. She adds the beauty, warmth and technical artistry that make each illustration worth keeping.</p>
+            </div>
+            <div>
+              <h2>Our name</h2>
+              <p>We wanted a name that was as fun as our art, and Rocket Boogie made us smile.</p>
             </div>
           </div>
         </section>
 
-        <section className="ab-make" style={SECTION_COLORS.stickers}>
+        <section className="ab-band ab-make" style={band('cards', 'stickers')}>
           <div className="ab-wrap">
             <h2>How we make things</h2>
             <p>
-              Every design begins as an original painting in gouache or watercolor. We print the art in our
-              San Francisco Bay Area studio, where we also cut and laminate the stickers, and score and pack the cards ourselves.
+              Every design begins as an <em>original painting</em> in gouache or watercolor. We <em>print the art</em> in
+              our San Francisco Bay Area studio, where we also <em>cut and laminate</em> the stickers,
+              and <em>score and pack</em> the cards ourselves.
             </p>
           </div>
         </section>
 
-        <section className="ab-wrap ab-grid ab-find">
-          <h2>Where to find us</h2>
-          <ul className="ab-wide ab-links">
-            {LINKS.map(({ title, href, text }) => (
-              <li key={href}>
-                <h3><Link href={href}>{title}</Link></h3>
-                <p>{text}</p>
-              </li>
-            ))}
-          </ul>
+        <section className="ab-band" style={{ '--above': SECTION_COLORS.cards.background } as CSSProperties}>
+          <div className="ab-wrap ab-grid ab-find">
+            <h2>Where to find us</h2>
+            <ul className="ab-wide ab-links">
+              {LINKS.map(({ title, href, color, text }) => (
+                <li key={href}>
+                  <h3><Link href={href} style={{ '--line': color } as CSSProperties}>{title}</Link></h3>
+                  <p>{text}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
         </section>
       </main>
     </>
