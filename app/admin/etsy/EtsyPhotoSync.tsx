@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { copyEtsyPhotos, previewEtsyPhotos, setEtsyPhotoSync } from './actions'
-import { button, Group, list, panel, ProductLink } from './SyncPanel'
+import { button, Group, list, panel, ProductLink } from '@/components/admin/marketplace/SyncPanel'
 import type { PhotoPreview } from '@/lib/etsy-photos'
 
 interface Props {

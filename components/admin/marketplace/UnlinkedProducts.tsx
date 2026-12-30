@@ -2,10 +2,14 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import type { LocalProduct } from './EtsyManager'
+import type { LocalProduct } from './ListingManager'
 
-/** Products on this site that aren't linked to an Etsy listing. */
-export default function UnlinkedProducts({ products }: { products: LocalProduct[] }) {
+/** Products on this site that aren't linked to a marketplace. `draftButton` is the button that creates a draft there. */
+export default function UnlinkedProducts({ marketplace, draftButton, products }: {
+  marketplace: string
+  draftButton: string
+  products: LocalProduct[]
+}) {
   const [filter, setFilter] = useState('Visible')
   const groups = {
     Visible: products.filter((p) => !p.hidden),
@@ -16,11 +20,11 @@ export default function UnlinkedProducts({ products }: { products: LocalProduct[
   return (
     <section style={{ marginTop: '3rem' }}>
       <h2 style={{ fontFamily: 'var(--font-serif)', fontWeight: 400, fontSize: '1.2rem', margin: '0 0 0.35rem' }}>
-        On your site, not linked to Etsy
+        On your site, not linked to {marketplace}
       </h2>
       <p style={{ fontSize: '0.8rem', opacity: 0.6, margin: '0 0 1rem' }}>
-        If a product is already on Etsy, link it in the table above and it will leave this list. If it isn&apos;t,
-        open it here and use Publish to Etsy to create a draft.
+        If a product is already on {marketplace}, link it in the table above and it will leave this list. If it isn&apos;t,
+        open it here and use {draftButton} to create a draft.
       </p>
 
       <div style={{ display: 'flex', gap: '0.4rem', marginBottom: '1rem' }}>

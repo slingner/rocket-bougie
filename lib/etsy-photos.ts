@@ -1,15 +1,15 @@
 // Sends this site's photos to Etsy (server only). Photos here are never changed. On Etsy nothing is
 // deleted, and new photos go at the end so the listing's main photo stays first.
 
-import sharp from 'sharp'
 import {
-  downloadPhoto, getActiveListings, getListing, getListingInventory, getVariationImages, setVariationImages,
+  getActiveListings, getListing, getListingInventory, getVariationImages, setVariationImages,
   uploadListingImage, MAX_IMAGES,
 } from './etsy'
 import { findVariant } from './etsy-utils'
 import type { EtsyInventory, EtsyListingImage, SiteVariant } from './etsy-utils'
 import { SITE_VARIANT_COLUMNS } from './etsy-stock'
 import { sizedImage } from './image-url'
+import { pairSamePhotos } from './photo-match'
 import { createAdminClient } from './supabase/server'
 
 const PENDING = 'pending'
@@ -36,30 +36,6 @@ export async function setPhotoSync(on: boolean) {
     ? await settings.upsert({ key: SETTING, value: 'on', updated_at: new Date().toISOString() })
     : await settings.delete().eq('key', SETTING)
   if (error) throw new Error(`Could not save the photo sync setting: ${error.message}`)
-}
-
-// ---- Telling photos apart ----------------------------------------
-
-interface Look { shape: number; pixels: Buffer }
-
-/** A tiny version of a photo, which stays nearly the same when the photo is resized or saved again. */
-async function lookOf(url: string): Promise<Look> {
-  const photo = sharp(Buffer.from(await (await downloadPhoto(url)).arrayBuffer()))
-  const { width, height } = await photo.metadata()
-  const pixels = await photo.flatten({ background: '#fff' }).toColourspace('srgb')
-    .resize(32, 32, { fit: 'fill' }).raw().toBuffer()
-  return { shape: width / height, pixels }
-}
-
-// The average difference in brightness, from 0 to 255. Measured on all 229 photos on the site
-// (Dec 2026): copies of one photo were at most 5 apart, and different photos of a product at least 16.
-const SAME_PHOTO = 10
-
-function difference(a: Look, b: Look): number {
-  if (Math.abs(a.shape / b.shape - 1) > 0.05 || a.pixels.length !== b.pixels.length) return Infinity
-  let total = 0
-  for (let i = 0; i < a.pixels.length; i++) total += Math.abs(a.pixels[i] - b.pixels[i])
-  return total / a.pixels.length
 }
 
 // ---- Working out what's missing ----------------------------------
@@ -120,22 +96,11 @@ async function savePair(image: SiteImage, etsy_image_id: string | null) {
 async function findMissing(product: LinkedProduct, etsyImages: EtsyListingImage[]) {
   const { here, there } = unpaired(product.product_images, etsyImages)
   if (here.length && there.length) {
-    // If a photo can't be read this stops, because guessing could copy one that's already there
-    const [looksHere, looksThere] = await Promise.all([
-      Promise.all(here.map(image => lookOf(sizedImage(image.url, 256, process.env.NEXT_PUBLIC_SITE_URL)))),
-      Promise.all(there.map(image => lookOf(image.url_570xN))),
-    ])
-    const pairs = here
-      .flatMap((image, i) => there.map((etsyImage, j) =>
-        ({ image, etsyImage, difference: difference(looksHere[i], looksThere[j]) })))
-      .filter(pair => pair.difference < SAME_PHOTO)
-      .sort((a, b) => a.difference - b.difference)
-    const used = new Set<SiteImage | EtsyListingImage>()
-    for (const { image, etsyImage } of pairs) {
-      if (used.has(image) || used.has(etsyImage)) continue
-      used.add(image).add(etsyImage)
-      await savePair(image, etsyId(etsyImage))
-    }
+    const pairs = await pairSamePhotos(
+      here, image => sizedImage(image.url, 256, process.env.NEXT_PUBLIC_SITE_URL),
+      there, image => image.url_570xN,
+    )
+    for (const [image, etsyImage] of pairs) await savePair(image, etsyId(etsyImage))
   }
   const missing = unpaired(product.product_images, etsyImages).here
   const room = Math.max(MAX_IMAGES - etsyImages.length, 0)

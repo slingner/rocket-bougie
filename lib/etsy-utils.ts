@@ -135,18 +135,6 @@ export function cleanEtsyTags(tags: string[]): string[] {
   return [...new Set(cleaned)].slice(0, MAX_TAGS)
 }
 
-/** Etsy descriptions are plain text, and ours are HTML. */
-export function etsyDescriptionToHtml(description: string): string {
-  return decodeEntities(description)
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-    .replace(/\r\n/g, '\n')
-    .split(/\n{2,}/)
-    .map(paragraph => paragraph.trim())
-    .filter(Boolean)
-    .map(paragraph => `<p>${paragraph.replace(/\n/g, '<br>')}</p>`)
-    .join('')
-}
-
 // ---- Variants and inventory --------------------------------------
 
 // "Framing" is one of Etsy's own properties for prints (checked against taxonomy 119, 2026-03-25)

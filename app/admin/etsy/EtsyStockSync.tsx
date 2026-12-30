@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react'
 import { checkEtsyStock, previewEtsyStock, turnOffEtsyStock, turnOnEtsyStock } from './actions'
-import { button, Group, list, panel, ProductLink } from './SyncPanel'
+import { button, Group, list, panel, ProductLink } from '@/components/admin/marketplace/SyncPanel'
 import type { StockPreview } from '@/lib/etsy-stock'
 
 const TURN_OFF = 'Stop keeping stock in sync? Etsy orders placed while it\'s off never come off the counts here, and sold out '

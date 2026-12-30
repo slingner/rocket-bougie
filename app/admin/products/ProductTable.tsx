@@ -13,9 +13,8 @@ type Product = {
   product_type: string | null
   tags: string[] | null
   hidden: boolean
-  faire_product_id: string | null
   product_variants: { price: number }[]
-  product_images: { url: string; position: number; synced_to_faire: boolean }[]
+  product_images: { url: string; position: number }[]
 }
 
 interface ProductTableProps {
@@ -93,7 +92,7 @@ export default function ProductTable({ products, matching, allTags, allTypes }: 
                     style={{ cursor: 'pointer' }}
                   />
                 </th>
-                {['', 'Title', 'Type', 'Tags', 'Price', 'Hidden', 'Faire', ''].map((h, i) => (
+                {['', 'Title', 'Type', 'Tags', 'Price', 'Hidden', ''].map((h, i) => (
                   <th
                     key={i}
                     style={{
@@ -118,8 +117,6 @@ export default function ProductTable({ products, matching, allTags, allTypes }: 
                 const thumb = [...imgs].sort((a, b) => a.position - b.position)[0]?.url
                 const variantPrices = product.product_variants.map(v => Number(v.price))
                 const minPrice = variantPrices.length > 0 ? Math.min(...variantPrices) : null
-                const faireLinked = !!product.faire_product_id
-                const unsyncedCount = imgs.filter(i => !i.synced_to_faire).length
                 const isSelected = selected.has(product.id)
 
                 return (
@@ -213,21 +210,6 @@ export default function ProductTable({ products, matching, allTags, allTypes }: 
                         {product.hidden ? 'Hidden' : 'Visible'}
                       </button>
                     </td>
-                    <td style={{ padding: '0.75rem 0.875rem', whiteSpace: 'nowrap' }}>
-                      {faireLinked ? (
-                        unsyncedCount === 0 ? (
-                          <span style={{ fontSize: '0.72rem', color: '#166534', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-                            <span style={{ fontSize: '0.5rem' }}>●</span> synced
-                          </span>
-                        ) : (
-                          <span style={{ fontSize: '0.72rem', color: '#92400e', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-                            <span style={{ fontSize: '0.5rem' }}>●</span> {unsyncedCount} unsynced
-                          </span>
-                        )
-                      ) : (
-                        <span style={{ fontSize: '0.75rem', opacity: 0.2 }}>—</span>
-                      )}
-                    </td>
                     <td style={{ padding: '0.75rem 0.875rem', whiteSpace: 'nowrap', display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
                       <button
                         type="button"
@@ -281,8 +263,6 @@ export default function ProductTable({ products, matching, allTags, allTypes }: 
           const thumb = [...imgs].sort((a, b) => a.position - b.position)[0]?.url
           const variantPrices = product.product_variants.map(v => Number(v.price))
           const minPrice = variantPrices.length > 0 ? Math.min(...variantPrices) : null
-          const faireLinked = !!product.faire_product_id
-          const unsyncedCount = imgs.filter(i => !i.synced_to_faire).length
           const isSelected = selected.has(product.id)
 
           return (
@@ -392,18 +372,6 @@ export default function ProductTable({ products, matching, allTags, allTypes }: 
                 >
                   {product.hidden ? 'Hidden' : 'Visible'}
                 </button>
-
-                {faireLinked && (
-                  unsyncedCount === 0 ? (
-                    <span style={{ fontSize: '0.68rem', color: '#166534', display: 'inline-flex', alignItems: 'center', gap: '0.25rem', fontWeight: 500 }}>
-                      <span style={{ fontSize: '0.45rem' }}>●</span> synced
-                    </span>
-                  ) : (
-                    <span style={{ fontSize: '0.68rem', color: '#92400e', display: 'inline-flex', alignItems: 'center', gap: '0.25rem', fontWeight: 500 }}>
-                      <span style={{ fontSize: '0.45rem' }}>●</span> {unsyncedCount} unsynced
-                    </span>
-                  )
-                )}
               </div>
 
               {/* Bottom row: actions */}
