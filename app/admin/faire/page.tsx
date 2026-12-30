@@ -1,13 +1,14 @@
 import ListingManager from '@/components/admin/marketplace/ListingManager'
 import UnlinkedProducts from '@/components/admin/marketplace/UnlinkedProducts'
 import type { ListingRow, LocalProduct, Marketplace } from '@/components/admin/marketplace/ListingManager'
-import { isFaireConnected, listFaireProducts } from '@/lib/faire'
+import { allFaireImages, isFaireConnected, listFaireProducts } from '@/lib/faire'
 import type { FaireProduct } from '@/lib/faire'
-import { liveVariants, usPrice } from '@/lib/faire-sync'
+import { liveVariants, unpairedPhotos, usPrice } from '@/lib/faire-sync'
+import type { SiteImage } from '@/lib/faire-sync'
 import { decodeEntities } from '@/lib/formatting'
 import { createAdminClient } from '@/lib/supabase/server'
 import FairePhotoSync from './FairePhotoSync'
-import FaireStockSync from './FaireStockSync'
+import MissingFromFaire from './MissingFromFaire'
 import { importFaireProduct, linkProductToFaire, pullFromFaire, syncProductToFaire } from './actions'
 
 export const metadata = { title: 'Faire | Admin' }
@@ -34,11 +35,11 @@ const faire: Marketplace = {
 /** Every product, a page at a time because the database returns 1,000 rows at most. */
 async function getProducts() {
   const PAGE = 1000
-  const products: (LocalProduct & { faire_product_id: string | null; product_images: { synced_to_faire: boolean | null }[] })[] = []
+  const products: (LocalProduct & { faire_product_id: string | null; product_images: SiteImage[] })[] = []
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await createAdminClient()
       .from('products')
-      .select('id, title, faire_product_id, hidden, product_images!product_images_product_id_fkey ( synced_to_faire )')
+      .select('id, title, faire_product_id, hidden, product_images!product_images_product_id_fkey ( id, url, position, synced_to_faire, faire_image_id )')
       .order('title')
       .order('id')
       .range(from, from + PAGE - 1)
@@ -87,7 +88,15 @@ export default async function FairePage() {
     if (faire_product_id) linkedMap[faire_product_id] = { id, title, hidden }
     else unlinkedProducts.push({ id, title, hidden })
   }
+  const onFaire = new Map(faireProducts.map(p => [p.id, p]))
   const linked = products.filter(p => p.faire_product_id)
+  const missing = fetchError ? [] : linked.filter(p => !onFaire.has(p.faire_product_id!))
+  // Products whose photos are all known to be on Faire don't need comparing
+  const toCompare = linked.flatMap(p => {
+    const product = onFaire.get(p.faire_product_id!)
+    const count = product ? unpairedPhotos(p.product_images, allFaireImages(product)).here.length : 0
+    return count ? [{ id: p.id, count }] : []
+  })
 
   return (
     <div>
@@ -100,14 +109,13 @@ export default async function FairePage() {
 
       {fetchError && <p style={{ color: '#dc2626', fontSize: '0.875rem', marginBottom: '1rem' }}>{fetchError}</p>}
 
-      <FaireStockSync />
-      <FairePhotoSync
-        linkedIds={linked.map(p => p.id)}
-        unsynced={linked.flatMap(p => p.product_images).filter(i => !i.synced_to_faire).length}
-      />
+      <MissingFromFaire products={missing.map(({ id, title }) => ({ id, title }))} />
 
       {!fetchError && (
-        <ListingManager marketplace={faire} listings={rows} linkedMap={linkedMap} unlinkedProducts={unlinkedProducts} />
+        <>
+          <FairePhotoSync productIds={toCompare.map(p => p.id)} unsynced={toCompare.reduce((sum, p) => sum + p.count, 0)} />
+          <ListingManager marketplace={faire} listings={rows} linkedMap={linkedMap} unlinkedProducts={unlinkedProducts} />
+        </>
       )}
 
       <UnlinkedProducts marketplace="Faire" draftButton="Create Faire draft" products={unlinkedProducts} />

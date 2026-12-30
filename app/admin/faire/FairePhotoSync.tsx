@@ -10,12 +10,13 @@ import type { FairePhotoPreview } from '@/lib/faire-sync'
 const COMPARE_AT_ONCE = 4
 
 interface Props {
-  linkedIds: string[]
-  /** Photos on linked products that aren't known to be on Faire. */
+  /** Linked products with photos that aren't known to be on Faire. */
+  productIds: string[]
+  /** How many of those photos there are. */
   unsynced: number
 }
 
-export default function FairePhotoSync({ linkedIds, unsynced }: Props) {
+export default function FairePhotoSync({ productIds, unsynced }: Props) {
   const router = useRouter()
   const [progress, setProgress] = useState('')
   const [error, setError] = useState('')
@@ -26,9 +27,9 @@ export default function FairePhotoSync({ linkedIds, unsynced }: Props) {
     setPreview(null)
     const found: FairePhotoPreview[] = []
     try {
-      for (let i = 0; i < linkedIds.length; i += COMPARE_AT_ONCE) {
-        setProgress(`Comparing product ${i + 1} of ${linkedIds.length}…`)
-        const result = await previewFairePhotos(linkedIds.slice(i, i + COMPARE_AT_ONCE))
+      for (let i = 0; i < productIds.length; i += COMPARE_AT_ONCE) {
+        setProgress(`Comparing product ${i + 1} of ${productIds.length}…`)
+        const result = await previewFairePhotos(productIds.slice(i, i + COMPARE_AT_ONCE))
         if (!result.ok) throw new Error(result.error)
         found.push(...result.products)
       }
@@ -69,8 +70,9 @@ export default function FairePhotoSync({ linkedIds, unsynced }: Props) {
         <h2 style={{ fontSize: '0.95rem', fontWeight: 600, margin: 0 }}>Photos</h2>
         <span role="status" style={{ opacity: 0.6 }}>
           {busy ? `${progress} Keep this page open.` : unsynced > 0 && `${unsynced} photo${unsynced === 1 ? '' : 's'} may not be on Faire`}
+          {!busy && unsynced === 0 && !preview && 'Every photo is on Faire'}
         </span>
-        <button onClick={handleCompare} disabled={busy} style={{ ...button, marginLeft: 'auto' }}>See what would be sent</button>
+        <button onClick={handleCompare} disabled={busy || !productIds.length} style={{ ...button, marginLeft: 'auto', opacity: productIds.length ? 1 : 0.4 }}>See what would be sent</button>
       </div>
       <p style={{ margin: '0.5rem 0 0', opacity: 0.7 }}>
         Adds photos on this site that a linked Faire product is missing. Photos here never change, and nothing is deleted from Faire.

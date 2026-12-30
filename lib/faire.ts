@@ -22,15 +22,30 @@ function faireHeaders() {
 }
 
 async function faireRequest(path: string, options: RequestInit = {}) {
-  const res = await fetch(`${BASE_URL}${path}`, {
-    ...options,
-    headers: { ...faireHeaders(), ...options.headers },
-  })
-  if (!res.ok) {
+  for (let attempt = 1; ; attempt++) {
+    const res = await fetch(`${BASE_URL}${path}`, {
+      ...options,
+      signal: AbortSignal.timeout(30_000),
+      headers: { ...faireHeaders(), ...options.headers },
+    })
+    if (res.ok) return res.json()
+
+    // Too many requests at once clears quickly
+    if (res.status === 429 && attempt < 4) {
+      const seconds = Math.min(Number(res.headers.get('retry-after')) || attempt, 5)
+      await new Promise(resolve => setTimeout(resolve, seconds * 1000))
+      continue
+    }
+
     const body = await res.text()
-    throw new Error(`Faire API error ${res.status} on ${path}: ${body}`)
+    console.error(`[faire] ${res.status} on ${path}:`, body)
+    if (res.status === 401) throw new Error('Faire turned down the access token. It may have expired, and docs/faire-auth.md has the steps for a new one.')
+    if (res.status === 404) throw new Error('Faire couldn\'t find this. It may have been deleted there.')
+    if (res.status === 429) throw new Error('Faire is getting too many requests. Wait a minute and try again.')
+    let message = body
+    try { message = JSON.parse(body).message ?? body } catch { /* not JSON, so show it as is */ }
+    throw new Error(`Faire: ${message} (${res.status})`)
   }
-  return res.json()
 }
 
 // ---- Types -------------------------------------------------------
@@ -39,6 +54,8 @@ export type FaireImage = {
   id: string
   url: string
   sequence: number
+  /** The address it was sent from, when it was added through the API. */
+  original_url?: string
   tags?: string[]
 }
 
@@ -55,9 +72,9 @@ export type FaireVariant = {
   id: string
   sku?: string
   lifecycle_state?: FaireProduct['lifecycle_state']
-  available_quantity?: number
   options?: { name: string; value: string }[]
   prices?: FairePrice[]
+  images?: FaireImage[]
 }
 
 export type FaireProduct = {
@@ -68,6 +85,12 @@ export type FaireProduct = {
   lifecycle_state: 'DRAFT' | 'PUBLISHED' | 'UNPUBLISHED' | 'DELETED'
   variants: FaireVariant[]
   images: FaireImage[]
+}
+
+/** A product's photos, including any that are only attached to one of its options. */
+export function allFaireImages(product: FaireProduct): FaireImage[] {
+  const images = [...product.images, ...product.variants.flatMap(v => v.images ?? [])]
+  return [...new Map(images.map(image => [image.id, image])).values()]
 }
 
 // ---- Product fetching --------------------------------------------
@@ -132,7 +155,6 @@ export type FaireProductCreatePayload = {
   variants: Array<{
     idempotence_token: string
     sku: string
-    available_quantity: number
     options: { name: string; value: string }[]
     prices: FairePrice[]
   }>
@@ -146,7 +168,7 @@ export async function createFaireProduct(payload: FaireProductCreatePayload): Pr
   })
 }
 
-// ---- Prices and stock --------------------------------------------
+// ---- Prices ------------------------------------------------------
 
 // Updates are sent this many variants at a time
 const BATCH = 50
@@ -165,36 +187,6 @@ export async function updateFairePrices(updates: { product_variant_id: string; p
     const { bulk_validation_errors } = await faireRequest('/product-prices/by-product-variant-ids', {
       method: 'PATCH',
       body: JSON.stringify({ prices, accept_partial_success: true }),
-    }) as { bulk_validation_errors?: BulkErrors }
-    failed.push(...Object.keys(bulk_validation_errors ?? {}))
-  }
-  return failed
-}
-
-/** The units on hand for each variant ID, or null where Faire isn't counting. */
-export async function getFaireStock(variantIds: string[]): Promise<Map<string, number | null>> {
-  const stock = new Map<string, number | null>()
-  for (const ids of batches(variantIds)) {
-    const { inventories } = await faireRequest(
-      `/product-inventory/by-product-variant-ids?ids=${ids.map(encodeURIComponent).join(',')}`,
-    ) as { inventories?: Record<string, { on_hand_quantity?: { type?: 'QUANTITY' | 'UNTRACKED'; quantity?: number } }> }
-    for (const [id, { on_hand_quantity }] of Object.entries(inventories ?? {})) {
-      stock.set(id, on_hand_quantity?.type === 'UNTRACKED' ? null : on_hand_quantity?.quantity ?? null)
-    }
-  }
-  return stock
-}
-
-/**
- * Set the units on hand by variant ID. Faire takes its own unshipped orders off this number to get
- * what's available. Returns the IDs of variants Faire didn't update.
- */
-export async function updateFaireStock(updates: { product_variant_id: string; on_hand_quantity: number }[]): Promise<string[]> {
-  const failed: string[] = []
-  for (const inventories of batches(updates)) {
-    const { bulk_validation_errors } = await faireRequest('/product-inventory/by-product-variant-ids', {
-      method: 'PATCH',
-      body: JSON.stringify({ inventories, accept_partial_success: true }),
     }) as { bulk_validation_errors?: BulkErrors }
     failed.push(...Object.keys(bulk_validation_errors ?? {}))
   }

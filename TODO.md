@@ -130,11 +130,10 @@
 - [x] Create Faire draft from admin product page
 - [x] Sync product name, description, images to Faire via API
 - [x] Wholesale + retail price fields on variants, sent to Faire on draft creation
-- [x] Faire admin page laid out like the Etsy one: link or import products, copy title, description and prices either way, send stock and missing photos
+- [x] Faire admin page laid out like the Etsy one: link or import products, copy title, description and prices either way, and send missing photos. Stock is left out on purpose so stores can order as much as they like
 - [x] Move Faire syncing off the products list and product editor
 - [x] Nightly check for photos that were removed from Faire (it doesn't send anything)
 - [ ] Try the Faire admin page against the real Faire account
-- [ ] Take Faire orders off the stock counts here (needs a new access token with `READ_ORDERS`)
 - [ ] Sync Faire orders into orders dashboard
 
 

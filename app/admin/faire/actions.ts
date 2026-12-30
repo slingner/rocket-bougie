@@ -6,9 +6,9 @@ import { createAdminClient } from '@/lib/supabase/server'
 import { createFaireProduct, getFaireProduct, updateFairePrices, updateFaireProduct } from '@/lib/faire'
 import type { FairePrice } from '@/lib/faire'
 import {
-  liveVariants, matchFaireVariants, previewPhotos, previewStock, sendPhotos, sendStock, usPrice, FAIRE_VARIANT_COLUMNS,
+  liveVariants, matchFaireVariants, previewPhotos, retailPrice, sendPhotos, usPrice, FAIRE_VARIANT_COLUMNS,
 } from '@/lib/faire-sync'
-import type { FairePhotoPreview, FaireStockPreview, PricedVariant } from '@/lib/faire-sync'
+import type { FairePhotoPreview, PricedVariant } from '@/lib/faire-sync'
 import { decodeEntities, stripHtml, textToHtml } from '@/lib/formatting'
 import { importProduct } from '@/lib/import-product'
 import { revalidateStorefront } from '@/lib/revalidate'
@@ -22,6 +22,13 @@ const messageFrom = (err: unknown) => (err instanceof Error ? err.message : 'Unk
 // Faire's limits
 const MAX_DESCRIPTION = 3000
 const MAX_SHORT_DESCRIPTION = 75
+
+/** The start of a description, ending on a whole word. */
+function shorten(text: string): string {
+  const line = text.replace(/\s+/g, ' ').trim()
+  if (line.length <= MAX_SHORT_DESCRIPTION) return line
+  return line.slice(0, MAX_SHORT_DESCRIPTION + 1).replace(/\s+\S*$/, '').slice(0, MAX_SHORT_DESCRIPTION)
+}
 
 async function getLinkedProduct(productId: string) {
   const { data, error } = await createAdminClient()
@@ -56,7 +63,7 @@ export async function importFaireProduct(faireId: string): Promise<Result> {
         price: retail,
         retail_price: retail,
         wholesale_price: wholesale,
-        inventory_quantity: Math.max(variant.available_quantity ?? 0, 0),
+        inventory_quantity: 0, // stock isn't shared with Faire, so it's filled in here
         inventory_policy: 'deny',
       }
     })
@@ -112,7 +119,7 @@ export async function unlinkFaireProduct(productId: string): Promise<Result> {
 
 // ---- Copying text and prices -------------------------------------
 
-/** Copy the chosen parts of a product to Faire. */
+/** Copy the chosen parts of a product to Faire. Its short description there may be hand-written, so that's left alone. */
 export async function syncProductToFaire(productId: string, fields: SyncField[]): Promise<Result> {
   await requireAdmin()
   try {
@@ -128,27 +135,29 @@ export async function syncProductToFaire(productId: string, fields: SyncField[])
     if (copyText) {
       await updateFaireProduct(faireId, {
         ...(fields.includes('title') && { name: title }),
-        ...(copyDescription && { description: text, short_description: text.slice(0, MAX_SHORT_DESCRIPTION) }),
+        ...(copyDescription && { description: text }),
       })
     }
     if (!fields.includes('prices')) return { ok: true }
 
     try {
-      const matches = matchFaireVariants(variants, liveVariants(await getFaireProduct(faireId)))
+      const onFaire = liveVariants(await getFaireProduct(faireId))
+      const matches = matchFaireVariants(variants, onFaire)
       const ready = matches.filter(({ variant }) => Number(variant.wholesale_price) > 0)
       const failed = await updateFairePrices(ready.map(({ variant, faireVariant }) => {
         const inCents = (price: number) => ({ amount_minor: Math.round(Number(price) * 100), currency: 'USD' })
         const usa: FairePrice = {
           geo_constraint: { country: 'USA' },
           wholesale_price: inCents(variant.wholesale_price!),
-          retail_price: inCents(variant.retail_price ?? variant.price),
+          retail_price: inCents(retailPrice(variant)),
         }
         // Prices for other countries are sent back as they are, so they aren't lost
         const others = (faireVariant.prices ?? []).filter(p => p.geo_constraint.country !== 'USA')
         return { product_variant_id: faireVariant.id, prices: [usa, ...others] }
       }))
       const skipped = [
-        [variants.length - matches.length, 'could not be matched to Faire'],
+        // Options that are only sold here are fine. Ones on Faire that aren't here need a look
+        [onFaire.length - matches.length, 'on Faire don\'t match an option here'],
         [matches.length - ready.length, 'have no wholesale price here'],
         [failed.length, 'were turned down by Faire'],
       ].flatMap(([count, why]) => (count ? [`${count} ${why}`] : []))
@@ -181,7 +190,8 @@ export async function pullFromFaire(productId: string, fields: SyncField[]): Pro
 
     let missed = 0
     if (fields.includes('prices')) {
-      const matches = matchFaireVariants(variants, liveVariants(product))
+      const onFaire = liveVariants(product)
+      const matches = matchFaireVariants(variants, onFaire)
       const results = await Promise.all(matches.map(async ({ variant, faireVariant }) => {
         const { wholesale, retail } = usPrice(faireVariant)
         if (!wholesale && !retail) return false
@@ -192,37 +202,13 @@ export async function pullFromFaire(productId: string, fields: SyncField[]): Pro
         }).eq('id', variant.id)
         return !error
       }))
-      missed = variants.length - results.filter(Boolean).length
+      missed = onFaire.length - results.filter(Boolean).length
     }
 
     revalidatePath('/admin/faire')
     revalidatePath(`/admin/products/${productId}`)
     revalidateStorefront()
-    return { ok: true, warning: missed ? `${missed} variant price(s) could not be matched to Faire, so they weren't changed` : undefined }
-  } catch (err) {
-    return { ok: false, error: messageFrom(err) }
-  }
-}
-
-// ---- Stock -------------------------------------------------------
-
-/** Which counts would change on Faire. Nothing is sent. */
-export async function previewFaireStock(): Promise<Result<{ products: FaireStockPreview[] }>> {
-  await requireAdmin()
-  try {
-    return { ok: true, products: await previewStock() }
-  } catch (err) {
-    return { ok: false, error: messageFrom(err) }
-  }
-}
-
-/** Send this site's counts to every linked product on Faire. */
-export async function sendFaireStock(): Promise<Result<{ sent: number }>> {
-  await requireAdmin()
-  try {
-    const { sent, failed } = await sendStock()
-    revalidatePath('/admin/faire')
-    return { ok: true, sent, warning: failed ? `${failed} count(s) were turned down by Faire` : undefined }
+    return { ok: true, warning: missed ? `${missed} price(s) on Faire could not be copied to an option here` : undefined }
   } catch (err) {
     return { ok: false, error: messageFrom(err) }
   }
@@ -253,7 +239,10 @@ export async function sendFairePhotos(productId: string): Promise<Result> {
 
 // ---- Creating a draft --------------------------------------------
 
-/** Create a draft on Faire from a product. Retailers can't see it until it's published there. */
+/**
+ * Create a draft on Faire from a product. Retailers can't see it until it's published there.
+ * It has no stock count, so Faire doesn't limit how many can be ordered.
+ */
 export async function createFaireDraft(productId: string): Promise<Result> {
   await requireAdmin()
   const supabase = await createAdminClient()
@@ -262,7 +251,7 @@ export async function createFaireDraft(productId: string): Promise<Result> {
     .from('products')
     .select(`
       id, title, description, handle,
-      product_variants ( id, sku, price, wholesale_price, retail_price, inventory_quantity, option1_name, option1_value, option2_name, option2_value ),
+      product_variants ( id, sku, price, compare_at_price, wholesale_price, retail_price, option1_name, option1_value, option2_name, option2_value ),
       product_images!product_images_product_id_fkey ( id, url, position )
     `)
     .eq('id', productId)
@@ -275,10 +264,13 @@ export async function createFaireDraft(productId: string): Promise<Result> {
     return { ok: false, error: `Description is too short for Faire (${plainDescription.length} chars — minimum 50). Add more detail to the description and try again.` }
   }
 
+  if (plainDescription.length > MAX_DESCRIPTION) {
+    return { ok: false, error: `Faire allows ${MAX_DESCRIPTION} characters in a description, and this one has ${plainDescription.length}` }
+  }
+
   type Variant = {
-    id: string; sku: string | null; price: number
+    id: string; sku: string | null; price: number; compare_at_price: number | null
     wholesale_price: number | null; retail_price: number | null
-    inventory_quantity: number | null
     option1_name: string | null; option1_value: string | null
     option2_name: string | null; option2_value: string | null
   }
@@ -308,7 +300,7 @@ export async function createFaireDraft(productId: string): Promise<Result> {
           options.push({ name: v.option1_name, value: v.option1_value })
         if (v.option2_name && v.option2_value)
           options.push({ name: v.option2_name, value: v.option2_value })
-        const retailCents = Math.round(Number(v.retail_price ?? v.price) * 100)
+        const retailCents = Math.round(retailPrice(v) * 100)
         const wholesaleCents = v.wholesale_price
           ? Math.round(Number(v.wholesale_price) * 100)
           : Math.round(retailCents * 0.5)
@@ -316,7 +308,6 @@ export async function createFaireDraft(productId: string): Promise<Result> {
         return {
           idempotence_token: `${productId}-draft-${sku}`,
           sku,
-          available_quantity: Math.max(v.inventory_quantity ?? 0, 0),
           options,
           prices: [{
             geo_constraint: { country: 'USA' },
@@ -328,7 +319,6 @@ export async function createFaireDraft(productId: string): Promise<Result> {
     : [{
         idempotence_token: `${productId}-draft-v001`,
         sku: `${product.handle ?? productId.slice(-8)}-001`,
-        available_quantity: 0,
         options: [],
         prices: [{
           geo_constraint: { country: 'USA' },
@@ -345,7 +335,7 @@ export async function createFaireDraft(productId: string): Promise<Result> {
   const payload = {
     idempotence_token: `${productId}-draft`,
     name: product.title,
-    short_description: plainDescription.slice(0, 75),
+    short_description: shorten(plainDescription),
     description: plainDescription,
     lifecycle_state: 'DRAFT' as const,
     unit_multiplier: 1,
@@ -372,7 +362,11 @@ export async function createFaireDraft(productId: string): Promise<Result> {
 
     revalidatePath(`/admin/products/${productId}`)
     revalidatePath('/admin/faire')
-    return { ok: true }
+    const guessed = dbVariants.filter(v => !v.wholesale_price).length
+    return {
+      ok: true,
+      warning: guessed ? `Draft created. ${guessed} option(s) had no wholesale price, so half of retail was used.` : undefined,
+    }
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : 'Failed to create Faire draft' }
   }

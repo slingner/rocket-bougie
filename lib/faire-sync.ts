@@ -1,17 +1,22 @@
-// Compares this site with Faire, and sends stock and photos there (server only). Nothing on Faire is ever deleted.
+// Compares this site with Faire, and sends photos there (server only). Nothing on Faire is ever deleted.
+// Stock is left alone on purpose, so stores can order more than what's counted here.
 
 import { findVariant } from './etsy-utils'
 import type { SiteVariant } from './etsy-utils'
 import { SITE_VARIANT_COLUMNS } from './etsy-stock'
-import { getFaireProduct, getFaireStock, listFaireProducts, updateFaireProduct, updateFaireStock } from './faire'
+import { allFaireImages, getFaireProduct, updateFaireProduct } from './faire'
 import type { FaireImage, FaireProduct, FaireVariant } from './faire'
 import { sizedImage } from './image-url'
 import { pairSamePhotos } from './photo-match'
 import { createAdminClient } from './supabase/server'
 
-export type PricedVariant = SiteVariant & { wholesale_price: number | null; retail_price: number | null }
+export type PricedVariant = SiteVariant & {
+  compare_at_price: number | null
+  wholesale_price: number | null
+  retail_price: number | null
+}
 
-export const FAIRE_VARIANT_COLUMNS = `${SITE_VARIANT_COLUMNS}, wholesale_price, retail_price` as const
+export const FAIRE_VARIANT_COLUMNS = `${SITE_VARIANT_COLUMNS}, compare_at_price, wholesale_price, retail_price` as const
 
 const messageFrom = (err: unknown) => (err instanceof Error ? err.message : 'Unknown error')
 
@@ -26,6 +31,11 @@ export function usPrice(variant: FaireVariant): { wholesale: number | null; reta
   return { wholesale: dollars(usa?.wholesale_price), retail: dollars(usa?.retail_price) }
 }
 
+/** The retail price to suggest to stores. A sale here doesn't lower it. */
+export function retailPrice(v: Pick<PricedVariant, 'price' | 'compare_at_price' | 'retail_price'>): number {
+  return Number(v.retail_price) || Math.max(Number(v.price), Number(v.compare_at_price ?? 0))
+}
+
 /** Pair Faire's variants with ours, by options and then SKU. Any that aren't a clear one-to-one match are left out. */
 export function matchFaireVariants<V extends SiteVariant>(variants: V[], faireVariants: FaireVariant[]) {
   const pairs = faireVariants.flatMap(faireVariant => {
@@ -38,72 +48,9 @@ export function matchFaireVariants<V extends SiteVariant>(variants: V[], faireVa
   return pairs.filter(({ variant }) => pairs.filter(p => p.variant === variant).length === 1)
 }
 
-const faireOptionName = (variant: FaireVariant) =>
-  variant.options?.map(o => o.value).join(' / ') || variant.sku || 'the product'
-
-// ---- Stock -------------------------------------------------------
-
-export interface FaireStockPreview {
-  id: string
-  title: string
-  /** `from` is null when Faire isn't counting that option yet. */
-  changes: { variantId: string; option: string; from: number | null; to: number }[]
-  problem: string | null
-}
-
-/** Every linked product with a count that's different on Faire, or that couldn't be compared. */
-export async function previewStock(): Promise<FaireStockPreview[]> {
-  const [{ data, error }, faireProducts] = await Promise.all([
-    createAdminClient()
-      .from('products')
-      .select(`id, title, faire_product_id, product_variants ( ${SITE_VARIANT_COLUMNS} )`)
-      .not('faire_product_id', 'is', null)
-      .order('title'),
-    listFaireProducts(),
-  ])
-  if (error) throw new Error(error.message)
-
-  const byId = new Map(faireProducts.map(p => [p.id, p]))
-  const products = data.map(({ id, title, faire_product_id, product_variants }) => {
-    const product = byId.get(faire_product_id)
-    const onFaire = product ? liveVariants(product) : []
-    const matches = matchFaireVariants(product_variants as SiteVariant[], onFaire)
-    const unmatched = onFaire.filter(v => !matches.some(m => m.faireVariant === v))
-    const problem = !product ? 'It wasn’t found on Faire. It may have been deleted there.'
-      : unmatched.length ? `These Faire options don’t match one here: ${unmatched.map(faireOptionName).join('; ')}`
-      : null
-    // Backordered variants keep selling at zero here, so sending their count would stop them on Faire
-    const counted = matches.filter(m => m.variant.inventory_policy !== 'continue' && m.variant.inventory_quantity !== null)
-    return { id, title, problem, counted }
-  })
-
-  const variantIds = products.flatMap(p => p.counted.map(m => m.faireVariant.id))
-  const stock = await getFaireStock(variantIds)
-  if (variantIds.length && !stock.size) throw new Error('Faire didn’t send back any counts, so nothing could be compared')
-
-  return products
-    .map(({ counted, ...product }) => ({
-      ...product,
-      changes: counted.flatMap(({ variant, faireVariant }) => {
-        const from = stock.get(faireVariant.id) ?? null
-        const to = Math.max(variant.inventory_quantity ?? 0, 0)
-        return from === to ? [] : [{ variantId: faireVariant.id, option: faireOptionName(faireVariant), from, to }]
-      }),
-    }))
-    .filter(p => p.changes.length || p.problem)
-}
-
-/** Send the counts that are different. */
-export async function sendStock(): Promise<{ sent: number; failed: number }> {
-  const updates = (await previewStock()).flatMap(p => p.changes)
-    .map(({ variantId, to }) => ({ product_variant_id: variantId, on_hand_quantity: to }))
-  const failed = (await updateFaireStock(updates)).length
-  return { sent: updates.length - failed, failed }
-}
-
 // ---- Photos ------------------------------------------------------
 
-interface SiteImage { id: string; url: string; position: number; synced_to_faire: boolean | null; faire_image_id: string | null }
+export interface SiteImage { id: string; url: string; position: number; synced_to_faire: boolean | null; faire_image_id: string | null }
 interface LinkedProduct { id: string; title: string; faire_product_id: string; product_images: SiteImage[] }
 
 async function getProducts(ids: string[]): Promise<LinkedProduct[]> {
@@ -127,20 +74,37 @@ async function savePair(image: SiteImage, faire_image_id: string | null) {
   if (error) throw new Error(error.message)
 }
 
+/** The photos on each side that aren't known to be on the other. */
+export function unpairedPhotos(siteImages: SiteImage[], faireImages: FaireImage[]) {
+  const onFaire = new Set(faireImages.map(i => i.id))
+  const known = new Set(siteImages.map(i => i.faire_image_id))
+  return {
+    here: siteImages.filter(i => !i.faire_image_id || !onFaire.has(i.faire_image_id)),
+    there: faireImages.filter(i => !known.has(i.id)),
+  }
+}
+
 /** Remember which photos are the same on both sides, and return the ones that are missing from Faire. */
 async function findMissing(product: LinkedProduct, faireImages: FaireImage[]): Promise<SiteImage[]> {
-  const onFaire = new Set(faireImages.map(i => i.id))
-  const known = new Set(product.product_images.map(i => i.faire_image_id))
-  const here = product.product_images.filter(i => !i.faire_image_id || !onFaire.has(i.faire_image_id))
-  const there = faireImages.filter(i => !known.has(i.id))
+  const { here, there } = unpairedPhotos(product.product_images, faireImages)
 
-  const pairs = here.length && there.length
-    ? await pairSamePhotos(
-        here, image => sizedImage(image.url, 256, process.env.NEXT_PUBLIC_SITE_URL),
-        there, image => image.url,
-      )
-    : []
-  const pairedWith = new Map(pairs)
+  // Faire remembers where a photo we sent came from, so most don't need downloading to compare
+  const pairedWith = new Map<SiteImage, FaireImage>()
+  for (const image of here) {
+    const sent = there.find(i => i.original_url === image.url)
+    if (sent) pairedWith.set(image, sent)
+  }
+  const used = new Set(pairedWith.values())
+  const hereLeft = here.filter(i => !pairedWith.has(i))
+  const thereLeft = there.filter(i => !used.has(i))
+  if (hereLeft.length && thereLeft.length) {
+    const pairs = await pairSamePhotos(
+      hereLeft, image => sizedImage(image.url, 256, process.env.NEXT_PUBLIC_SITE_URL),
+      thereLeft, image => image.url,
+    )
+    for (const [image, same] of pairs) pairedWith.set(image, same)
+  }
+
   for (const image of here) await savePair(image, pairedWith.get(image)?.id ?? null)
   return here.filter(image => !pairedWith.has(image))
 }
@@ -157,8 +121,7 @@ export async function previewPhotos(productIds: string[]): Promise<FairePhotoPre
   return Promise.all((await getProducts(productIds)).map(async product => {
     const { id, title } = product
     try {
-      const { images } = await getFaireProduct(product.faire_product_id)
-      const missing = await findMissing(product, images)
+      const missing = await findMissing(product, allFaireImages(await getFaireProduct(product.faire_product_id)))
       return { id, title, toFaire: missing.map(image => sizedImage(image.url, 128)), problem: null }
     } catch (err) {
       return { id, title, toFaire: [], problem: messageFrom(err) }
@@ -170,8 +133,9 @@ export async function previewPhotos(productIds: string[]): Promise<FairePhotoPre
 export async function sendPhotos(productId: string) {
   const [product] = await getProducts([productId])
   if (!product) throw new Error('This product is not linked to Faire')
-  let { images } = await getFaireProduct(product.faire_product_id)
-  for (const image of await findMissing(product, images)) {
+  const faireProduct = await getFaireProduct(product.faire_product_id)
+  let { images } = faireProduct
+  for (const image of await findMissing(product, allFaireImages(faireProduct))) {
     const before = new Set(images.map(i => i.id))
     const updated = await updateFaireProduct(product.faire_product_id, {
       images: [...images.map(({ id, url, sequence }) => ({ id, url, sequence })), { url: image.url }],

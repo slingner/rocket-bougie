@@ -194,7 +194,7 @@ function ListingTableRow({
       {/* Thumbnail */}
       <td style={{ padding: '0.75rem 0.75rem 0.75rem 0' }}>
         {listing.thumb
-          ? <img src={listing.thumb} alt="" width={40} height={40} style={{ objectFit: 'cover', borderRadius: 4, display: 'block' }} /> // eslint-disable-line @next/next/no-img-element
+          ? <img src={listing.thumb} alt="" loading="lazy" width={40} height={40} style={{ objectFit: 'cover', borderRadius: 4, display: 'block' }} /> // eslint-disable-line @next/next/no-img-element
           : <div style={{ width: 40, height: 40, background: 'var(--muted)', borderRadius: 4 }} />}
       </td>
 

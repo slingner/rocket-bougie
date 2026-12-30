@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/server'
-import { listFaireProducts } from '@/lib/faire'
+import { allFaireImages, listFaireProducts } from '@/lib/faire'
 
 export const maxDuration = 60
 
@@ -16,7 +16,7 @@ export async function GET(request: Request) {
 
     // Fetch all Faire products in 2–3 paginated API calls
     const faireProducts = await listFaireProducts()
-    const faireImageIds = new Set(faireProducts.flatMap(p => p.images.map(i => i.id)))
+    const faireImageIds = new Set(faireProducts.flatMap(p => allFaireImages(p).map(i => i.id)))
 
     // Find our tracked images whose Faire ID is no longer on Faire
     const { data: trackedImages } = await supabase
