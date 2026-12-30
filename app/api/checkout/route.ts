@@ -213,8 +213,8 @@ export async function POST(req: Request) {
             fixed_amount: { amount: shippingAmountCents, currency: 'usd' },
             display_name: shippingAmountCents === 0 ? 'Free Shipping' : 'USPS First-Class Mail',
             delivery_estimate: {
-              minimum: { unit: 'business_day', value: 1 },
-              maximum: { unit: 'business_day', value: 5 },
+              minimum: { unit: 'business_day', value: 5 },
+              maximum: { unit: 'business_day', value: 7 },
             },
             tax_behavior: 'exclusive',
           },
