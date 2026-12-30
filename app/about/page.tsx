@@ -20,7 +20,7 @@ const LINKS = [
 const CSS = `
 .ab-page { max-width: 1400px; margin: 0 auto; padding: clamp(1.25rem, 2vw, 2rem) 1.5rem clamp(3rem, 5vw, 5rem); }
 .ab-frame { container-type: inline-size; border: 1px solid var(--border); border-radius: 1rem; overflow: hidden; }
-.ab { background: #FFF; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(clamp(300px, 19.5cqi, 440px), auto)); }
+.ab { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(clamp(300px, 19.5cqi, 440px), auto)); }
 .ab h1, .ab h2 { font-weight: 400; letter-spacing: -0.03em; line-height: 1; margin: 0; text-wrap: balance; }
 .ab p { margin: 0; line-height: 1.5; text-wrap: pretty; }
 
@@ -34,12 +34,13 @@ const CSS = `
 .ab h1 { font-size: clamp(2.75rem, 6cqi, 9rem); }
 .ab-hello p { font-size: clamp(1rem, 1.2cqi, 1.4rem); max-width: 40em; }
 
-.ab-make { grid-column: span 3; border-top: 1px solid var(--border); justify-content: center; gap: 1rem; padding-block: clamp(2.5rem, 4cqi, 5rem); }
+.ab-name { background: #FFE99E; color: #1D3F8F; }
+.ab-make { background: #FFF4DC; color: #17324A; grid-column: span 3; justify-content: center; gap: 1rem; padding-block: clamp(2.5rem, 4cqi, 5rem); }
 .ab-make h2 { font-size: clamp(1.5rem, 1.8cqi, 2.25rem); letter-spacing: -0.015em; }
 .ab-make p { font-family: var(--font-serif), Georgia, serif; font-size: clamp(2rem, 4cqi, 5.5rem); line-height: 1.08; letter-spacing: -0.03em; }
 
 .ab-links { border-top: 1px solid var(--border); grid-column: 1 / -1; align-self: start; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--border); }
-.ab-link { justify-content: flex-start; gap: 0.9rem; color: inherit; text-decoration: none; background: #FFF; transition: background 0.2s; }
+.ab-link { justify-content: flex-start; gap: 0.9rem; color: inherit; text-decoration: none; background: var(--background); transition: background 0.2s; }
 .ab-link:hover { background: #FFD648; }
 .ab-link:focus-visible { outline-offset: -4px; }
 .ab-link h2 { font-size: clamp(2rem, 2.6cqi, 3.5rem); }
@@ -114,7 +115,7 @@ export default function AboutPage() {
               <h2>Tammy</h2>
               <p>Tammy is the heart of the designs. She adds the beauty, warmth and technical artistry that make each illustration worth keeping.</p>
             </section>
-            <section className="ab-tile">
+            <section className="ab-tile ab-name">
               <h2>Our name</h2>
               <p>We wanted a name that was as fun as our art, and Rocket Boogie made us smile.</p>
             </section>
