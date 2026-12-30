@@ -236,6 +236,7 @@
 - [x] Product cards and footer links no longer load their pages ahead of a click
 - [x] Shipping page and FAQ say we ship within the U.S. only, matching checkout
 - [x] FAQ page redesigned in the shop colors, and every answer checked and rewritten
+- [x] About page redesigned in the shop colors, with the photo beside the intro so the story shows without scrolling
 - [x] Events page redesigned around the booth photo, with past events listed by year
 - [x] Add the past events we went to (`EVENTS` in `app/events/page.tsx`)
 
