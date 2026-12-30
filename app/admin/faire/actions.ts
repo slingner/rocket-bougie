@@ -9,6 +9,7 @@ import {
   liveVariants, matchFaireVariants, previewPhotos, retailPrice, sendPhotos, usPrice, FAIRE_VARIANT_COLUMNS,
 } from '@/lib/faire-sync'
 import type { FairePhotoPreview, PricedVariant } from '@/lib/faire-sync'
+import { MAX_SHORT_DESCRIPTION } from '@/lib/faire-text'
 import { decodeEntities, stripHtml, textToHtml } from '@/lib/formatting'
 import { importProduct } from '@/lib/import-product'
 import { revalidateStorefront } from '@/lib/revalidate'
@@ -19,16 +20,8 @@ type Result<T = object> = ({ ok: true; warning?: string } & T) | { ok: false; er
 
 const messageFrom = (err: unknown) => (err instanceof Error ? err.message : 'Unknown error')
 
-// Faire's limits
+// The most Faire allows
 const MAX_DESCRIPTION = 3000
-const MAX_SHORT_DESCRIPTION = 75
-
-/** The start of a description, ending on a whole word. */
-function shorten(text: string): string {
-  const line = text.replace(/\s+/g, ' ').trim()
-  if (line.length <= MAX_SHORT_DESCRIPTION) return line
-  return line.slice(0, MAX_SHORT_DESCRIPTION + 1).replace(/\s+\S*$/, '').slice(0, MAX_SHORT_DESCRIPTION)
-}
 
 async function getLinkedProduct(productId: string) {
   const { data, error } = await createAdminClient()
@@ -243,8 +236,13 @@ export async function sendFairePhotos(productId: string): Promise<Result> {
  * Create a draft on Faire from a product. Retailers can't see it until it's published there.
  * It has no stock count, so Faire doesn't limit how many can be ordered.
  */
-export async function createFaireDraft(productId: string): Promise<Result> {
+export async function createFaireDraft(productId: string, shortDescription: string): Promise<Result> {
   await requireAdmin()
+  const short_description = shortDescription.trim()
+  if (!short_description) return { ok: false, error: 'Add a short description first' }
+  if (short_description.length > MAX_SHORT_DESCRIPTION) {
+    return { ok: false, error: `The short description can be ${MAX_SHORT_DESCRIPTION} characters at most` }
+  }
   const supabase = await createAdminClient()
 
   const { data: product } = await supabase
@@ -335,7 +333,7 @@ export async function createFaireDraft(productId: string): Promise<Result> {
   const payload = {
     idempotence_token: `${productId}-draft`,
     name: product.title,
-    short_description: shorten(plainDescription),
+    short_description,
     description: plainDescription,
     lifecycle_state: 'DRAFT' as const,
     unit_multiplier: 1,

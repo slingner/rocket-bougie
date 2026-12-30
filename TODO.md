@@ -127,7 +127,7 @@
 - [ ] Test fulfill an order in admin → confirm shipping email sends
 
 ## Phase 11: Faire Integration ✅ (in progress)
-- [x] Create Faire draft from admin product page
+- [x] Create Faire draft from admin product page, with a box to write the short description
 - [x] Sync product name, description, images to Faire via API
 - [x] Wholesale + retail price fields on variants, sent to Faire on draft creation
 - [x] Faire admin page laid out like the Etsy one: link or import products, copy title, description and prices either way, and send missing photos. Stock is left out on purpose so stores can order as much as they like

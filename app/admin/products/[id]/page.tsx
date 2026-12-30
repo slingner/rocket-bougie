@@ -8,6 +8,8 @@ import DeleteProductButton from '../DeleteProductButton'
 import EtsyPublishButton from '../EtsyPublishButton'
 import { isEtsyConnected } from '@/lib/etsy'
 import { isFaireConnected } from '@/lib/faire'
+import { shorten } from '@/lib/faire-text'
+import { stripHtml } from '@/lib/formatting'
 
 export const metadata = { title: 'Edit Product | Admin' }
 
@@ -75,7 +77,12 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
           View on shop ↗
         </Link>
         {isFaireConnected() && (
-          <FaireDraftButton productId={product.id} linked={!!product.faire_product_id} hasPhotos={!!images?.length} />
+          <FaireDraftButton
+            productId={product.id}
+            linked={!!product.faire_product_id}
+            hasPhotos={!!images?.length}
+            suggestedText={shorten(stripHtml(product.description ?? ''))}
+          />
         )}
         {etsyConnected && (
           <EtsyPublishButton productId={product.id} listingId={product.etsy_listing_id} />

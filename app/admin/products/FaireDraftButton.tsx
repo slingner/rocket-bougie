@@ -4,21 +4,27 @@ import { useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { createFaireDraft, unlinkFaireProduct } from '@/app/admin/faire/actions'
+import { MAX_SHORT_DESCRIPTION } from '@/lib/faire-text'
 
 /** Creates a Faire draft, or shows the link once there is one. Syncing is on the Faire admin page. */
-export default function FaireDraftButton({ productId, linked, hasPhotos }: {
+export default function FaireDraftButton({ productId, linked, hasPhotos, suggestedText }: {
   productId: string
   linked: boolean
   hasPhotos: boolean
+  /** What the short description starts out as. */
+  suggestedText: string
 }) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const [message, setMessage] = useState('')
+  const [showForm, setShowForm] = useState(false)
+  const [text, setText] = useState('')
 
-  function run(action: typeof createFaireDraft) {
+  function run(action: () => ReturnType<typeof createFaireDraft>) {
     setMessage('')
     startTransition(async () => {
-      const result = await action(productId)
+      const result = await action()
+      if (result.ok) setShowForm(false)
       setMessage(result.ok ? result.warning ?? '' : result.error)
       router.refresh()
     })
@@ -40,7 +46,7 @@ export default function FaireDraftButton({ productId, linked, hasPhotos }: {
         <button
           onClick={() => {
             if (confirm('Unlink this product from Faire? This only removes the link here. It won\'t delete the product on Faire.')) {
-              run(unlinkFaireProduct)
+              run(() => unlinkFaireProduct(productId))
             }
           }}
           disabled={isPending}
@@ -54,22 +60,78 @@ export default function FaireDraftButton({ productId, linked, hasPhotos }: {
     )
   }
 
-  const ready = hasPhotos && !isPending
+  function handleToggle() {
+    setMessage('')
+    if (!showForm) setText(suggestedText)
+    setShowForm(!showForm)
+  }
+
+  const ready = !isPending && !!text.trim()
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-      {problem}
+    <div style={{ position: 'relative' }}>
       <button
-        onClick={() => run(createFaireDraft)}
-        disabled={!ready}
+        onClick={handleToggle}
+        disabled={!hasPhotos || isPending}
         title={hasPhotos ? undefined : 'Add at least one photo first'}
         style={{
           fontSize: '0.8rem', padding: '0.35rem 0.75rem', border: '1px dashed var(--border)', borderRadius: 4,
-          background: 'transparent', cursor: ready ? 'pointer' : 'not-allowed', opacity: ready ? 1 : 0.4,
+          background: 'transparent', cursor: hasPhotos ? 'pointer' : 'not-allowed', opacity: hasPhotos ? 1 : 0.4,
           fontFamily: 'inherit', color: 'var(--foreground)', whiteSpace: 'nowrap',
         }}
       >
-        {isPending ? 'Creating…' : '+ Create Faire draft'}
+        + Create Faire draft
       </button>
+
+      {!showForm && problem}
+      {showForm && (
+        <div style={{
+          position: 'absolute', top: 'calc(100% + 8px)', right: 0, zIndex: 100, width: 320, padding: '1rem',
+          display: 'flex', flexDirection: 'column', gap: '0.75rem', background: 'var(--background)',
+          border: '1px solid var(--border)', borderRadius: 6, boxShadow: '0 4px 16px rgba(0,0,0,0.1)',
+        }}>
+          <label style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', fontSize: '0.775rem' }}>
+            Short description
+            <textarea
+              value={text}
+              onChange={(e) => setText(e.target.value.replace(/\n/g, ' '))}
+              maxLength={MAX_SHORT_DESCRIPTION}
+              rows={3}
+              autoFocus
+              style={{
+                fontSize: '0.8rem', padding: '0.4rem 0.5rem', border: '1px solid var(--border)', borderRadius: 4,
+                background: 'var(--background)', color: 'var(--foreground)', fontFamily: 'inherit', resize: 'none',
+              }}
+            />
+            <span style={{ opacity: 0.6 }}>{text.length} of {MAX_SHORT_DESCRIPTION} characters</span>
+          </label>
+
+          {problem}
+
+          <div style={{ display: 'flex', gap: '0.5rem' }}>
+            <button
+              onClick={() => run(() => createFaireDraft(productId, text))}
+              disabled={!ready}
+              style={{
+                fontSize: '0.8rem', padding: '0.4rem 0.875rem', border: '1px solid var(--border)', borderRadius: 4,
+                background: 'transparent', cursor: ready ? 'pointer' : 'not-allowed', opacity: ready ? 1 : 0.4,
+                fontFamily: 'inherit', color: 'var(--foreground)',
+              }}
+            >
+              {isPending ? 'Creating…' : 'Create Faire draft'}
+            </button>
+            <button
+              onClick={handleToggle}
+              disabled={isPending}
+              style={{
+                fontSize: '0.8rem', padding: '0.4rem 0.5rem', border: 'none', background: 'transparent',
+                cursor: 'pointer', opacity: 0.4, fontFamily: 'inherit', color: 'var(--foreground)',
+              }}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
