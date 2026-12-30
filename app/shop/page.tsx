@@ -8,7 +8,7 @@ import { STICKER_CLUB_ENABLED } from '@/lib/features'
 import ShopControls from '@/components/ShopControls'
 import { getActiveDiscountRules } from '@/lib/discount-actions'
 import { advertisedDealsActive } from '@/lib/discounts'
-import { getShopCollections, getShopProducts, getShopSection } from '@/lib/shop-products'
+import { getShopCollections, getShopProducts, getShopSection, typeSections } from '@/lib/shop-products'
 
 const typeTagMap: Record<string, string[]> = {
   stickers: ['sticker'],
@@ -17,14 +17,6 @@ const typeTagMap: Record<string, string[]> = {
   'mini-prints': ['mini-print'],
   cards: ['greeting-card'],
 }
-
-const typeSections = [
-  { slug: 'stickers',      label: 'Stickers',       tags: ['sticker'] },
-  { slug: 'sticker-packs', label: 'Sticker Packs',  tags: ['sticker-pack'] },
-  { slug: 'prints',        label: 'Prints',          tags: ['print'] },
-  { slug: 'mini-prints',   label: 'Mini Prints',     tags: ['mini-print'] },
-  { slug: 'cards',         label: 'Greeting Cards',  tags: ['greeting-card'] },
-]
 
 const cardCategories = [
   { label: 'All Cards', slug: null },

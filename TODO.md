@@ -40,6 +40,8 @@
 - [x] Favicon + Apple touch icon
 - [x] Collection cards with real product images
 - [x] Wholesale page (Faire embed)
+- [x] Wholesale catalog PDF at `/wholesale/catalog.pdf`, made from products that have a wholesale price and shown on the wholesale page
+- [ ] Add order minimums, case packs and shipping terms to the catalog PDF (`Terms` in `components/WholesaleCatalog.tsx`)
 - [x] Etsy Shop link corrected to RocketBoogieCo shop
 
 ## Phase 5: Transactional Emails ✅

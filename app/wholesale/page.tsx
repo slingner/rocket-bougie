@@ -1,11 +1,29 @@
 import Nav from '@/components/Nav'
+import { getWholesaleCatalog } from '@/lib/wholesale-catalog'
+
+export const revalidate = 86400 // the same as the catalog PDF
 
 export const metadata = {
   title: 'Wholesale | Rocket Boogie Co.',
   description: 'Carry Rocket Boogie Co. in your shop. Browse and order wholesale through Faire.',
 }
 
-export default function WholesalePage() {
+const CATALOG = '/wholesale/catalog.pdf'
+
+// Styled like the deal strips on the shop page (components/DealBanner.tsx)
+const CSS = `
+.catalog-strip { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; flex-wrap: wrap; background: #8FD6EE; color: #17324A; border-radius: 1rem; padding: 1.75rem 2rem; margin-bottom: 1.5rem; }
+.catalog-strip h2 { font-weight: 400; font-size: clamp(1.5rem, 2.7vw, 2.4rem); line-height: 1; letter-spacing: -0.025em; margin: 0 0 0.5rem; }
+.catalog-strip p { font-size: 0.875rem; line-height: 1.4; margin: 0; }
+.catalog-button { flex: none; padding: 0.7rem 1.4rem; border-radius: 0.625rem; background: var(--accent); border: 1.5px solid var(--accent-border); color: var(--foreground); font-size: 0.9rem; font-weight: 600; text-decoration: none; transition: opacity 0.15s; }
+.catalog-viewer { display: block; width: 100%; height: 820px; border: 1px solid var(--border); border-radius: 1rem; margin-bottom: 2.5rem; }
+/* Phones don't show PDFs inside a page, so they only get the button */
+@media (max-width: 820px) { .catalog-viewer { display: none; } }
+`
+
+export default async function WholesalePage() {
+  const hasCatalog = (await getWholesaleCatalog()).length > 0
+
   return (
     <>
       <Nav />
@@ -43,6 +61,20 @@ export default function WholesalePage() {
             Open in Faire ↗
           </a>
         </div>
+
+        {hasCatalog && (
+          <section>
+            <style>{CSS}</style>
+            <div className="catalog-strip">
+              <div>
+                <h2>Wholesale Catalog</h2>
+                <p>Every product we sell wholesale, with sizes, SKUs and prices.</p>
+              </div>
+              <a href={CATALOG} target="_blank" className="catalog-button hover:opacity-80">Open the PDF</a>
+            </div>
+            <iframe src={`${CATALOG}#view=FitH`} title="Rocket Boogie Co. wholesale catalog" className="catalog-viewer" loading="lazy" />
+          </section>
+        )}
 
         {/* Faire embed */}
         <div

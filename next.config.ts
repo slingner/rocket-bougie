@@ -1,6 +1,11 @@
 import type { NextConfig } from 'next'
 
 const nextConfig: NextConfig = {
+  // The wholesale catalog reads these when it's made, so they need to go along with it to Vercel
+  outputFileTracingIncludes: {
+    '/wholesale/catalog.pdf': ['./assets/fonts/*.woff', './assets/rocket.webp', './public/logo.png'],
+  },
+
   images: {
     // Cache optimized images for 31 days — product images rarely change
     minimumCacheTTL: 60 * 60 * 24 * 31,
