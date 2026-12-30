@@ -117,6 +117,7 @@
 ## Temporary / Pending
 - [x] Re-enable Next.js image optimization on ProductCard
 - [x] Restore `sizes` on ProductCard (lost in the March quota workaround) so cards stop downloading oversized images, and serve the logo and rocket as pre-sized files that skip the optimizer
+- [x] Fix blurry photos in the header dropdown menus (they were sized for the panel width, not the taller size they are drawn at)
 - [ ] Sticker Club is hidden for now. To bring it back, set `STICKER_CLUB_ENABLED` to `true` in `lib/features.ts`
 - [ ] Check Vercel image cache reads about a week after the `sizes` fix deploys (vercel.com/dashboard/usage)
 
