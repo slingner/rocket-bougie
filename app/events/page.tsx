@@ -96,7 +96,7 @@ export default function EventsPage() {
         <style>{CSS}</style>
 
         <div className="ev-photo">
-          <Image src="/events-booth.webp" alt="Two people looking through prints at the Rocket Boogie Co. booth, with the Bay Bridge behind it" fill priority sizes="100vw" />
+          <Image src="/booth-waterfront.webp" alt="Two people looking through prints at the Rocket Boogie Co. booth, with the Bay Bridge behind it" fill priority sizes="100vw" />
           <div className="ev-scallop" style={{ bottom: -1, '--edge': 'var(--background)' } as CSSProperties} />
         </div>
 
