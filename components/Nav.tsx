@@ -20,9 +20,10 @@ const productTypes = [
   { label: 'Greeting Cards', slug: 'cards', img: `${IMG}/2f1dc222-3a48-4de2-8fa2-2422834656ba/1.jpg` },
 ]
 
-const aboutItems = [
+const moreItems = [
   { label: 'About Us', href: '/about', img: '/about-booth.jpg', eyebrow: 'Our story', caption: 'Scott & Tammy' },
   { label: 'Events', href: '/events', img: '/rbc-milo.png', eyebrow: 'Find us in person', caption: 'Pop-ups & markets' },
+  { label: 'Wholesale', href: '/wholesale', img: '/wholesale-catalog.webp', eyebrow: 'For shops', caption: 'Our catalog' },
   { label: 'FAQ', href: '/faq', img: '/scott-tammy.png', eyebrow: 'Questions?', caption: 'We have answers' },
 ]
 
@@ -43,7 +44,9 @@ function loadCollections() {
   return collectionsPromise
 }
 
-type DropdownKey = 'collections' | 'shop' | 'about' | null
+const MORE_WIDTH = 460
+
+type DropdownKey = 'collections' | 'shop' | 'more' | null
 
 export default function Nav() {
   const [menuOpen, setMenuOpen] = useState(false)
@@ -57,7 +60,8 @@ export default function Nav() {
 
   const [collectionsHighlight, setCollectionsHighlight] = useState<NavCollection | null>(null)
   const [shopHighlight, setShopHighlight] = useState<(typeof productTypes)[0] | null>(null)
-  const [aboutHighlight, setAboutHighlight] = useState<(typeof aboutItems)[0] | null>(null)
+  const [moreCenter, setMoreCenter] = useState(0)
+  const [moreHighlight, setMoreHighlight] = useState<(typeof moreItems)[0] | null>(null)
 
   useEffect(() => {
     const supabase = createClient()
@@ -77,7 +81,7 @@ export default function Nav() {
   function scheduleClose() {
     closeTimer.current = setTimeout(() => {
       setActiveDropdown(null)
-      setAboutHighlight(null)
+      setMoreHighlight(null)
     }, 150)
   }
 
@@ -87,7 +91,7 @@ export default function Nav() {
   const shopImg = shopHighlight?.img ?? productTypes[0].img
   const shopLabel = shopHighlight?.label ?? productTypes[0].label
   const shopHref = `/shop?type=${shopHighlight?.slug ?? productTypes[0].slug}`
-  const activeAbout = aboutHighlight ?? aboutItems[0]
+  const activeMore = moreHighlight ?? moreItems[0]
 
   return (
     <header
@@ -214,28 +218,32 @@ export default function Nav() {
               </button>
             </div>
 
-            {/* About trigger */}
+            {/* More trigger */}
             <div
-              onMouseEnter={() => openDropdown('about')}
+              onMouseEnter={e => {
+                const { left, width } = e.currentTarget.getBoundingClientRect()
+                setMoreCenter(left + width / 2)
+                openDropdown('more')
+              }}
               onMouseLeave={scheduleClose}
             >
               <button
                 aria-haspopup="true"
-                aria-expanded={activeDropdown === 'about'}
+                aria-expanded={activeDropdown === 'more'}
                 style={{
                   fontSize: '0.875rem', fontWeight: 500, background: 'none', border: 'none',
-                  cursor: 'pointer', opacity: activeDropdown === 'about' ? 1 : 0.7,
+                  cursor: 'pointer', opacity: activeDropdown === 'more' ? 1 : 0.7,
                   fontFamily: 'var(--font-sans)', color: 'var(--foreground)', padding: 0,
                   transition: 'opacity 0.15s', display: 'flex', alignItems: 'center', gap: '0.3rem',
                   textTransform: 'uppercase', letterSpacing: '0.07em',
                 }}
               >
-                About
+                More
                 <span style={{
                   display: 'inline-block', width: 6, height: 6,
                   borderRight: '1.5px solid currentColor', borderBottom: '1.5px solid currentColor',
-                  transform: activeDropdown === 'about' ? 'rotate(-135deg)' : 'rotate(45deg)',
-                  marginBottom: activeDropdown === 'about' ? '-2px' : '2px',
+                  transform: activeDropdown === 'more' ? 'rotate(-135deg)' : 'rotate(45deg)',
+                  marginBottom: activeDropdown === 'more' ? '-2px' : '2px',
                   transition: 'transform 0.2s ease', opacity: 0.5,
                 }} />
               </button>
@@ -454,17 +462,19 @@ export default function Nav() {
         </div>
       )}
 
-      {/* ── About panel ── */}
-      {activeDropdown === 'about' && (
+      {/* ── More panel ── */}
+      {activeDropdown === 'more' && (
         <div
           className="mega-dropdown hidden md:flex"
-          onMouseEnter={() => openDropdown('about')}
+          onMouseEnter={() => openDropdown('more')}
           onMouseLeave={scheduleClose}
           style={{
             position: 'absolute',
             top: '100%',
-            right: '1.5rem',
-            width: 460,
+            // Centered under its button, but never past the right edge of the window
+            left: `min(${moreCenter}px, 100vw - ${MORE_WIDTH / 2}px - 1.5rem)`,
+            transform: 'translateX(-50%)',
+            width: MORE_WIDTH,
             background: 'var(--background)',
             border: '1px solid var(--border)',
             borderTop: 'none',
@@ -476,14 +486,14 @@ export default function Nav() {
         >
           {/* Left: hero image — clickable, switches on hover */}
           <Link
-            href={activeAbout.href}
+            href={activeMore.href}
             onClick={() => setActiveDropdown(null)}
             style={{ width: 180, flexShrink: 0, position: 'relative', background: 'var(--muted)', overflow: 'hidden', minHeight: 220, display: 'block' }}
           >
             <Image
-              key={activeAbout.img}
-              src={activeAbout.img}
-              alt={activeAbout.label}
+              key={activeMore.img}
+              src={activeMore.img}
+              alt={activeMore.label}
               fill
               style={{ objectFit: 'cover' }}
               sizes="180px"
@@ -495,26 +505,23 @@ export default function Nav() {
             }} />
             <div style={{ position: 'absolute', bottom: '1rem', left: '1rem', right: '1rem' }}>
               <span style={{ display: 'block', fontSize: '0.65rem', fontWeight: 600, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.55)', marginBottom: '0.2rem' }}>
-                {activeAbout.eyebrow}
+                {activeMore.eyebrow}
               </span>
               <p style={{ fontFamily: 'var(--font-serif)', fontSize: '1.1rem', fontStyle: 'italic', color: '#fff', margin: 0, lineHeight: 1.2, textShadow: '0 1px 4px rgba(0,0,0,0.3)' }}>
-                {activeAbout.caption}
+                {activeMore.caption}
               </p>
             </div>
           </Link>
 
           {/* Right: links */}
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', padding: '1.5rem 0 1.25rem' }}>
-            <p style={{ fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', opacity: 0.3, margin: '0 0 0.875rem', paddingLeft: '1.25rem' }}>
-              About us
-            </p>
-            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '0.125rem' }}>
-              {aboutItems.map((item) => (
+          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', padding: '1rem 0' }}>
+            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '0.125rem' }}>
+              {moreItems.map((item) => (
                 <Link
                   key={item.href}
                   href={item.href}
                   onClick={() => setActiveDropdown(null)}
-                  onMouseEnter={() => setAboutHighlight(item)}
+                  onMouseEnter={() => setMoreHighlight(item)}
                   className="mega-link-row"
                   style={{
                     display: 'flex', alignItems: 'center', justifyContent: 'space-between',
@@ -553,10 +560,11 @@ export default function Nav() {
             ))}
           </MobileExpandable>
           <div style={{ borderTop: '1px solid var(--border)', margin: '0.25rem 0' }} />
-          <MobileExpandable label="About" expanded={mobileExpanded === 'about'}
-            onToggle={() => setMobileExpanded(mobileExpanded === 'about' ? null : 'about')}>
+          <MobileExpandable label="More" expanded={mobileExpanded === 'more'}
+            onToggle={() => setMobileExpanded(mobileExpanded === 'more' ? null : 'more')}>
             <MobileSubLink href="/about" onClick={() => setMenuOpen(false)}>About Us</MobileSubLink>
             <MobileSubLink href="/events" onClick={() => setMenuOpen(false)}>Events</MobileSubLink>
+            <MobileSubLink href="/wholesale" onClick={() => setMenuOpen(false)}>Wholesale</MobileSubLink>
             <MobileSubLink href="/faq" onClick={() => setMenuOpen(false)}>FAQ</MobileSubLink>
           </MobileExpandable>
           <button onClick={() => { setMenuOpen(false); setSearchOpen(true) }}
