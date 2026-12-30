@@ -7,6 +7,7 @@ import { Fragment } from 'react'
 import path from 'node:path'
 import { Document, Font, Image, Link, Page, StyleSheet, Text, View } from '@react-pdf/renderer'
 import type { CatalogPhoto, CatalogProduct, CatalogSection } from '@/lib/wholesale-catalog'
+import { SECTION_COLORS, TERMS } from '@/lib/wholesale-terms'
 
 const font = (file: string) => path.join(process.cwd(), 'assets/fonts', file)
 Font.register({
@@ -25,16 +26,6 @@ const FOREGROUND = '#1a1a1a'
 const ACCENT = '#EAA221'
 const BORDER = '#e8e4de'
 const SOFT = '#6f6c67'
-
-// Same as each section's strip in components/DealBanner.tsx
-const COLORS: Record<string, { background: string; color: string }> = {
-  stickers: { background: '#F9B7C4', color: '#4A0F1C' },
-  'sticker-packs': { background: '#CDB4F0', color: '#35184F' },
-  prints: { background: '#8FD6EE', color: '#17324A' },
-  'mini-prints': { background: '#FFD648', color: '#1D3F8F' },
-  cards: { background: '#17806A', color: '#FFF4DC' },
-  more: { background: '#FF7F6B', color: '#0A2F72' },
-}
 
 const PHOTO = 60
 
@@ -72,13 +63,6 @@ const s = StyleSheet.create({
 })
 
 const dollars = (amount: number) => `$${amount.toFixed(2)}`
-
-const TERMS = [
-  { label: 'Minimums', lines: ['First order $150', 'Reorders $100'] },
-  { label: 'Case packs', lines: ['Stickers and cards, 6 each', 'Prints and mini prints, 4 each', 'Sticker packs, 4 each'] },
-  { label: 'Shipping', lines: ['Orders ship in 7 to 10 days', 'U.S. addresses only'] },
-  { label: 'Payment', lines: ['Credit card by Stripe invoice', 'Paid before shipping'] },
-]
 
 function Terms() {
   return (
@@ -138,7 +122,7 @@ export default function WholesaleCatalog({ sections, photos, logo, updated }: {
         <Terms />
 
         {sections.map(section => {
-          const colors = COLORS[section.slug]
+          const colors = SECTION_COLORS[section.slug]
           const label = [s.bandLabel, { color: colors.color }]
           return (
             <Fragment key={section.slug}>
