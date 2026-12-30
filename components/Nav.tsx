@@ -14,7 +14,6 @@ const IMG = 'https://blrwnsdqucoudycjkjfq.supabase.co/storage/v1/object/public/p
 
 const productTypes = [
   { label: 'Stickers', slug: 'stickers', img: `${IMG}/2960df10-eaa5-410c-87ab-baba2bb94726/1.png` },
-  { label: 'Sticker Packs', slug: 'sticker-packs', img: `${IMG}/f1f50ecf-9d6c-46e2-91be-d9614a7e8858/1.jpg` },
   { label: 'Prints', slug: 'prints', img: `${IMG}/00e5280a-d7e6-441d-a759-282d93c5206e/1.png` },
   { label: 'Mini Prints', slug: 'mini-prints', img: `${IMG}/017a5229-e402-4ad3-939a-f8d80d4bd165/1.jpg` },
   { label: 'Greeting Cards', slug: 'cards', img: `${IMG}/2f1dc222-3a48-4de2-8fa2-2422834656ba/1.jpg` },

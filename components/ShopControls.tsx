@@ -8,7 +8,6 @@ import Image from 'next/image'
 const productTypes = [
   { label: 'All', slug: null },
   { label: 'Stickers', slug: 'stickers' },
-  { label: 'Sticker Packs', slug: 'sticker-packs' },
   { label: 'Prints', slug: 'prints' },
   { label: 'Mini Prints', slug: 'mini-prints' },
   { label: 'Greeting Cards', slug: 'cards' },

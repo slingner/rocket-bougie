@@ -1,5 +1,5 @@
-// The colorful deal strips at the top of the Stickers, Sticker Packs, Prints, Mini Prints and Greeting
-// Cards pages. The pictures show the deal: three stickers plus a free one, the five in a pack, two prints of each
+// The colorful deal strips on the Stickers, Prints, Mini Prints and Greeting Cards pages. Stickers has
+// two, one above the packs and one above the single stickers. The pictures show the deal: three stickers plus a free one, the five in a pack, two prints of each
 // size, four mini prints, or four cards. They're cutouts of real products, saved in public/deals.
 
 const DEALS = {
