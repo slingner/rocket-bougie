@@ -24,11 +24,11 @@ const EVENTS: Event[] = [
   { name: 'LinkedIn Asian Maker Market', date: '2025-12-11', city: 'San Francisco' },
   { name: 'SJMADE ILLO Mart', date: '2025-09-27', city: 'San José' },
   { name: 'MAUM Market at the Ferry Building', date: '2025-09-21', city: 'San Francisco' },
-  { name: 'Clear the Shelters pet adoption day at the Santa Clara County animal shelter in San Martin', date: '2025-08-23', city: 'San Martin' },
+  { name: 'Clear the Shelters Pet Adoption Day', date: '2025-08-23', city: 'Santa Clara County Animal Shelter, San Martin' },
   { name: 'SJMADE Summer Fair', date: '2025-07-19', city: 'Santa Clara' },
   { name: 'Fort Mason Night Market', date: '2025-06-27', city: 'San Francisco' },
   { name: 'Creative Communal Sunshine Soiree', date: '2025-06-14', city: 'Berkeley' },
-  { name: 'Renegade Craft Los Angeles', date: '2025-04-26', city: 'Los Angeles' },
+  { name: 'Renegade Craft', date: '2025-04-26', city: 'Los Angeles' },
   { name: 'Andytown Winter Wonderland-ytown', date: '2017-12-09', city: 'San Francisco' },
 ]
 
@@ -67,15 +67,19 @@ const CSS = `
 .ev-year { display: grid; grid-template-columns: 1fr 3fr; gap: 1rem 2rem; }
 .ev-year + .ev-year { margin-top: clamp(2.5rem, 5vw, 4rem); }
 .ev-year h3 { font-size: clamp(3rem, 5.5vw, 4.75rem); line-height: 0.8; color: #FFD648; }
-.ev-year ul { list-style: none; margin: 0; padding: 0; columns: 2; column-gap: 3rem; }
-.ev-year li { display: grid; grid-template-columns: 3rem 1fr; break-inside: avoid; padding-bottom: 1rem; line-height: 1.4; font-size: 1.05rem; }
-.ev-year span { color: #8FD6EE; }
+.ev-year ul { list-style: none; margin: 0; padding: 0; }
+.ev-year li { display: grid; grid-template-columns: 4rem 1fr auto; gap: 0 1rem; align-items: baseline; padding: 0.85rem 0; line-height: 1.4; border-top: 1px solid rgba(255, 244, 220, 0.18); }
+.ev-year li:first-child { border-top: none; padding-top: 0; }
+.ev-year b { font-weight: 500; font-size: 1.1rem; }
+.ev-year time { color: #8FD6EE; }
+.ev-year span { opacity: 0.75; }
 
 @media (max-width: 800px) {
   .ev-photo img { object-position: 8% 50%; }
   .ev-top, .ev-year { grid-template-columns: 1fr; }
   .ev-year { gap: 1.5rem; }
-  .ev-year ul { columns: 1; }
+  .ev-year li { grid-template-columns: 3.5rem 1fr; gap: 0.15rem 0; }
+  .ev-year span { grid-column: 2; }
 }
 `
 
@@ -96,7 +100,7 @@ export default function EventsPage() {
         <style>{CSS}</style>
 
         <div className="ev-photo">
-          <Image src="/events-booth.webp" alt="Two people looking through prints at the Rocket Boogie Co. booth, with the Bay Bridge behind it" fill priority sizes="100vw" />
+          <Image src="/booth-waterfront.webp" alt="Two people looking through prints at the Rocket Boogie Co. booth, with the Bay Bridge behind it" fill priority sizes="100vw" />
           <div className="ev-scallop" style={{ bottom: -1, '--edge': 'var(--background)' } as CSSProperties} />
         </div>
 
@@ -143,10 +147,11 @@ export default function EventsPage() {
                 <div key={year} className="ev-year">
                   <h3>{year}</h3>
                   <ul>
-                    {past.filter(e => e.date.startsWith(year)).map(({ name, date }) => (
+                    {past.filter(e => e.date.startsWith(year)).map(({ name, date, city }) => (
                       <li key={date + name}>
-                        <span>{formatDate(date, { month: 'short' })}</span>
-                        {name}
+                        <time dateTime={date}>{formatDate(date, { month: 'short' })}</time>
+                        <b>{name}</b>
+                        <span>{city}</span>
                       </li>
                     ))}
                   </ul>
