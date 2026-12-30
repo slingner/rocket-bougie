@@ -117,6 +117,7 @@
 ## Temporary / Pending
 - [x] Re-enable Next.js image optimization on ProductCard
 - [x] Restore `sizes` on ProductCard (lost in the March quota workaround) so cards stop downloading oversized images, and serve the logo and rocket as pre-sized files that skip the optimizer
+- [x] Fix blurry photos in the header dropdown menus (they were sized for the panel width, not the taller size they are drawn at)
 - [ ] Sticker Club is hidden for now. To bring it back, set `STICKER_CLUB_ENABLED` to `true` in `lib/features.ts`
 - [ ] Check Vercel image cache reads about a week after the `sizes` fix deploys (vercel.com/dashboard/usage)
 
@@ -237,7 +238,7 @@
 - [x] Shipping page and FAQ say we ship within the U.S. only, matching checkout
 - [x] FAQ page redesigned in the shop colors, and every answer checked and rewritten
 - [x] About page redesigned as color cards that each pair our story with a photo or painting
-- [x] Events page redesigned around the booth photo, with past events listed by year
+- [x] Events page redesigned with the booth photo beside our next event, and past events listed by year with where each one was
 - [x] Add the past events we went to (`EVENTS` in `app/events/page.tsx`)
 
 ### To do / decide
