@@ -1,6 +1,9 @@
-// The colorful deal strips on the Stickers, Prints, Mini Prints and Greeting Cards pages. Stickers has
-// two, one above the packs and one above the single stickers. The pictures show the deal: three stickers plus a free one, the five in a pack, two prints of each
-// size, four mini prints, or four cards. They're cutouts of real products, saved in public/deals.
+import { Fragment } from 'react'
+
+// The colorful deal strips on the Stickers, Prints, Mini Prints and Greeting Cards pages. Stickers
+// has two, one above the packs and one above the single stickers. The pictures show the deal: three
+// stickers plus a free one, the five in a pack, two prints of each size, four mini prints, or four
+// cards. They're cutouts of real products, saved in public/deals.
 
 const DEALS = {
   stickers: {
@@ -55,7 +58,7 @@ const CSS = `
 .deal-art span:nth-child(3) img { animation-delay: 0.2s; }
 .deal-art span:nth-child(4) img { animation-delay: 0.45s; }
 .deal-sticker-packs .deal-art span:nth-child(4) img { animation-delay: 0.3s; }
-.deal-sticker-packs .deal-art span:nth-child(5) img { animation-delay: 0.4s; }
+.deal-art span:nth-child(5) img { animation-delay: 0.4s; }
 @keyframes dealPop { from { transform: translateY(130%); } }
 @media (hover: hover) {
   .deal-art span:hover { transform: rotate(calc(var(--tilt) * -1)) translateY(-6px); }
@@ -63,7 +66,7 @@ const CSS = `
 
 /* Sized to look equal: the round one is narrower */
 .deal-stickers { clip-path: none; padding-right: 2rem; }
-.deal-stickers .deal-art { display: flex; align-items: center; justify-content: space-between; width: 636px; zoom: 0.78; }
+.deal-stickers .deal-art { display: flex; align-items: center; justify-content: space-between; width: 670px; zoom: 0.78; }
 .deal-stickers .deal-art span { position: static; zoom: 1; }
 .deal-stickers .deal-art img { animation-name: dealStick; }
 @keyframes dealStick { from { transform: scale(0); } }
@@ -71,6 +74,8 @@ const CSS = `
 .deal-moon-rabbit { width: 122px; --tilt: 4deg; }
 .deal-egg-tart { width: 148px; --tilt: -4deg; }
 .deal-dancing-poppy { width: 144px; --tilt: 4deg; }
+/* Three stickers plus the free one */
+.deal-art .deal-plus { width: 34px; font-size: 60px; line-height: 1; text-align: center; transform: none; }
 
 .deal-happy-sun { left: 0; top: -16px; width: 104px; --tilt: -7deg; }
 .deal-happy-hedgehogs { left: 118px; top: 6px; width: 172px; --tilt: 4deg; }
@@ -110,7 +115,7 @@ const CSS = `
   .deal-art { width: 392px; }
   .deal-art span { zoom: 0.7; }
   .deal-stickers { padding-right: 1.5rem; }
-  .deal-stickers .deal-art { zoom: 0.62; }
+  .deal-stickers .deal-art { zoom: 0.55; }
   .deal-sticker-packs { padding-right: 1.5rem; }
   .deal-sticker-packs .deal-art { zoom: 0.8; }
   .deal-prints { padding-right: 1.5rem; }
@@ -126,7 +131,7 @@ const CSS = `
   .deal-art { position: absolute; left: 50%; bottom: 0; width: 308px; height: 66px; margin-left: -154px; }
   .deal-art span { zoom: 0.56; }
   .deal-stickers { padding-right: 1.1rem; }
-  .deal-stickers .deal-art { zoom: 0.47; height: 150px; margin-left: -318px; }
+  .deal-stickers .deal-art { zoom: 0.47; height: 150px; margin-left: -335px; }
   .deal-sticker-packs { padding-right: 1.1rem; }
   .deal-sticker-packs .deal-art { zoom: 0.62; height: 125px; margin-left: -243px; }
   .deal-prints { padding-right: 1.1rem; }
@@ -165,11 +170,14 @@ export default function DealBanner({ deal }: { deal: keyof typeof DEALS }) {
         <p>{line}</p>
       </div>
       <div className="deal-art" aria-hidden>
-        {images.map(image => (
-          <span key={image} className={`deal-${image}`}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={`/deals/${image}.webp`} alt="" />
-          </span>
+        {images.map((image, i) => (
+          <Fragment key={image}>
+            {deal === 'stickers' && i === 3 && <span className="deal-plus">+</span>}
+            <span className={`deal-${image}`}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={`/deals/${image}.webp`} alt="" />
+            </span>
+          </Fragment>
         ))}
       </div>
     </section>
