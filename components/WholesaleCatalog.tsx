@@ -36,8 +36,6 @@ const COLORS: Record<string, { background: string; color: string }> = {
   more: { background: '#FF7F6B', color: '#0A2F72' },
 }
 
-export const FAIRE_URL = 'https://rocketboogieco.faire.com'
-
 const PHOTO = 60
 
 const s = StyleSheet.create({
@@ -49,10 +47,10 @@ const s = StyleSheet.create({
   logo: { width: 118 },
 
   terms: { flexDirection: 'row', backgroundColor: '#ffffff', border: `1 solid ${BORDER}`, borderRadius: 10, marginBottom: 20 },
-  term: { flex: 1, paddingVertical: 11, paddingHorizontal: 14 },
+  term: { flex: 1, paddingVertical: 11, paddingHorizontal: 11 },
   termLabel: { fontWeight: 600, fontSize: 7, letterSpacing: 0.6, textTransform: 'uppercase', color: '#8a6415', marginBottom: 4 },
-  termText: { fontSize: 8.5, lineHeight: 1.45 },
-  link: { color: FOREGROUND, textDecoration: 'none' },
+  termText: { fontSize: 8, lineHeight: 1.45 },
+  link: { color: FOREGROUND, fontWeight: 600, textDecoration: 'none' },
 
   section: { marginBottom: 20 },
   band: { flexDirection: 'row', alignItems: 'center', borderRadius: 9, paddingVertical: 6, paddingHorizontal: 12, marginBottom: 3 },
@@ -75,23 +73,22 @@ const s = StyleSheet.create({
 
 const dollars = (amount: number) => `$${amount.toFixed(2)}`
 
+const TERMS = [
+  { label: 'Minimums', lines: ['First order $150', 'Reorders $100'] },
+  { label: 'Case packs', lines: ['Stickers and cards, 6 each', 'Prints and mini prints, 4 each', 'Sticker packs, 4 each'] },
+  { label: 'Shipping', lines: ['Orders ship in 7 to 10 days', 'U.S. addresses only'] },
+  { label: 'Payment', lines: ['Credit card by Stripe invoice', 'Paid before shipping'] },
+]
+
 function Terms() {
   return (
     <View style={s.terms}>
-      <View style={s.term}>
-        <Text style={s.termLabel}>How to order</Text>
-        <Text style={s.termText}>Place orders in our Faire shop at</Text>
-        <Link src={FAIRE_URL} style={s.link}><Text style={{ fontWeight: 600 }}>rocketboogieco.faire.com</Text></Link>
-      </View>
-      <View style={[s.term, { borderLeft: `1 solid ${BORDER}` }]}>
-        <Text style={s.termLabel}>Questions</Text>
-        <Text style={s.termText}>Email us any time at</Text>
-        <Link src="mailto:hello@rocketboogie.com" style={s.link}><Text style={{ fontWeight: 600 }}>hello@rocketboogie.com</Text></Link>
-      </View>
-      <View style={[s.term, { borderLeft: `1 solid ${BORDER}` }]}>
-        <Text style={s.termLabel}>Prices</Text>
-        <Text style={s.termText}>All prices are in U.S. dollars. Retail is the price we suggest.</Text>
-      </View>
+      {TERMS.map(({ label, lines }, i) => (
+        <View key={label} style={[s.term, i > 0 ? { borderLeft: `1 solid ${BORDER}` } : {}]}>
+          <Text style={s.termLabel}>{label}</Text>
+          {lines.map(line => <Text key={line} style={s.termText}>{line}</Text>)}
+        </View>
+      ))}
     </View>
   )
 }
@@ -132,7 +129,9 @@ export default function WholesaleCatalog({ sections, photos, logo, updated }: {
         <View style={s.header}>
           <View>
             <Text style={s.title}>Wholesale Catalog</Text>
-            <Text style={s.subtitle}>{sections.map(section => section.label).join(', ')}</Text>
+            <Text style={s.subtitle}>
+              To order, email <Link src="mailto:hello@rocketboogie.com" style={s.link}>hello@rocketboogie.com</Link>
+            </Text>
           </View>
           <Image src={logo} style={s.logo} />
         </View>
@@ -165,6 +164,7 @@ export default function WholesaleCatalog({ sections, photos, logo, updated }: {
         <View style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 6, backgroundColor: ACCENT }} fixed />
         <View style={s.footer} fixed>
           <Text>Rocket Boogie Co.  |  Updated {updated}</Text>
+          <Text>Prices are per item, in U.S. dollars</Text>
           <Text render={({ pageNumber, totalPages }) => `${pageNumber} of ${totalPages}`} />
         </View>
       </Page>

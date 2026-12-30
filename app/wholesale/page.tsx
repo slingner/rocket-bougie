@@ -5,7 +5,7 @@ export const revalidate = 86400 // the same as the catalog PDF
 
 export const metadata = {
   title: 'Wholesale | Rocket Boogie Co.',
-  description: 'Carry Rocket Boogie Co. in your shop. Browse and order wholesale through Faire.',
+  description: 'Carry Rocket Boogie Co. in your shop. Order wholesale directly from us or through Faire.',
 }
 
 const CATALOG = '/wholesale/catalog.pdf'
@@ -43,8 +43,8 @@ export default async function WholesalePage() {
             Wholesale
           </h1>
           <p style={{ opacity: 0.55, fontSize: '0.95rem', lineHeight: 1.6, margin: '0 0 0.5rem', maxWidth: 560 }}>
-            Interested in carrying Rocket Boogie Co. in your shop? We partner with retailers
-            through Faire. Browse our catalog and place orders below.
+            Interested in carrying Rocket Boogie Co. in your shop? You can order directly from us
+            using the catalog, or through our Faire shop.
           </p>
           <a
             href="https://rocketboogieco.faire.com?utm_source=embed"
@@ -67,8 +67,8 @@ export default async function WholesalePage() {
             <style>{CSS}</style>
             <div className="catalog-strip">
               <div>
-                <h2>Wholesale Catalog</h2>
-                <p>Every product we sell wholesale, with sizes, SKUs and prices.</p>
+                <h2>Order directly from us</h2>
+                <p>Email <a href="mailto:hello@rocketboogie.com" style={{ color: 'inherit' }}>hello@rocketboogie.com</a> with the items you&rsquo;d like.</p>
               </div>
               <a href={CATALOG} target="_blank" className="catalog-button hover:opacity-80">Open the PDF</a>
             </div>
