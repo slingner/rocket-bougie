@@ -120,11 +120,10 @@ function ProductRow({ product, photo }: { product: CatalogProduct; photo?: Catal
   )
 }
 
-export default function WholesaleCatalog({ sections, photos, logo, rocket, updated }: {
+export default function WholesaleCatalog({ sections, photos, logo, updated }: {
   sections: CatalogSection[]
   photos: Map<string, CatalogPhoto>
   logo: Buffer
-  rocket: Buffer
   updated: string
 }) {
   return (
@@ -135,10 +134,7 @@ export default function WholesaleCatalog({ sections, photos, logo, rocket, updat
             <Text style={s.title}>Wholesale Catalog</Text>
             <Text style={s.subtitle}>{sections.map(section => section.label).join(', ')}</Text>
           </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Image src={rocket} style={{ height: 62, marginRight: 10, objectFit: 'contain' }} />
-            <Image src={logo} style={s.logo} />
-          </View>
+          <Image src={logo} style={s.logo} />
         </View>
         <Terms />
 
