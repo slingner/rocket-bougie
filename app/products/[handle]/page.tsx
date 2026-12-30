@@ -82,7 +82,7 @@ export async function generateMetadata({ params }: ProductPageProps) {
 // The shop page for each product type, for the breadcrumb
 const SHOP_PAGE_BY_TYPE: Record<string, { slug: string; label: string }> = {
   'Sticker':       { slug: 'stickers', label: 'Stickers' },
-  'Sticker Pack':  { slug: 'sticker-packs', label: 'Sticker Packs' },
+  'Sticker Pack':  { slug: 'stickers', label: 'Stickers' },
   'Print':         { slug: 'prints', label: 'Prints' },
   'Mini Print':    { slug: 'mini-prints', label: 'Mini Prints' },
   'Greeting Card': { slug: 'cards', label: 'Greeting Cards' },

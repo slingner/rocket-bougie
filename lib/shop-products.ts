@@ -9,6 +9,7 @@ const CACHE = { tags: ['shop'], revalidate: 3600 }
 
 export const PAGE_SIZE = 24
 
+// The wholesale catalog's sections. Shops order packs separately from single stickers.
 export const typeSections = [
   { slug: 'stickers',      label: 'Stickers',       tags: ['sticker'] },
   { slug: 'sticker-packs', label: 'Sticker Packs',  tags: ['sticker-pack'] },
@@ -16,6 +17,11 @@ export const typeSections = [
   { slug: 'mini-prints',   label: 'Mini Prints',     tags: ['mini-print'] },
   { slug: 'cards',         label: 'Greeting Cards',  tags: ['greeting-card'] },
 ]
+
+// The shop's sections, where the packs are in with the stickers
+export const shopSections = typeSections
+  .filter(section => section.slug !== 'sticker-packs')
+  .map(section => section.slug === 'stickers' ? { ...section, tags: ['sticker', 'sticker-pack'] } : section)
 
 const PRODUCT_SELECT = `
   id, handle, title, tags, thumbnail_image_id,

@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { permanentRedirect } from 'next/navigation'
 import Nav from '@/components/Nav'
 import ProductGrid from '@/components/ProductGrid'
 import ProductCard from '@/components/ProductCard'
@@ -8,11 +9,10 @@ import { STICKER_CLUB_ENABLED } from '@/lib/features'
 import ShopControls from '@/components/ShopControls'
 import { getActiveDiscountRules } from '@/lib/discount-actions'
 import { advertisedDealsActive } from '@/lib/discounts'
-import { getShopCollections, getShopProducts, getShopSection, typeSections } from '@/lib/shop-products'
+import { getShopCollections, getShopProducts, getShopSection, shopSections } from '@/lib/shop-products'
 
 const typeTagMap: Record<string, string[]> = {
   stickers: ['sticker'],
-  'sticker-packs': ['sticker-pack'],
   prints: ['print'],
   'mini-prints': ['mini-print'],
   cards: ['greeting-card'],
@@ -44,6 +44,11 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
   const activeCollection = params.collection ?? null
   const activeCardCategory = params.cardCategory ?? null
 
+  // Sticker packs used to have their own page. Keep old links and search results working.
+  if (activeType === 'sticker-packs') {
+    permanentRedirect(`/shop?${new URLSearchParams({ ...params, type: 'stickers' })}`)
+  }
+
   const dbCollections = await getShopCollections()
   const collectionTagMap = Object.fromEntries(
     dbCollections.map(c => [c.slug, c.tags as string[]])
@@ -55,7 +60,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
   // ── SECTIONS VIEW (no type filter) ──────────────────────────────────────────
   if (!activeType && !activeCollection) {
     const sectionResults = await Promise.all(
-      typeSections.map(async (section) => ({ ...section, products: await getShopSection(section.tags) }))
+      shopSections.map(async (section) => ({ ...section, products: await getShopSection(section.tags) }))
     )
 
     return (
@@ -112,16 +117,24 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
     cardCategory: activeType === 'cards' ? (activeCardCategory ?? undefined) : undefined,
     sort: activeSort,
   }, 1)
+  // The Stickers page starts with the packs, then the single stickers
+  const { products: packs } = activeType === 'stickers'
+    ? await getShopProducts({
+        collectionTags: activeCollection ? collectionTagMap[activeCollection] : undefined,
+        typeTags: ['sticker-pack'],
+        sort: activeSort,
+      }, 1)
+    : { products: [] }
+  const productCount = totalCount + packs.length
   const showCardSidebar = activeType === 'cards'
   const deal =
-    activeType === 'stickers' || activeType === 'sticker-packs' || activeType === 'mini-prints' ? activeType
+    activeType === 'stickers' || activeType === 'mini-prints' ? activeType
     : (activeType === 'prints' || activeType === 'cards') && advertisedDealsActive(activeType, await getActiveDiscountRules()) ? activeType
     : null
 
   const activeCollectionMeta = activeCollection ? (collectionMetaMap[activeCollection] ?? null) : null
   const typeTitleMap: Record<string, string> = {
-    stickers: 'Stickers', 'sticker-packs': 'Sticker Packs',
-    prints: 'Prints', 'mini-prints': 'Mini Prints', cards: 'Greeting Cards',
+    stickers: 'Stickers', prints: 'Prints', 'mini-prints': 'Mini Prints', cards: 'Greeting Cards',
   }
   const pageTitle = activeCollection
     ? (activeCollectionMeta?.name ?? activeCollection)
@@ -156,16 +169,25 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
           )}
           {activeType === 'mini-prints' ? (
             <p style={{ fontSize: '0.875rem', margin: '0.5rem 0 0' }}>
-              <span style={{ opacity: 0.4 }}>{totalCount} product{totalCount !== 1 ? 's' : ''}</span>
+              <span style={{ opacity: 0.4 }}>{productCount} product{productCount !== 1 ? 's' : ''}</span>
             </p>
           ) : (
             <p style={{ opacity: 0.5, fontSize: '0.875rem', margin: '0.5rem 0 0' }}>
-              {totalCount} product{totalCount !== 1 ? 's' : ''}
+              {productCount} product{productCount !== 1 ? 's' : ''}
             </p>
           )}
         </div>
 
         <ShopControls activeType={activeType} activeSort={activeSort} activeCollection={activeCollection} />
+
+        {packs.length > 0 && (
+          <div style={{ marginBottom: '4rem' }}>
+            <DealBanner deal="sticker-packs" />
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-6">
+              {packs.map((p, i) => <ProductCard key={p.id} {...p} priority={i < 4} />)}
+            </div>
+          </div>
+        )}
 
         {/* Deal banners */}
         {deal && <DealBanner deal={deal} />}
@@ -205,7 +227,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
             </nav>
           )}
 
-          {totalCount === 0 ? (
+          {productCount === 0 ? (
             <div style={{ textAlign: 'center', padding: '4rem 0', opacity: 0.4 }}>
               <p>No products found.</p>
             </div>
