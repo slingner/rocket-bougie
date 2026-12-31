@@ -10,6 +10,7 @@ import { isEtsyConnected } from '@/lib/etsy'
 import { isFaireConnected } from '@/lib/faire'
 import { shorten } from '@/lib/faire-text'
 import { stripHtml } from '@/lib/formatting'
+import { ArrowOutIcon } from '@/components/Icons'
 
 export const metadata = { title: 'Edit Product | Admin' }
 
@@ -74,7 +75,7 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
           style={{ fontSize: '0.8rem', opacity: 0.45, textDecoration: 'none', color: 'inherit', whiteSpace: 'nowrap' }}
           className="hover:opacity-100"
         >
-          View on shop ↗
+          View on shop <ArrowOutIcon />
         </Link>
         {isFaireConnected() && (
           <FaireDraftButton

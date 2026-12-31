@@ -5,6 +5,7 @@ import StarterKit from '@tiptap/starter-kit'
 import Link from '@tiptap/extension-link'
 import { useEffect, useImperativeHandle, forwardRef, useState, useRef, useCallback } from 'react'
 import { ResizableImage } from './ResizableImage'
+import { ArrowOutIcon, LinkIcon } from '@/components/Icons'
 
 export type RichTextEditorHandle = {
   insertImage: (url: string) => void
@@ -172,7 +173,7 @@ const RichTextEditor = forwardRef<RichTextEditorHandle, {
         <Divider />
         {/* Link button — highlighted when cursor is inside a link */}
         <ToolbarButton onClick={handleLinkButtonClick} active={isInLink || linkInputOpen} title={isInLink ? 'Edit link' : 'Add link'}>
-          🔗
+          <LinkIcon />
         </ToolbarButton>
         <ToolbarButton onClick={() => editor?.chain().focus().unsetAllMarks().clearNodes().run()} title="Clear formatting">
           ✕
@@ -246,7 +247,7 @@ const RichTextEditor = forwardRef<RichTextEditorHandle, {
           borderTop: 'none',
           borderColor: '#ffcccc',
         }}>
-          <span style={{ fontSize: '0.7rem', opacity: 0.45, flexShrink: 0 }}>🔗</span>
+          <span style={{ fontSize: '0.7rem', opacity: 0.45, flexShrink: 0 }}><LinkIcon /></span>
           <span style={{
             flex: 1,
             fontSize: '0.75rem',
@@ -266,7 +267,7 @@ const RichTextEditor = forwardRef<RichTextEditorHandle, {
             title="Open link"
             style={{ fontSize: '0.7rem', opacity: 0.4, textDecoration: 'none', color: 'var(--foreground)', flexShrink: 0 }}
           >
-            ↗
+            <ArrowOutIcon />
           </a>
           <button
             type="button"

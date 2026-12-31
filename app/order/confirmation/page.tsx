@@ -48,7 +48,6 @@ export default async function ConfirmationPage({ searchParams }: ConfirmationPag
 
         {/* Header */}
         <div style={{ textAlign: 'center', marginBottom: '3rem' }}>
-          <p style={{ fontSize: '2.5rem', marginBottom: '1rem' }}>🎉</p>
           <h1
             style={{
               fontFamily: 'var(--font-serif)',

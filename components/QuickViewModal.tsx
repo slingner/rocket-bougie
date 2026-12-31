@@ -234,15 +234,7 @@ export default function QuickViewModal({
                 sizes="(max-width: 820px) 50vw, 410px"
                 style={{ objectFit: 'cover' }}
               />
-            ) : (
-              <div style={{
-                position: 'absolute', inset: 0,
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                fontSize: '3rem', opacity: 0.2,
-              }}>
-                🚀
-              </div>
-            )}
+            ) : null}
           </div>
 
           {/* Thumbnail strip */}

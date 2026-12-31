@@ -10,7 +10,7 @@ const SIZES = [
   { label: 'S', value: '180px', title: 'Small (180px)' },
   { label: 'M', value: '300px', title: 'Medium (300px)' },
   { label: 'L', value: '460px', title: 'Large (460px)' },
-  { label: '↔', value: '100%', title: 'Full width' },
+  { label: 'Full', value: '100%', title: 'Full width' },
 ]
 
 function ImageNodeView({ node, updateAttributes, selected }: NodeViewProps) {

@@ -156,7 +156,6 @@ export default function CartPage() {
               gap: '1.5rem',
             }}
           >
-            <p style={{ opacity: 0.35, fontSize: '3rem' }}>🛒</p>
             <p style={{ opacity: 0.5, fontSize: '1rem' }}>Your cart is empty.</p>
             <Link
               href="/shop"
@@ -212,21 +211,7 @@ export default function CartPage() {
                           sizes="(max-width: 640px) 80px, 120px"
                           style={{ objectFit: 'cover' }}
                         />
-                      ) : (
-                        <div
-                          style={{
-                            width: '100%',
-                            height: '100%',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            opacity: 0.2,
-                            fontSize: '1.5rem',
-                          }}
-                        >
-                          🚀
-                        </div>
-                      )}
+                      ) : null}
                     </div>
                   </Link>
 
@@ -716,21 +701,7 @@ export default function CartPage() {
                           sizes="96px"
                           style={{ objectFit: 'cover' }}
                         />
-                      ) : (
-                        <div
-                          style={{
-                            width: '100%',
-                            height: '100%',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            opacity: 0.2,
-                            fontSize: '1.25rem',
-                          }}
-                        >
-                          🚀
-                        </div>
-                      )}
+                      ) : null}
                     </div>
                   </Link>
 

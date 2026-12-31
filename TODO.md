@@ -241,6 +241,7 @@
 - [x] Events page redesigned with the booth photo beside our next event, and past events listed by year with where each one was
 - [x] Add the past events we went to (`EVENTS` in `app/events/page.tsx`)
 - [x] Sticker packs moved to the top of the Stickers page, and the old Sticker Packs link goes there
+- [x] Took emojis out of the store, admin and emails; arrows and the footer heart are drawn icons now (`components/Icons.tsx`), so phones cannot turn them into emojis
 
 ### To do / decide
 - [x] Apply `supabase/migrations/20261211000000_shipping_profiles_read_only.sql` to the live database

@@ -49,7 +49,6 @@ export default function ReviewForm({ token, defaultName }: Props) {
         maxWidth: 480,
         margin: '0 auto',
       }}>
-        <div style={{ fontSize: '2.5rem', marginBottom: '1rem' }}>🎉</div>
         <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.5rem', fontWeight: 400, margin: '0 0 0.75rem' }}>
           Thank you!
         </h2>

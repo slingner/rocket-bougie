@@ -25,7 +25,7 @@ export default function NewsletterForm() {
   if (done) {
     return (
       <p style={{ fontSize: '0.875rem', opacity: 0.6, margin: 0, lineHeight: 1.5 }}>
-        Thanks! Check your inbox for your 10% off code. ✨
+        Thanks! Check your inbox for your 10% off code.
       </p>
     )
   }

@@ -3,6 +3,7 @@ import Link from 'next/link'
 import Nav from '@/components/Nav'
 import { getWholesaleCatalog } from '@/lib/wholesale-catalog'
 import { SECTION_COLORS, TERMS } from '@/lib/wholesale-terms'
+import { ArrowOutIcon } from '@/components/Icons'
 
 export const revalidate = 86400 // the same as the catalog PDF
 
@@ -161,7 +162,7 @@ export default async function WholesalePage() {
               </p>
               <div className="ws-buttons">
                 {hasCatalog && <a href={CATALOG} target="_blank" className="ws-button ws-button-main">Open the catalog</a>}
-                <a href={FAIRE} target="_blank" rel="noopener noreferrer" className="ws-button">Order on Faire ↗</a>
+                <a href={FAIRE} target="_blank" rel="noopener noreferrer" className="ws-button">Order on Faire <ArrowOutIcon /></a>
               </div>
             </div>
             {hasCatalog && <Booklet />}
@@ -221,7 +222,7 @@ export default async function WholesalePage() {
                 <h2>Prefer to use Faire?</h2>
                 <p>Our shop is there too, and you can place your order through your Faire account.</p>
               </div>
-              <a href={FAIRE} target="_blank" rel="noopener noreferrer" className="ws-button">Open in Faire ↗</a>
+              <a href={FAIRE} target="_blank" rel="noopener noreferrer" className="ws-button">Open in Faire <ArrowOutIcon /></a>
             </div>
             <div className="ws-faire">
               <iframe src="https://www.faire.com/embed/bw_5pkgku37ku" scrolling="no" loading="lazy" title="Rocket Boogie Co. on Faire" />
