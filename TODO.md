@@ -132,10 +132,11 @@ Moving off Vercel and Supabase, the same way Color in Film did.
 - [x] Write the new code: D1 database, Google and emailed-link sign-in, Cloudflare Access for the admin, saved pages, daily jobs and the wholesale PDF. Every public page matched the live site when compared
 - [x] Put it on a test address, `rocketboogie.colourinfilm.workers.dev`, with only the shop's products. Every public page matches the live site, pages come from Cloudflare's saved copies, and a fresh page takes 20 to 300 ms of processing
 - [x] Copy the private keys from Vercel to the `rocketboogie` Worker. Checkout on the test address opens Stripe with the live keys
-- [ ] Try on the test address: signing in with Google (needs `GOOGLE_CLIENT_SECRET`) and with an emailed link
-- [ ] Give Cloudflare's GitHub app access to this repository. Until then a push doesn't start a build, and builds are started by hand
+- [x] Try signing in with Google and with an emailed link on the test address. The email went to spam there, most likely because its button points at workers.dev, so check it again first thing after going live
+- [x] Practice the full copy with customers, orders, subscribers and codes. Every total matched
+- [x] Give Cloudflare's GitHub app access to this repository, so a push starts a build
 - [ ] Go live:
-  - Copy the database (`scripts/move-database.mjs`), this time with customers, orders, subscribers, codes and settings. Past orders keep their items, with no link or photo for hidden products
+  - Copy the database once more (`scripts/move-database.mjs`), this time with the settings, which hold the Etsy sign-in. Turn the `move-database` function on Supabase back on for it, with a new key
   - Add `PINTEREST_CAPI_TOKEN` and `ETSY_WEBHOOK_SECRET` (Vercel only gives them to the live site), `NEXT_PUBLIC_SITE_URL` and `NEXT_PUBLIC_GA_ID`
   - Turn on the daily jobs in `wrangler.jsonc`
   - Point rocketboogie.com and www at the Worker, and move the rocketboogieco.com redirect
