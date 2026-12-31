@@ -131,11 +131,12 @@ Moving off Vercel and Supabase, the same way Color in Film did.
 - [x] Switch the live site to the Cloudflare photos
 - [x] Write the new code: D1 database, Google and emailed-link sign-in, Cloudflare Access for the admin, saved pages, daily jobs and the wholesale PDF. Every public page matched the live site when compared
 - [x] Put it on a test address, `rocketboogie.colourinfilm.workers.dev`, with only the shop's products. Every public page matches the live site, pages come from Cloudflare's saved copies, and a fresh page takes 20 to 300 ms of processing
-- [ ] Try on the test address: changing a product in the admin, signing in with Google and with an emailed link
+- [x] Copy the private keys from Vercel to the `rocketboogie` Worker. Checkout on the test address opens Stripe with the live keys
+- [ ] Try on the test address: signing in with Google (needs `GOOGLE_CLIENT_SECRET`) and with an emailed link
 - [ ] Give Cloudflare's GitHub app access to this repository. Until then a push doesn't start a build, and builds are started by hand
 - [ ] Go live:
   - Copy the database (`scripts/move-database.mjs`), this time with customers, orders, subscribers, codes and settings. Past orders keep their items, with no link or photo for hidden products
-  - Add the live secrets, `NEXT_PUBLIC_SITE_URL` and `NEXT_PUBLIC_GA_ID`
+  - Add `PINTEREST_CAPI_TOKEN` and `ETSY_WEBHOOK_SECRET` (Vercel only gives them to the live site), `NEXT_PUBLIC_SITE_URL` and `NEXT_PUBLIC_GA_ID`
   - Turn on the daily jobs in `wrangler.jsonc`
   - Point rocketboogie.com and www at the Worker, and move the rocketboogieco.com redirect
   - Check the Stripe and Etsy webhooks and Google's redirect address
