@@ -80,22 +80,7 @@ export default function ProductCard({
             className="group-hover:scale-105"
             style={{ objectFit: 'cover', transition: 'transform 0.4s ease', transform: `scale(${imgScale})` }}
           />
-        ) : (
-          <div
-            style={{
-              position: 'absolute',
-              inset: 0,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              opacity: 0.3,
-              fontSize: '2rem',
-              pointerEvents: 'none',
-            }}
-          >
-            🚀
-          </div>
-        )}
+        ) : null}
 
         {variants.length > 0 && variants.every((v) => v.soldOut) && (
           <SoldOutTag style={{ top: '0.625rem', left: '0.625rem' }} />

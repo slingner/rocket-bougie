@@ -59,7 +59,6 @@ export default function ContactForm() {
           textAlign: 'center',
         }}
       >
-        <p style={{ fontSize: '2rem', marginBottom: '0.75rem' }}>✉️</p>
         <p
           style={{
             fontFamily: 'var(--font-serif)',

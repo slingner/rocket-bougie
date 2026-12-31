@@ -66,7 +66,6 @@ export default function RegisterForm() {
       <>
         <Nav />
         <main style={{ maxWidth: 460, margin: '3rem auto', padding: '0 1.5rem 6rem', textAlign: 'center' }}>
-          <p style={{ fontSize: '2.5rem', marginBottom: '1rem' }}>📬</p>
           <h1 style={{
             fontFamily: 'var(--font-serif)',
             fontSize: '2rem',

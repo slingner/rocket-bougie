@@ -46,15 +46,7 @@ function ResultCard({ r, onClose }: { r: SearchResult; onClose: () => void }) {
             style={{ objectFit: 'cover', transition: 'transform 0.3s ease', pointerEvents: 'none' }}
             className="group-hover:scale-105"
           />
-        ) : (
-          <div style={{
-            position: 'absolute', inset: 0,
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            opacity: 0.2, fontSize: '1.5rem', pointerEvents: 'none',
-          }}>
-            🚀
-          </div>
-        )}
+        ) : null}
         {r.variants.length > 0 && (
           <AddToCartButton
             handle={r.handle}

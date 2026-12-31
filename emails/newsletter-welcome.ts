@@ -28,7 +28,7 @@ export function buildWelcomeEmail({ code }: { code: string }): string {
             <td style="background:#ffffff;border-radius:16px;padding:40px 36px;border:1px solid #e8e4de;">
 
               <p style="font-family:Georgia,serif;font-size:26px;font-weight:400;letter-spacing:-0.02em;color:#1a1a1a;margin:0 0 12px;">
-                Welcome to the club 🎉
+                Welcome to the club
               </p>
               <p style="font-size:15px;color:#1a1a1a;opacity:0.65;line-height:1.7;margin:0 0 28px;">
                 Thanks for subscribing! We make stickers, prints, cards, and more — all designed to make you smile. Here's a little thank-you gift:

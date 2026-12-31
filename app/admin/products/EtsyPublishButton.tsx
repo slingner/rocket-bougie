@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from 'react'
 import { getEtsyPublishOptions, publishProductToEtsy, unlinkEtsyListing } from '@/app/admin/etsy/actions'
+import { ArrowOutIcon } from '@/components/Icons'
 
 type PublishOptions = Extract<Awaited<ReturnType<typeof getEtsyPublishOptions>>, { ok: true }>
 
@@ -37,7 +38,7 @@ export default function EtsyPublishButton({ productId, listingId }: { productId:
           style={{ fontSize: '0.8rem', opacity: 0.5, textDecoration: 'none', color: 'inherit', whiteSpace: 'nowrap' }}
           className="hover:opacity-100"
         >
-          On Etsy ↗
+          On Etsy <ArrowOutIcon />
         </a>
         <button
           onClick={() => {

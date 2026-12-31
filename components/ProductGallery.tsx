@@ -181,21 +181,7 @@ export default function ProductGallery({ images, title, videoUrl }: ProductGalle
             priority
             style={{ objectFit: 'cover' }}
           />
-        ) : (
-          <div
-            style={{
-              width: '100%',
-              height: '100%',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              opacity: 0.2,
-              fontSize: '4rem',
-            }}
-          >
-            🚀
-          </div>
-        )}
+        ) : null}
       </div>
 
       {/* Loupe overlay */}

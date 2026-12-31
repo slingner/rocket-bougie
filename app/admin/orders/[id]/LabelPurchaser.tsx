@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { PARCEL_TYPES, isEnvelopeType, type Parcel, type DefaultParcel } from '@/lib/parcel'
+import { ArrowOutIcon } from '@/components/Icons'
 
 type ShippoRate = {
   object_id: string
@@ -309,7 +310,7 @@ export default function LabelPurchaser({
                 rel="noreferrer"
                 style={{ ...btnStyle('primary'), textDecoration: 'none', display: 'inline-block' }}
               >
-                Open Label PDF ↗
+                Open Label PDF <ArrowOutIcon />
               </a>
               {!purchased && !rebuying && (
                 <button style={btnStyle('ghost')} onClick={() => setRebuying(true)}>Buy New Label</button>
@@ -392,7 +393,7 @@ export default function LabelPurchaser({
               )}
               {defaultParcel.usingFallback && (
                 <p style={{ margin: '0.5rem 0 0', color: '#92400e', fontWeight: 500 }}>
-                  ⚠ No shipping profiles on these items, so this starts from a 12×9 envelope at 8 oz. Check the weight and size.
+                  No shipping profiles on these items, so this starts from a 12×9 envelope at 8 oz. Check the weight and size.
                 </p>
               )}
             </div>

@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import NewsletterForm from '@/components/NewsletterForm'
 import FooterRocket from '@/components/FooterRocket'
+import { HeartIcon } from '@/components/Icons'
 
 const allLinks = [
   { label: 'Shop All',      href: '/shop' },
@@ -208,7 +209,7 @@ export default function Footer() {
       {/* ── Copyright ── */}
       <div className="ft-bottom">
         <p className="ft-copy">© {new Date().getFullYear()} Rocket Boogie Co.</p>
-        <p className="ft-copy">Made with ♥ in San Francisco</p>
+        <p className="ft-copy">Made with <HeartIcon /> in San Francisco</p>
       </div>
 
     </footer>
