@@ -2,7 +2,7 @@
 
 import { createHmac } from 'crypto'
 import { getCloudflareContext } from '@opennextjs/cloudflare'
-import { EMAIL_WIDTHS, PHOTO_WIDTHS, PHOTOS_URL } from './image-url'
+import { emailImage, EMAIL_WIDTHS, PHOTO_WIDTHS, PHOTOS_URL } from './image-url'
 import { sendFile } from './send-file'
 import { SITE_URL } from './site'
 
@@ -31,6 +31,10 @@ export async function savePhoto(key: string, file: Blob): Promise<string> {
   return url
 }
 
+// The test address shares its storage with the live site, so nothing is deleted or replaced from there.
+// Take this out once the site is live
+const IS_TEST_SITE = SITE_URL.endsWith('.workers.dev')
+
 /** Every file saved for a photo or video: the original and, for a photo, its smaller versions. */
 function allFiles(url: string): string[] {
   const key = url.startsWith(`${PHOTOS_URL}/`) ? url.slice(PHOTOS_URL.length + 1) : ''
@@ -45,14 +49,22 @@ function allFiles(url: string): string[] {
 
 /** Delete photos or videos from storage for good. */
 export async function deleteFiles(urls: string[]): Promise<void> {
-  // The test address shares its storage with the live site. Take this out once the site is live
-  if (SITE_URL.endsWith('.workers.dev')) return
+  if (IS_TEST_SITE) return
 
   const files = urls.flatMap(allFiles)
   // Storage takes up to 1,000 at a time
   for (let i = 0; i < files.length; i += 1000) {
     await getCloudflareContext().env.MEDIA.delete(files.slice(i, i + 1000))
   }
+}
+
+/** Make a deleted photo's address show another photo in emails that were already sent. */
+export async function showInEmails(url: string, other: string, width: (typeof EMAIL_WIDTHS)[number]): Promise<void> {
+  if (IS_TEST_SITE) return
+  const { MEDIA } = getCloudflareContext().env
+  const address = (photo: string) => emailImage(photo, width).slice(PHOTOS_URL.length + 1)
+  const saved = await MEDIA.get(address(other))
+  if (saved) await MEDIA.put(address(url), saved.body, { httpMetadata: saved.httpMetadata })
 }
 
 /** Copy a photo, so another product has its own. Returns the copy's address. */

@@ -5,7 +5,7 @@ import { SITE_URL } from '@/lib/site'
 import { revalidatePath } from 'next/cache'
 import { after } from 'next/server'
 import { revalidateStorefront } from '@/lib/revalidate'
-import { batch, insertStatement, insertRow, isIn, nowIso, run, statement, updateRows, updateStatement, all, contains } from '@/lib/db/client'
+import { batch, first, insertStatement, insertRow, isIn, nowIso, run, statement, updateRows, updateStatement, all, contains } from '@/lib/db/client'
 import * as products from '@/lib/db/admin-products'
 import type { AdminProduct } from '@/lib/db/admin-products'
 import { addDiscountCode, getDiscountCode } from '@/lib/db/discounts'
@@ -19,7 +19,7 @@ import { shippingNotificationHtml, shippingNotificationSubject } from '@/emails/
 import { reviewRequestHtml, reviewRequestSubject } from '@/emails/review-request'
 import { sendStockToEtsy } from '@/lib/etsy-stock'
 import { sendNewPhotos } from '@/lib/etsy-photos'
-import { copyPhoto, createUploadLink, deleteFiles, type UploadLink } from '@/lib/photo-storage'
+import { copyPhoto, createUploadLink, deleteFiles, showInEmails, type UploadLink } from '@/lib/photo-storage'
 
 // ---- Orders ----
 
@@ -98,7 +98,7 @@ export async function updateOrder(id: string, data: {
 
 // ---- Products ----
 
-/** Delete photos and videos that were taken off their product, and leave them off past orders and collections too. */
+/** Delete photos and videos that were taken off their product, and take them off past orders and collections too. */
 async function deleteMedia(urls: string[]): Promise<void> {
   if (urls.length === 0) return
   const list = JSON.stringify(urls)
@@ -106,8 +106,28 @@ async function deleteMedia(urls: string[]): Promise<void> {
     updateStatement('order_items', { image_url: null }, isIn('image_url'), [list]),
     updateStatement('collections', { thumbnail_url: null }, isIn('thumbnail_url'), [list]),
     updateStatement('saved_for_later', { image_url: null }, isIn('image_url'), [list]),
+    updateStatement('newsletter_campaigns', { image_url: null }, isIn('image_url'), [list]),
   ])
   await deleteFiles(urls)
+}
+
+/** Delete a photo, and show another one everywhere it was used. */
+async function replacePhoto(url: string, other: string): Promise<void> {
+  // Emails already sent keep the old address: review requests show an order's photos, newsletters bigger ones
+  const [ordered, inNewsletter] = await Promise.all([
+    first(`SELECT 1 FROM order_items WHERE image_url = ? LIMIT 1`, [url]),
+    first(`SELECT 1 FROM newsletter_campaigns WHERE status = 'sent' AND (image_url = ?1 OR instr(content_html, ?1)) LIMIT 1`, [url]),
+  ])
+  await batch([
+    updateStatement('order_items', { image_url: other }, 'image_url = ?', [url]),
+    updateStatement('collections', { thumbnail_url: other }, 'thumbnail_url = ?', [url]),
+    updateStatement('saved_for_later', { image_url: other }, 'image_url = ?', [url]),
+    updateStatement('newsletter_campaigns', { image_url: other }, 'image_url = ?', [url]),
+    statement(`UPDATE newsletter_campaigns SET content_html = replace(content_html, ?1, ?2) WHERE instr(content_html, ?1)`, [url, other]),
+  ])
+  await deleteFiles([url])
+  if (ordered) await showInEmails(url, other, 320)
+  if (inNewsletter) await showInEmails(url, other, 1440)
 }
 
 export async function updateVariantImageId(variantId: string, imageId: string | null, productId: string) {
@@ -287,8 +307,10 @@ export async function deleteVariant(id: string, productId: string) {
 
 export async function deleteImage(id: string, productId: string) {
   await requireAdmin()
-  const deleted = await all<{ url: string }>(`DELETE FROM product_images WHERE id = ? RETURNING url`, [id])
-  await deleteMedia(deleted.map(i => i.url))
+  const [deleted] = await all<{ url: string }>(`DELETE FROM product_images WHERE id = ? RETURNING url`, [id])
+  const other = await first<{ url: string }>(`SELECT url FROM product_images WHERE product_id = ? ORDER BY position LIMIT 1`, [productId])
+  if (deleted && other) await replacePhoto(deleted.url, other.url)
+  else if (deleted) await deleteMedia([deleted.url])
   revalidatePath(`/admin/products/${productId}`)
   revalidateStorefront()
 }
