@@ -121,6 +121,14 @@
 - [ ] Sticker Club is hidden for now. To bring it back, set `STICKER_CLUB_ENABLED` to `true` in `lib/features.ts`
 - [ ] Check Vercel image cache reads about a week after the `sizes` fix deploys (vercel.com/dashboard/usage)
 
+## Move to Cloudflare
+Moving off Vercel and Supabase, the same way Color in Film did.
+- [x] Add rocketboogie.com to Cloudflare with its DNS records and switch the nameservers (the site itself is still on Vercel)
+- [x] Use a visible product's photo for Mini Prints in the header dropdown, since hidden products aren't being moved
+- [ ] Copy photos and videos to Cloudflare storage. Only visible products and the Sticker Club photos, not hidden products or old replaced photos
+- [ ] Move the database without the hidden products. Keep past orders, and clear the photo link on any item whose photo wasn't moved (order pages show a plain box when there is no link)
+- [ ] Remove the hidden products from `lib/old-product-addresses.ts`
+
 ## Post-Launch Performance & Security
 - [x] Submit sitemap in Google Search Console (`https://www.rocketboogie.com/sitemap.xml`)
 - [ ] Add rocketboogie.com as a property in Google Search Console
