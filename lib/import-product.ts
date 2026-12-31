@@ -1,5 +1,6 @@
 // Saves a marketplace listing as a new product here (server only). Used by the Etsy and Faire admin pages.
 
+import { savePhoto } from './photo-storage'
 import { createAdminClient } from './supabase/server'
 
 interface NewVariant {
@@ -32,20 +33,14 @@ interface NewProduct {
 
 /** Copy photos into our own storage, since the site can only show images from there. Returns how many failed. */
 async function copyPhotos(productId: string, { title, source, photos }: NewProduct): Promise<number> {
-  const db = createAdminClient()
   const copies = await Promise.allSettled(photos.map(async (photo, i) => {
     const resp = await fetch(photo.url)
     if (!resp.ok) throw new Error(`Photo download failed (${resp.status})`)
     const file = await resp.blob()
-    const path = `products/${productId}/${source}-${i + 1}.${file.type.split('/')[1] || 'jpg'}`
-    const { error } = await db.storage.from('product-images').upload(path, file, {
-      contentType: file.type,
-      cacheControl: '31536000',
-    })
-    if (error) throw new Error(error.message)
+    const key = `product-images/products/${productId}/${source}-${i + 1}.${file.type.split('/')[1] || 'jpg'}`
     return {
       product_id: productId,
-      url: db.storage.from('product-images').getPublicUrl(path).data.publicUrl,
+      url: await savePhoto(key, file),
       position: i + 1,
       alt_text: photo.alt_text || title,
       ...photo.saved,
@@ -54,7 +49,7 @@ async function copyPhotos(productId: string, { title, source, photos }: NewProdu
 
   const rows = copies.flatMap(copy => (copy.status === 'fulfilled' ? [copy.value] : []))
   if (rows.length > 0) {
-    const { error } = await db.from('product_images').insert(rows)
+    const { error } = await createAdminClient().from('product_images').insert(rows)
     if (error) return photos.length
   }
   return photos.length - rows.length

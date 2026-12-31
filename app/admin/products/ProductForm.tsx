@@ -523,7 +523,7 @@ export default function ProductForm({
                                 }}
                               >
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img src={sizedImage(img.url, 128)} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                                <img src={sizedImage(img.url, 320)} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
                               </button>
                             )
                           })}
@@ -588,7 +588,7 @@ export default function ProductForm({
                       }}
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={sizedImage(img.url, 128)} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                      <img src={sizedImage(img.url, 320)} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
                     </button>
                   )
                 })}

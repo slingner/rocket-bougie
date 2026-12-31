@@ -1,0 +1,10 @@
+{
+  "name": "rocketboogie-photo-uploads",
+  "main": "index.js",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": false,
+  "routes": [{ "pattern": "uploads.rocketboogie.com", "custom_domain": true }],
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "rocketboogie-media" }],
+  "images": { "binding": "IMAGES" }
+  // It also needs a secret named PHOTO_UPLOAD_SECRET, the same value the site has
+}

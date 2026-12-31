@@ -1,7 +1,14 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { emailImage, PHOTOS_URL } from '@/lib/image-url'
 
 export async function middleware(request: NextRequest) {
+  // Emails sent before the photos moved to Cloudflare still ask for them here
+  if (request.nextUrl.pathname === '/_next/image') {
+    const photo = emailImage(request.nextUrl.searchParams.get('url') ?? '', 1440)
+    return photo.startsWith(`${PHOTOS_URL}/`) ? NextResponse.redirect(photo, 308) : new NextResponse(null, { status: 404 })
+  }
+
   let supabaseResponse = NextResponse.next({ request })
 
   const supabase = createServerClient(
@@ -60,5 +67,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/account/:path*', '/auth/:path*', '/admin/:path*'],
+  matcher: ['/account/:path*', '/auth/:path*', '/admin/:path*', '/_next/image'],
 }

@@ -70,14 +70,14 @@ export default function ProductGallery({ images, title, videoUrl }: ProductGalle
   const fullRes       = loadedRes && loadedRes.url === activeImage?.url ? loadedRes.img : null
 
   // Load the loupe's image once a mouse is over the art. The loupe draws at most 600px * ZOOM
-  // = 1920px wide, so the 1920px version is as sharp here as the multi-MB original.
+  // = 1920px wide, so the 2000px version is as sharp here as the multi-MB original.
   useEffect(() => {
     if (!activeImage || !hovering) return
     const { url } = activeImage
     let cancelled = false
     const img = new window.Image()
     img.onload = () => { if (!cancelled) setLoadedRes({ url, img }) }
-    img.src = sizedImage(url, 1920)
+    img.src = sizedImage(url, 2000)
     return () => { cancelled = true }
   }, [activeImage?.url, hovering])
 
@@ -177,7 +177,8 @@ export default function ProductGallery({ images, title, videoUrl }: ProductGalle
             src={activeImage.url}
             alt={activeImage.alt_text ?? title}
             fill
-            sizes="(max-width: 850px) calc(100vw - 48px), (max-width: 1280px) 45vw, 600px"
+            // Wider than the square it fills, since wide photos lose their sides (see CARD_SIZES)
+            sizes="(max-width: 850px) calc(125vw - 60px), (max-width: 1280px) 60vw, 850px"
             priority
             style={{ objectFit: 'cover' }}
           />
@@ -308,7 +309,7 @@ export default function ProductGallery({ images, title, videoUrl }: ProductGalle
                   src={img.url}
                   alt={img.alt_text ?? `Image ${i + 1}`}
                   fill
-                  sizes="72px"
+                  sizes="96px"
                   style={{ objectFit: 'cover' }}
                 />
               </button>

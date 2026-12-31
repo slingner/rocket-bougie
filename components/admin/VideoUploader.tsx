@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react'
 import { createVideoUpload, setProductVideo } from '@/app/admin/actions'
-import { createClient } from '@/lib/supabase/client'
+import { sendFile } from '@/lib/send-file'
 
 const button: React.CSSProperties = {
   fontSize: '0.8rem', padding: '0.35rem 0.75rem', border: '1px solid var(--border)', borderRadius: 4,
@@ -35,17 +35,17 @@ export default function VideoUploader({ productId, initialUrl }: { productId: st
 
     // It goes straight to storage, since videos can be too big to pass through the server
     setProgress('Uploading…')
-    const { path, token } = await createVideoUpload(productId)
-    const { error } = await createClient().storage.from('product-videos')
-      .uploadToSignedUrl(path, token, video, { contentType: 'video/mp4', cacheControl: '31536000' })
-    if (error) throw new Error(error.message)
-    setUrl(await setProductVideo(productId, path))
+    const { uploadUrl, url } = await createVideoUpload(productId)
+    await sendFile(uploadUrl, video)
+    await setProductVideo(productId, url)
+    setUrl(url)
   })
 
   const remove = () => run(async () => {
     if (!confirm('Remove this video from the product?')) return
     setProgress('Removing…')
-    setUrl(await setProductVideo(productId, null))
+    await setProductVideo(productId, null)
+    setUrl(null)
   })
 
   function handleDrop(e: React.DragEvent) {

@@ -174,7 +174,7 @@ export default function ImagePicker({ onInsert, onClose }: Props) {
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={sizedImage(img.url, 256)}
+                    src={sizedImage(img.url, 320)}
                     alt={img.alt || img.productTitle}
                     style={{
                       width: '100%',

@@ -140,7 +140,7 @@ export default function VariantImageAssigner({
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
-                        src={sizedImage(img.url, 128)}
+                        src={sizedImage(img.url, 320)}
                         loading="lazy"
                         alt=""
                         style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}

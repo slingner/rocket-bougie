@@ -7,10 +7,10 @@ import { type CardVariant } from './AddToCartButton'
 import QuickViewModal from './QuickViewModal'
 import SoldOutTag from './SoldOutTag'
 
-// Tells the browser how wide a card really is, so it downloads a matching image.
-// Without this it assumes full screen width and pulls images several times too big,
-// which burns through Vercel's image cache read quota. Matches the 2/3/4-column grid.
-export const CARD_SIZES = '(max-width: 639px) calc(50vw - 36px), (max-width: 1023px) 30vw, 320px'
+// Tells the browser how wide the photo in a card really is, so it downloads a matching one.
+// Matches the 2/3/4-column grid. Half of our photos are a third wider than they are tall and
+// lose their sides to fit the square card, so all of these are wider than the card itself.
+export const CARD_SIZES = '(max-width: 639px) calc(57vw - 36px), (max-width: 1023px) 40vw, 427px'
 
 interface ProductCardProps {
   handle: string

@@ -217,7 +217,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
                 {item.image_url ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
-                    src={sizedImage(item.image_url, 128)}
+                    src={sizedImage(item.image_url, 320)}
                     alt={item.title}
                     style={{
                       width: 56,

@@ -164,7 +164,7 @@ export default async function HomePage() {
                       src={c.imageUrl}
                       alt={c.label}
                       fill
-                      sizes="160px"
+                      sizes="213px"
                       className="group-hover:scale-110"
                       style={{ objectFit: 'cover', transition: 'transform 0.4s ease' }}
                     />

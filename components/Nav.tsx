@@ -5,25 +5,26 @@ import Image from 'next/image'
 import logo from '@/assets/logo.webp'
 import { useState, useEffect, useRef } from 'react'
 import { useCart } from '@/lib/cart'
+import { PHOTOS_URL } from '@/lib/image-url'
 import { createClient } from '@/lib/supabase/client'
 import SearchOverlay from './SearchOverlay'
 
 type NavCollection = { label: string; slug: string; img: string | null }
 
-const IMG = 'https://blrwnsdqucoudycjkjfq.supabase.co/storage/v1/object/public/product-images/products'
+const IMG = `${PHOTOS_URL}/product-images/products`
 
 const productTypes = [
   { label: 'Stickers', slug: 'stickers', img: `${IMG}/2960df10-eaa5-410c-87ab-baba2bb94726/1.png` },
   { label: 'Prints', slug: 'prints', img: `${IMG}/00e5280a-d7e6-441d-a759-282d93c5206e/1.png` },
-  { label: 'Mini Prints', slug: 'mini-prints', img: `${IMG}/017a5229-e402-4ad3-939a-f8d80d4bd165/1.jpg` },
+  { label: 'Mini Prints', slug: 'mini-prints', img: `${IMG}/5556829d-e337-4140-975e-3b09498fc138/1.jpg` },
   { label: 'Greeting Cards', slug: 'cards', img: `${IMG}/2f1dc222-3a48-4de2-8fa2-2422834656ba/1.jpg` },
 ]
 
 const moreItems = [
-  { label: 'About Us', href: '/about', img: '/about-booth.jpg', eyebrow: 'Our story', caption: 'Scott & Tammy' },
-  { label: 'Events', href: '/events', img: '/rbc-milo.png', eyebrow: 'Find us in person', caption: 'Pop-ups & markets' },
+  { label: 'About Us', href: '/about', img: '/about-booth.webp', eyebrow: 'Our story', caption: 'Scott & Tammy' },
+  { label: 'Events', href: '/events', img: '/rbc-milo.webp', eyebrow: 'Find us in person', caption: 'Pop-ups & markets' },
   { label: 'Wholesale', href: '/wholesale', img: '/wholesale-catalog.webp', eyebrow: 'For shops', caption: 'Our catalog' },
-  { label: 'FAQ', href: '/faq', img: '/scott-tammy.png', eyebrow: 'Questions?', caption: 'We have answers' },
+  { label: 'FAQ', href: '/faq', img: '/scott-tammy.webp', eyebrow: 'Questions?', caption: 'We have answers' },
 ]
 
 // Each page renders its own Nav, so keep the collections for the whole visit instead of
@@ -49,7 +50,7 @@ const MORE_WIDTH = 460
 // photo is scaled up to fill the height and its sides are cropped. Using the panel width here
 // makes the browser pick a file that's too small, and the photo looks blurry.
 const MENU_PHOTO_SIZES = {
-  collections: '540px',
+  collections: '480px',
   shop: '465px',
   more: '320px',
 }

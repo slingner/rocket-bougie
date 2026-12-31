@@ -121,6 +121,33 @@
 - [ ] Sticker Club is hidden for now. To bring it back, set `STICKER_CLUB_ENABLED` to `true` in `lib/features.ts`
 - [ ] Check Vercel image cache reads about a week after the `sizes` fix deploys (vercel.com/dashboard/usage)
 
+## Move to Cloudflare
+Moving off Vercel and Supabase, the same way Color in Film did.
+- [x] Add rocketboogie.com to Cloudflare with its DNS records and switch the nameservers (the site itself is still on Vercel)
+- [x] Use a visible product's photo for Mini Prints in the header dropdown, since hidden products aren't being moved
+- [x] Copy photos and videos to Cloudflare storage (`rocketboogie-media`). Only what visible products use, not hidden products, old replaced photos or Sticker Club
+- [x] Make the smaller photo sizes (320, 640, 960, 1440 and 2000 wide, plus JPEGs for emails) and change the site to use them
+- [x] Set up `uploads.rocketboogie.com`, which saves photos and videos added in the admin and makes their smaller sizes (`workers/photo-uploads`)
+- [x] Give the Food & Friends collection the Dim Sum Crew Print photo, since it used a hidden product's photo
+- [ ] Switch the live site to the Cloudflare photos:
+  - Set the same `PHOTO_UPLOAD_SECRET` on Vercel and on the `rocketboogie-photo-uploads` Worker (it has a test value now)
+  - Copy anything added in the admin since Dec 31, 2026, with its smaller sizes
+  - Merge, then change the Supabase photo and video addresses in the database to `photos.rocketboogie.com`
+  - Take the Supabase address out of `lib/image-url.ts` (keep it working for old emails, see `middleware.ts`)
+- [ ] Move the database without the hidden products. Keep past orders, and clear the photo link on any item whose photo wasn't moved (order pages show a plain box when there is no link)
+- [ ] Remove the hidden products from `lib/old-product-addresses.ts`
+- [ ] Remove the Sticker Club pages and code. It can be rebuilt later if it comes back
+- [ ] Move the website to Workers. Problems Color in Film ran into, to handle before going live:
+  - Processing time is the tightest limit (30 million ms a month, shared by both sites). Serve shop and product pages from Cloudflare's cache (Workers Cache) so most visits don't run any code, and measure it on a test address first
+  - `revalidatePath` made pages hang after admin saves there. `lib/revalidate.ts` uses it, and `revalidateTag` with `expire: 0`, which also hung in a test
+  - Stripe calls hung until it used `Stripe.createFetchHttpClient()` (`lib/stripe.ts`)
+  - Resend returns errors instead of raising them, so check the result of every email sent
+  - `sharp` doesn't run on Workers (`lib/etsy.ts`, `lib/photo-match.ts`, `lib/wholesale-catalog.ts`), and files can't be read from disk (`app/wholesale/catalog.pdf/route.tsx`)
+  - Index the database for the shop's filters, since D1 counts every row it looks at
+  - Search and AI crawlers were most of the traffic. Keep them off filtered shop pages and private pages in `app/robots.ts`
+  - Cloudflare now suggests vinext over OpenNext, but it's in beta and ignores the photo loader in `next.config.ts`. OpenNext is what Color in Film runs on
+  - Move the four scheduled jobs in `vercel.json` to Cloudflare, and drop Vercel's analytics scripts
+
 ## Post-Launch Performance & Security
 - [x] Submit sitemap in Google Search Console (`https://www.rocketboogie.com/sitemap.xml`)
 - [ ] Add rocketboogie.com as a property in Google Search Console
