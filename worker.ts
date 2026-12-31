@@ -70,10 +70,7 @@ export default {
       return new Response(null, { status: 308, headers: { location: photo, 'content-type': 'image/jpeg' } })
     }
 
-    const response = withCaching(request, url, await handler.fetch(request, env, ctx))
-    // Keep the test address out of Google. Take this out once rocketboogie.com points here
-    if (url.hostname.endsWith('.workers.dev')) response.headers.set('x-robots-tag', 'noindex')
-    return response
+    return withCaching(request, url, await handler.fetch(request, env, ctx))
   },
 
   async scheduled(controller, env, ctx) {
