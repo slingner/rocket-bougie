@@ -1,13 +1,14 @@
-import { revalidatePath, revalidateTag, updateTag } from 'next/cache'
+import { getCloudflareContext } from '@opennextjs/cloudflare'
 
-/** The storefront is cached, so call this from admin actions after changes shoppers can see. */
+/**
+ * Cloudflare keeps a copy of the shop's pages (see worker.ts), so call this after changes that
+ * shoppers can see. The pages are made again the next time someone visits.
+ */
 export function revalidateStorefront() {
-  updateTag('shop') // the shop page's product lists (lib/shop-products.ts)
-  revalidatePath('/', 'layout')
-}
-
-/** The same for API routes, where Next.js doesn't allow updateTag. */
-export function revalidateStorefrontFromRoute() {
-  revalidateTag('shop', { expire: 0 })
-  revalidatePath('/', 'layout')
+  const { ctx } = getCloudflareContext()
+  // There's no saved copy when the site runs on a computer, so no cache to clear either
+  const purge = ctx.cache?.purge({ tags: ['shop'] }).then(({ success, errors }) => {
+    if (!success) console.error('Could not clear the saved pages:', errors)
+  })
+  if (purge) ctx.waitUntil(purge)
 }

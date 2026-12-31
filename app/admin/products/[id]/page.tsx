@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
-import { createAdminClient } from '@/lib/supabase/server'
+import { getAdminProduct } from '@/lib/db/admin-products'
 import { getAllTags, getAllTypes } from '../../actions'
 import ProductForm from '../ProductForm'
 import FaireDraftButton from '../FaireDraftButton'
@@ -14,32 +14,10 @@ import { ArrowOutIcon } from '@/components/Icons'
 
 export const metadata = { title: 'Edit Product | Admin' }
 
-// Sending photos to Etsy can take longer than the default time limit
-export const maxDuration = 60
-
 export default async function EditProductPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const supabase = await createAdminClient()
-
-  const { data: product } = await supabase
-    .from('products')
-    .select('*')
-    .eq('id', id)
-    .single()
-
+  const product = await getAdminProduct(id)
   if (!product) notFound()
-
-  const { data: variants } = await supabase
-    .from('product_variants')
-    .select('*, image_id')
-    .eq('product_id', id)
-    .order('created_at', { ascending: true })
-
-  const { data: images } = await supabase
-    .from('product_images')
-    .select('id, url, position, alt_text, synced_to_faire, faire_image_id')
-    .eq('product_id', id)
-    .order('position', { ascending: true })
 
   const [allTags, allTypes, etsyConnected] = await Promise.all([
     getAllTags(),
@@ -81,7 +59,7 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
           <FaireDraftButton
             productId={product.id}
             linked={!!product.faire_product_id}
-            hasPhotos={!!images?.length}
+            hasPhotos={product.product_images.length > 0}
             suggestedText={shorten(stripHtml(product.description ?? ''))}
           />
         )}
@@ -92,8 +70,8 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
 
       <ProductForm
         product={product}
-        variants={variants ?? []}
-        images={images ?? []}
+        variants={product.product_variants}
+        images={product.product_images}
         allTags={allTags}
         allTypes={allTypes}
       />

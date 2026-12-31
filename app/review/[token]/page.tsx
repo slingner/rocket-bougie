@@ -1,29 +1,13 @@
 import { notFound } from 'next/navigation'
 import Nav from '@/components/Nav'
-import { createAdminClient } from '@/lib/supabase/server'
+import { getReviewByToken } from '@/lib/db/reviews'
 import ReviewForm from './ReviewForm'
 
 export const metadata = { title: 'Leave a Review | Rocket Boogie Co.' }
 
 export default async function ReviewPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params
-  const supabase = createAdminClient()
-
-  const { data: review } = await supabase
-    .from('reviews')
-    .select(`
-      id,
-      token_used,
-      customer_name,
-      product_id,
-      products (
-        title,
-        product_images!product_images_product_id_fkey ( url, position )
-      )
-    `)
-    .eq('review_token', token)
-    .single()
-
+  const review = await getReviewByToken(token)
   if (!review) notFound()
 
   if (review.token_used) {
@@ -42,11 +26,6 @@ export default async function ReviewPage({ params }: { params: Promise<{ token: 
     )
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const product = review.products as any
-  const images: { url: string; position: number }[] = product?.product_images ?? []
-  const firstImage = [...images].sort((a, b) => a.position - b.position)[0]?.url ?? null
-
   return (
     <>
       <Nav />
@@ -54,11 +33,11 @@ export default async function ReviewPage({ params }: { params: Promise<{ token: 
 
         {/* Product context */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '2.5rem' }}>
-          {firstImage && (
+          {review.image_url && (
             // eslint-disable-next-line @next/next/no-img-element
             <img
-              src={firstImage}
-              alt={product?.title ?? ''}
+              src={review.image_url}
+              alt={review.product_title ?? ''}
               style={{ width: 72, height: 72, objectFit: 'cover', borderRadius: '0.625rem', flexShrink: 0, background: 'var(--border)' }}
             />
           )}
@@ -67,12 +46,12 @@ export default async function ReviewPage({ params }: { params: Promise<{ token: 
               Reviewing
             </p>
             <h1 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.5rem', fontWeight: 400, letterSpacing: '-0.02em', margin: 0 }}>
-              {product?.title ?? 'Your purchase'}
+              {review.product_title ?? 'Your purchase'}
             </h1>
           </div>
         </div>
 
-        <ReviewForm token={token} defaultName={review.customer_name ?? ''} />
+        <ReviewForm token={token} defaultName={review.customer_name} />
       </main>
     </>
   )

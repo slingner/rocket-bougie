@@ -5,7 +5,7 @@ import { getWholesaleCatalog } from '@/lib/wholesale-catalog'
 import { SECTION_COLORS, TERMS } from '@/lib/wholesale-terms'
 import { ArrowOutIcon } from '@/components/Icons'
 
-export const revalidate = 86400 // the same as the catalog PDF
+export const dynamic = 'force-dynamic'
 
 export const metadata = {
   title: 'Wholesale | Rocket Boogie Co.',

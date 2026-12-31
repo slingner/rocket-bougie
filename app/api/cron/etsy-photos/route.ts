@@ -1,11 +1,9 @@
 import { NextResponse } from 'next/server'
 import { syncAllPhotos } from '@/lib/etsy-photos'
 
-export const maxDuration = 60
-
-// Runs once a day (see vercel.json) and sends Etsy any photos its listings are missing
+// Runs once a day (see worker.ts) and sends Etsy any photos its listings are missing
 export async function GET(request: Request) {
-  // Verify this is being called by Vercel Cron
+  // Only the site's own schedule may call this (worker.ts)
   if (request.headers.get('authorization') !== `Bearer ${process.env.CRON_SECRET}`) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }

@@ -3,8 +3,8 @@ import Link from 'next/link'
 import Nav from '@/components/Nav'
 import ClearCart from '@/components/ClearCart'
 import PinterestCheckout from '@/components/PinterestCheckout'
-import { stripe, getShippingDetails } from '@/lib/stripe'
-import { createClient } from '@/lib/supabase/server'
+import { getStripe, getShippingDetails } from '@/lib/stripe'
+import { getCurrentCustomer } from '@/lib/auth'
 
 interface ConfirmationPageProps {
   searchParams: Promise<{ session_id?: string }>
@@ -15,7 +15,7 @@ export default async function ConfirmationPage({ searchParams }: ConfirmationPag
 
   if (!session_id) redirect('/shop')
 
-  const session = await stripe.checkout.sessions.retrieve(session_id, {
+  const session = await getStripe().checkout.sessions.retrieve(session_id, {
     expand: ['line_items'],
   })
 
@@ -27,9 +27,7 @@ export default async function ConfirmationPage({ searchParams }: ConfirmationPag
   const name = session.customer_details?.name
 
   // Check if they're already logged in; if so, don't show the create account prompt
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  const showCreateAccount = !user && !!email
+  const showCreateAccount = !!email && !(await getCurrentCustomer())
   const addr = getShippingDetails(session)?.address
 
   return (

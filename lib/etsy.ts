@@ -1,8 +1,8 @@
 // Etsy Open API v3 client (server only)
 // Docs: https://developer.etsy.com/documentation/
 
-import sharp from 'sharp'
-import { createAdminClient } from '@/lib/supabase/server'
+import { toJpeg } from '@/lib/photo-convert'
+import { getSettings, saveSettings } from '@/lib/db/settings'
 import { withoutParentheses } from './etsy-utils'
 import type {
   EtsyInventory, EtsyInventoryUpdate, EtsyListing, EtsyListingImage, EtsyProcessingProfile, EtsyReceipt,
@@ -27,17 +27,10 @@ const TOKEN_KEYS = {
 } as const
 
 async function getStoredTokens() {
-  const { data, error } = await createAdminClient()
-    .from('app_settings')
-    .select('key, value')
-    .in('key', Object.values(TOKEN_KEYS))
-    .abortSignal(timeout())
-  if (error) throw new Error(`Could not read the Etsy sign-in: ${error.message}`)
-
-  const values = Object.fromEntries(data.map(row => [row.key, row.value as string]))
+  const values = await getSettings(Object.values(TOKEN_KEYS))
   return {
-    accessToken: values[TOKEN_KEYS.access] as string | undefined,
-    refreshToken: values[TOKEN_KEYS.refresh] as string | undefined,
+    accessToken: values[TOKEN_KEYS.access],
+    refreshToken: values[TOKEN_KEYS.refresh],
     expiresAt: Number(values[TOKEN_KEYS.expiresAt] ?? 0),
   }
 }
@@ -56,13 +49,11 @@ export async function requestTokens(grant: Record<string, string>): Promise<stri
   if (!resp.ok) throw new Error(`Etsy sign-in failed (${resp.status}): ${await resp.text()}`)
 
   const tokens = await resp.json() as { access_token: string; refresh_token: string; expires_in: number }
-  const updated_at = new Date().toISOString()
-  const { error } = await createAdminClient().from('app_settings').upsert([
-    { key: TOKEN_KEYS.access, value: tokens.access_token, updated_at },
-    { key: TOKEN_KEYS.refresh, value: tokens.refresh_token, updated_at },
-    { key: TOKEN_KEYS.expiresAt, value: String(Date.now() + tokens.expires_in * 1000), updated_at },
-  ])
-  if (error) throw new Error(`Could not save the Etsy sign-in: ${error.message}`)
+  await saveSettings({
+    [TOKEN_KEYS.access]: tokens.access_token,
+    [TOKEN_KEYS.refresh]: tokens.refresh_token,
+    [TOKEN_KEYS.expiresAt]: String(Date.now() + tokens.expires_in * 1000),
+  })
   return tokens.access_token
 }
 
@@ -264,8 +255,7 @@ export async function downloadPhoto(url: string): Promise<Blob> {
   if (!resp.ok) throw new Error(`could not download a photo (${resp.status})`)
   const file = await resp.blob()
   if (['image/jpeg', 'image/png', 'image/gif'].includes(file.type)) return file
-  const jpeg = await sharp(Buffer.from(await file.arrayBuffer())).flatten({ background: '#fff' }).jpeg({ quality: 92 }).toBuffer()
-  return new Blob([new Uint8Array(jpeg)], { type: 'image/jpeg' })
+  return toJpeg(file)
 }
 
 async function sendListingImage(listingId: string, file: Blob, altText: string, rank: number): Promise<string> {

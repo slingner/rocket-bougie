@@ -2,13 +2,14 @@
 
 import { revalidatePath } from 'next/cache'
 import { requireAdmin } from '@/lib/admin-auth'
-import { createAdminClient } from '@/lib/supabase/server'
+import { batch, nowIso, updateRows, updateStatement } from '@/lib/db/client'
+import { findLinkedElsewhere, getAdminProduct, updateProduct } from '@/lib/db/admin-products'
 import { createFaireProduct, getFaireProduct, updateFairePrices, updateFaireProduct } from '@/lib/faire'
 import type { FairePrice } from '@/lib/faire'
 import {
-  liveVariants, matchFaireVariants, previewPhotos, retailPrice, sendPhotos, usPrice, FAIRE_VARIANT_COLUMNS,
+  liveVariants, matchFaireVariants, previewPhotos, retailPrice, sendPhotos, usPrice,
 } from '@/lib/faire-sync'
-import type { FairePhotoPreview, PricedVariant } from '@/lib/faire-sync'
+import type { FairePhotoPreview } from '@/lib/faire-sync'
 import { MAX_SHORT_DESCRIPTION } from '@/lib/faire-text'
 import { decodeEntities, stripHtml, textToHtml } from '@/lib/formatting'
 import { importProduct } from '@/lib/import-product'
@@ -24,14 +25,10 @@ const messageFrom = (err: unknown) => (err instanceof Error ? err.message : 'Unk
 const MAX_DESCRIPTION = 3000
 
 async function getLinkedProduct(productId: string) {
-  const { data, error } = await createAdminClient()
-    .from('products')
-    .select(`id, title, description, faire_product_id, product_variants ( ${FAIRE_VARIANT_COLUMNS} )`)
-    .eq('id', productId)
-    .single()
-  if (error) throw new Error('Product not found')
-  if (!data.faire_product_id) throw new Error('This product is not linked to Faire')
-  return { ...data, faireId: data.faire_product_id as string, variants: data.product_variants as PricedVariant[] }
+  const product = await getAdminProduct(productId)
+  if (!product) throw new Error('Product not found')
+  if (!product.faire_product_id) throw new Error('This product is not linked to Faire')
+  return { ...product, faireId: product.faire_product_id, variants: product.product_variants }
 }
 
 // ---- Linking and importing ---------------------------------------
@@ -40,8 +37,7 @@ async function getLinkedProduct(productId: string) {
 export async function importFaireProduct(faireId: string): Promise<Result> {
   await requireAdmin()
   try {
-    const { data: existing } = await createAdminClient().from('products').select('id').eq('faire_product_id', faireId).limit(1)
-    if (existing?.length) return { ok: false, error: 'This product is already imported' }
+    if (await findLinkedElsewhere('faire_product_id', faireId)) return { ok: false, error: 'This product is already imported' }
 
     const product = await getFaireProduct(faireId)
     const variants = liveVariants(product).map(variant => {
@@ -85,12 +81,10 @@ export async function importFaireProduct(faireId: string): Promise<Result> {
 /** Link a product on this site to one that already exists on Faire. */
 export async function linkProductToFaire(productId: string, faireId: string): Promise<Result> {
   await requireAdmin()
-  const db = createAdminClient()
-  const { data: existing } = await db.from('products').select('title').eq('faire_product_id', faireId).neq('id', productId).limit(1)
-  if (existing?.length) return { ok: false, error: `Already linked to ${existing[0].title}` }
+  const existing = await findLinkedElsewhere('faire_product_id', faireId, productId)
+  if (existing) return { ok: false, error: `Already linked to ${existing.title}` }
 
-  const { error } = await db.from('products').update({ faire_product_id: faireId }).eq('id', productId)
-  if (error) return { ok: false, error: error.message }
+  await updateProduct(productId, { faire_product_id: faireId })
   revalidatePath('/admin/faire')
   revalidatePath(`/admin/products/${productId}`)
   return { ok: true }
@@ -99,15 +93,14 @@ export async function linkProductToFaire(productId: string, faireId: string): Pr
 /** Remove the link on this site. The product on Faire isn't touched. */
 export async function unlinkFaireProduct(productId: string): Promise<Result> {
   await requireAdmin()
-  const db = createAdminClient()
-  const { error } = await db.from('products').update({ faire_product_id: null }).eq('id', productId)
-  if (error) return { ok: false, error: error.message }
-  // Which photos are on Faire only made sense for that link
-  const { error: photoError } = await db.from('product_images')
-    .update({ synced_to_faire: false, faire_image_id: null }).eq('product_id', productId)
+  await batch([
+    updateStatement('products', { faire_product_id: null }, 'id = ?', [productId]),
+    // Which photos are on Faire only made sense for that link
+    updateStatement('product_images', { synced_to_faire: false, faire_image_id: null }, 'product_id = ?', [productId]),
+  ])
   revalidatePath('/admin/faire')
   revalidatePath(`/admin/products/${productId}`)
-  return { ok: true, warning: photoError ? `Unlinked, but its photos still say they're on Faire (${photoError.message})` : undefined }
+  return { ok: true }
 }
 
 // ---- Copying text and prices -------------------------------------
@@ -171,31 +164,26 @@ export async function pullFromFaire(productId: string, fields: SyncField[]): Pro
     const { faireId, variants } = await getLinkedProduct(productId)
     const product = await getFaireProduct(faireId)
     if (fields.includes('description') && !product.description) return { ok: false, error: 'Faire has no description for this product' }
-    const db = createAdminClient()
-    const updated_at = new Date().toISOString()
 
-    const { error } = await db.from('products').update({
+    await updateProduct(productId, {
       ...(fields.includes('title') && { title: decodeEntities(product.name) }),
       ...(fields.includes('description') && { description: textToHtml(product.description!) }),
-      updated_at,
-    }).eq('id', productId)
-    if (error) return { ok: false, error: error.message }
+    })
 
     let missed = 0
     if (fields.includes('prices')) {
       const onFaire = liveVariants(product)
-      const matches = matchFaireVariants(variants, onFaire)
-      const results = await Promise.all(matches.map(async ({ variant, faireVariant }) => {
+      const changes = matchFaireVariants(variants, onFaire).flatMap(({ variant, faireVariant }) => {
         const { wholesale, retail } = usPrice(faireVariant)
-        if (!wholesale && !retail) return false
-        const { error } = await db.from('product_variants').update({
+        if (!wholesale && !retail) return []
+        return [updateStatement('product_variants', {
           ...(wholesale && { wholesale_price: wholesale }),
           ...(retail && { retail_price: retail }),
-          updated_at,
-        }).eq('id', variant.id)
-        return !error
-      }))
-      missed = onFaire.length - results.filter(Boolean).length
+          updated_at: nowIso(),
+        }, 'id = ?', [variant.id])]
+      })
+      await batch(changes)
+      missed = onFaire.length - changes.length
     }
 
     revalidatePath('/admin/faire')
@@ -243,18 +231,7 @@ export async function createFaireDraft(productId: string, shortDescription: stri
   if (short_description.length > MAX_SHORT_DESCRIPTION) {
     return { ok: false, error: `The short description can be ${MAX_SHORT_DESCRIPTION} characters at most` }
   }
-  const supabase = await createAdminClient()
-
-  const { data: product } = await supabase
-    .from('products')
-    .select(`
-      id, title, description, handle,
-      product_variants ( id, sku, price, compare_at_price, wholesale_price, retail_price, option1_name, option1_value, option2_name, option2_value ),
-      product_images!product_images_product_id_fkey ( id, url, position )
-    `)
-    .eq('id', productId)
-    .single()
-
+  const product = await getAdminProduct(productId)
   if (!product) return { ok: false, error: 'Product not found' }
 
   const plainDescription = stripHtml(product.description ?? '')
@@ -266,14 +243,7 @@ export async function createFaireDraft(productId: string, shortDescription: stri
     return { ok: false, error: `Faire allows ${MAX_DESCRIPTION} characters in a description, and this one has ${plainDescription.length}` }
   }
 
-  type Variant = {
-    id: string; sku: string | null; price: number; compare_at_price: number | null
-    wholesale_price: number | null; retail_price: number | null
-    option1_name: string | null; option1_value: string | null
-    option2_name: string | null; option2_value: string | null
-  }
-
-  const dbVariants = product.product_variants as Variant[]
+  const dbVariants = product.product_variants
 
   // Build variant_option_sets (required by Faire v2) from the unique option names/values
   const optionSetMap: Record<string, Set<string>> = {}
@@ -325,10 +295,7 @@ export async function createFaireDraft(productId: string, shortDescription: stri
         }],
       }]
 
-  type Image = { id: string; url: string; position: number }
-  const images = [...(product.product_images as Image[])]
-    .sort((a, b) => a.position - b.position)
-    .map(img => ({ url: img.url }))
+  const images = product.product_images.map(({ url }) => ({ url }))
 
   const payload = {
     idempotence_token: `${productId}-draft`,
@@ -346,17 +313,14 @@ export async function createFaireDraft(productId: string, shortDescription: stri
   try {
     const faireProduct = await createFaireProduct(payload)
 
-    const { error: linkError } = await supabase
-      .from('products')
-      .update({ faire_product_id: faireProduct.id })
-      .eq('id', productId)
-    if (linkError) return { ok: false, error: `The draft was created, but the link could not be saved here (${linkError.message})` }
+    try {
+      await updateProduct(productId, { faire_product_id: faireProduct.id })
+    } catch (err) {
+      return { ok: false, error: `The draft was created, but the link could not be saved here (${messageFrom(err)})` }
+    }
 
-    // Mark all images as synced — they were included in the create payload
-    await supabase
-      .from('product_images')
-      .update({ synced_to_faire: true })
-      .eq('product_id', productId)
+    // Mark all images as synced, since they were included in the draft
+    await updateRows('product_images', { synced_to_faire: true }, 'product_id = ?', [productId])
 
     revalidatePath(`/admin/products/${productId}`)
     revalidatePath('/admin/faire')

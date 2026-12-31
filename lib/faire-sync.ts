@@ -3,20 +3,18 @@
 
 import { findVariant } from './etsy-utils'
 import type { SiteVariant } from './etsy-utils'
-import { SITE_VARIANT_COLUMNS } from './etsy-stock'
 import { allFaireImages, getFaireProduct, updateFaireProduct } from './faire'
 import type { FaireImage, FaireProduct, FaireVariant } from './faire'
 import { sizedImage } from './image-url'
 import { pairSamePhotos } from './photo-match'
-import { createAdminClient } from './supabase/server'
+import { updateRows } from './db/client'
+import { listLinkedProducts, type AdminImage, type AdminProduct } from './db/admin-products'
 
 export type PricedVariant = SiteVariant & {
   compare_at_price: number | null
   wholesale_price: number | null
   retail_price: number | null
 }
-
-export const FAIRE_VARIANT_COLUMNS = `${SITE_VARIANT_COLUMNS}, compare_at_price, wholesale_price, retail_price` as const
 
 const messageFrom = (err: unknown) => (err instanceof Error ? err.message : 'Unknown error')
 
@@ -42,7 +40,7 @@ export function matchFaireVariants<V extends SiteVariant>(variants: V[], faireVa
     const variant = findVariant(variants, {
       sku: faireVariant.sku ?? null,
       property_values: (faireVariant.options ?? []).map(o => ({ values: [o.value] })),
-    }) as V | undefined
+    })
     return variant ? [{ variant, faireVariant }] : []
   })
   return pairs.filter(({ variant }) => pairs.filter(p => p.variant === variant).length === 1)
@@ -50,32 +48,14 @@ export function matchFaireVariants<V extends SiteVariant>(variants: V[], faireVa
 
 // ---- Photos ------------------------------------------------------
 
-export interface SiteImage { id: string; url: string; position: number; synced_to_faire: boolean | null; faire_image_id: string | null }
-interface LinkedProduct { id: string; title: string; faire_product_id: string; product_images: SiteImage[] }
-
-async function getProducts(ids: string[]): Promise<LinkedProduct[]> {
-  const { data, error } = await createAdminClient()
-    .from('products')
-    .select('id, title, faire_product_id, product_images!product_images_product_id_fkey ( id, url, position, synced_to_faire, faire_image_id )')
-    .in('id', ids)
-    .not('faire_product_id', 'is', null)
-    .order('title')
-  if (error) throw new Error(error.message)
-  return (data as unknown as LinkedProduct[]).map(product => ({
-    ...product,
-    product_images: [...product.product_images].sort((a, b) => a.position - b.position),
-  }))
-}
-
-async function savePair(image: SiteImage, faire_image_id: string | null) {
+async function savePair(image: AdminImage, faire_image_id: string | null) {
   const synced_to_faire = !!faire_image_id
   if (image.faire_image_id === faire_image_id && image.synced_to_faire === synced_to_faire) return
-  const { error } = await createAdminClient().from('product_images').update({ synced_to_faire, faire_image_id }).eq('id', image.id)
-  if (error) throw new Error(error.message)
+  await updateRows('product_images', { synced_to_faire, faire_image_id }, 'id = ?', [image.id])
 }
 
 /** The photos on each side that aren't known to be on the other. */
-export function unpairedPhotos(siteImages: SiteImage[], faireImages: FaireImage[]) {
+export function unpairedPhotos(siteImages: AdminImage[], faireImages: FaireImage[]) {
   const onFaire = new Set(faireImages.map(i => i.id))
   const known = new Set(siteImages.map(i => i.faire_image_id))
   return {
@@ -85,11 +65,11 @@ export function unpairedPhotos(siteImages: SiteImage[], faireImages: FaireImage[
 }
 
 /** Remember which photos are the same on both sides, and return the ones that are missing from Faire. */
-async function findMissing(product: LinkedProduct, faireImages: FaireImage[]): Promise<SiteImage[]> {
+async function findMissing(product: AdminProduct, faireImages: FaireImage[]): Promise<AdminImage[]> {
   const { here, there } = unpairedPhotos(product.product_images, faireImages)
 
   // Faire remembers where a photo we sent came from, so most don't need downloading to compare
-  const pairedWith = new Map<SiteImage, FaireImage>()
+  const pairedWith = new Map<AdminImage, FaireImage>()
   for (const image of here) {
     const sent = there.find(i => i.original_url === image.url)
     if (sent) pairedWith.set(image, sent)
@@ -118,10 +98,10 @@ export interface FairePhotoPreview {
 
 /** Which photos would be sent to Faire. */
 export async function previewPhotos(productIds: string[]): Promise<FairePhotoPreview[]> {
-  return Promise.all((await getProducts(productIds)).map(async product => {
+  return Promise.all((await listLinkedProducts('faire', productIds)).map(async product => {
     const { id, title } = product
     try {
-      const missing = await findMissing(product, allFaireImages(await getFaireProduct(product.faire_product_id)))
+      const missing = await findMissing(product, allFaireImages(await getFaireProduct(product.faire_product_id!)))
       return { id, title, toFaire: missing.map(image => sizedImage(image.url, 320)), problem: null }
     } catch (err) {
       return { id, title, toFaire: [], problem: messageFrom(err) }
@@ -131,13 +111,13 @@ export async function previewPhotos(productIds: string[]): Promise<FairePhotoPre
 
 /** Add a product's missing photos after the ones already on Faire, one at a time so each one's Faire ID is known. */
 export async function sendPhotos(productId: string) {
-  const [product] = await getProducts([productId])
+  const [product] = await listLinkedProducts('faire', [productId])
   if (!product) throw new Error('This product is not linked to Faire')
-  const faireProduct = await getFaireProduct(product.faire_product_id)
+  const faireProduct = await getFaireProduct(product.faire_product_id!)
   let { images } = faireProduct
   for (const image of await findMissing(product, allFaireImages(faireProduct))) {
     const before = new Set(images.map(i => i.id))
-    const updated = await updateFaireProduct(product.faire_product_id, {
+    const updated = await updateFaireProduct(product.faire_product_id!, {
       images: [...images.map(({ id, url, sequence }) => ({ id, url, sequence })), { url: image.url }],
     })
     images = updated.images

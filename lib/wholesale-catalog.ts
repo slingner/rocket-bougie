@@ -1,12 +1,11 @@
 // The products in the wholesale catalog PDF (server only)
 
-import sharp from 'sharp'
 import { toCardVariants, type RawVariant } from './cardVariants'
 import { retailPrice, type PricedVariant } from './faire-sync'
 import { stripHtml } from './formatting'
-import { sizedImage } from './image-url'
+import { emailImage } from './image-url'
 import { typeSections } from './shop-products'
-import { createAdminClient } from './supabase/server'
+import { listAdminProducts } from './db/admin-products'
 
 export interface CatalogProduct {
   id: string
@@ -97,22 +96,24 @@ export function toCatalog(rows: CatalogRow[]): CatalogSection[] {
 
 /** Sold-out products are kept, the same as on Faire, since stores can order more than what's in stock. */
 export async function getWholesaleCatalog(): Promise<CatalogSection[]> {
-  const { data, error } = await createAdminClient()
-    .from('products')
-    .select(`
-      id, title, description, tags, thumbnail_image_id,
-      product_variants ( id, sku, price, compare_at_price, wholesale_price, retail_price, option1_name, option1_value, option2_value, inventory_quantity, inventory_policy ),
-      product_images!product_images_product_id_fkey ( id, url, position )
-    `)
-    .eq('hidden', false)
-    .neq('fulfillment_service', 'gift_card')
-    .order('title')
-  if (error) throw new Error(error.message)
-  return toCatalog(data as CatalogRow[])
+  return toCatalog(await listAdminProducts(`p.hidden = 0 AND p.fulfillment_service <> 'gift_card'`))
 }
 
 /** The width and height are shares of the longer side, so a square photo is 1 by 1. */
 export interface CatalogPhoto { data: Buffer; width: number; height: number }
+
+/** A JPEG's size, from the part of the file that says how its picture is stored (its "start of frame"). */
+function jpegSize(data: Buffer): { width: number; height: number } {
+  let at = 2
+  while (at < data.length) {
+    const marker = data[at + 1]
+    if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
+      return { height: data.readUInt16BE(at + 5), width: data.readUInt16BE(at + 7) }
+    }
+    at += 2 + data.readUInt16BE(at + 2)
+  }
+  throw new Error('not a JPEG')
+}
 
 /** Small JPEGs of the product photos by product ID. PDFs can't hold WebP, and full-size photos would make a huge file. */
 export async function getCatalogPhotos(products: CatalogProduct[]): Promise<Map<string, CatalogPhoto>> {
@@ -122,15 +123,12 @@ export async function getCatalogPhotos(products: CatalogProduct[]): Promise<Map<
   async function work() {
     for (let product = queue.shift(); product; product = queue.shift()) {
       try {
-        const res = await fetch(sizedImage(product.imageUrl!, 320), { signal: AbortSignal.timeout(15_000) })
+        const res = await fetch(emailImage(product.imageUrl!, 320), { signal: AbortSignal.timeout(15_000) })
         if (!res.ok) throw new Error(`status ${res.status}`)
-        const { data, info } = await sharp(Buffer.from(await res.arrayBuffer()))
-          .resize(260, 260, { fit: 'inside' })
-          .flatten({ background: '#ffffff' })
-          .jpeg({ quality: 82 })
-          .toBuffer({ resolveWithObject: true })
-        const longest = Math.max(info.width, info.height)
-        photos.set(product.id, { data, width: info.width / longest, height: info.height / longest })
+        const data = Buffer.from(await res.arrayBuffer())
+        const { width, height } = jpegSize(data)
+        const longest = Math.max(width, height)
+        photos.set(product.id, { data, width: width / longest, height: height / longest })
       } catch (err) {
         // One missing photo shouldn't stop the whole catalog
         console.error(`[wholesale catalog] No photo for ${product.title}:`, err)

@@ -1,12 +1,15 @@
 import { Suspense } from 'react'
-import RegisterForm from './RegisterForm'
+import { redirect } from 'next/navigation'
+import { getCurrentCustomer } from '@/lib/auth'
+import LoginForm from '../login/LoginForm'
 
 export const metadata = { title: 'Create account' }
 
-export default function RegisterPage() {
+export default async function RegisterPage() {
+  if (await getCurrentCustomer()) redirect('/account')
   return (
     <Suspense>
-      <RegisterForm />
+      <LoginForm mode="register" />
     </Suspense>
   )
 }

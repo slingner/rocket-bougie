@@ -1,17 +1,12 @@
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
-import { createClient } from '@/lib/supabase/server'
-import SignOutButton from '@/components/SignOutButton'
+import { getAdminEmail } from '@/lib/admin-auth'
 
 export const metadata = { title: 'Admin | Rocket Boogie' }
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-
-  if (!user || user.email !== process.env.ADMIN_EMAIL) {
-    redirect('/')
-  }
+  const email = await getAdminEmail()
+  if (!email) redirect('/')
 
   return (
     <>
@@ -110,9 +105,19 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
           <div className="admin-footer">
             <p style={{ fontSize: '0.75rem', opacity: 0.45, margin: '0 0 0.75rem 0.5rem', wordBreak: 'break-all' }}>
-              {user.email}
+              {email}
             </p>
-            <SignOutButton />
+            {/* Cloudflare's own address for signing out of the admin */}
+            <a
+              href="/cdn-cgi/access/logout"
+              style={{
+                display: 'inline-block', border: '1px solid var(--border)', borderRadius: '100px', padding: '0.5rem 1.1rem',
+                fontSize: '0.8rem', fontWeight: 500, color: 'var(--foreground)', textDecoration: 'none',
+              }}
+              className="hover:opacity-60"
+            >
+              Sign out
+            </a>
           </div>
         </aside>
 

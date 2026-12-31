@@ -1,10 +1,9 @@
-import { createClient } from '@/lib/supabase/server'
-import { createAdminClient } from '@/lib/supabase/server'
-import { stripe } from '@/lib/stripe'
+import { SITE_URL } from '@/lib/site'
+import { findDiscountCode, listDiscountRules } from '@/lib/db/discounts'
+import { getCartVariants } from '@/lib/db/orders'
+import { getStripe } from '@/lib/stripe'
 import { calculateRuleDiscounts, dealTags } from '@/lib/discounts'
-import type { DiscountRule } from '@/lib/discounts'
 import { calculateShipping, FREE_SHIPPING_THRESHOLD } from '@/lib/shipping'
-import type { ShippingProfile } from '@/lib/shipping'
 
 interface CartItem {
   variantId: string
@@ -31,18 +30,7 @@ export async function POST(req: Request) {
     }
 
     // Look up variant prices from the DB; never trust prices sent from the client
-    const supabase = await createClient()
-    const variantIds = items.map((i) => i.variantId)
-
-    const { data: variants, error: variantError } = await supabase
-      .from('product_variants')
-      .select('id, price, option1_name, option1_value, option2_name, option2_value, inventory_quantity, inventory_policy, shipping_profile_id, shipping_profiles(id, name, base_price, additional_price), products(id, title, handle, tags)')
-      .in('id', variantIds)
-
-    if (variantError) {
-      console.error('Supabase error fetching variants:', variantError)
-      return Response.json({ error: 'Checkout is not working right now. Please try again in a minute.' }, { status: 500 })
-    }
+    const variants = (await getCartVariants(items.map(i => i.variantId))).filter(v => !v.product.hidden)
 
     if (items.some((i) => !variants.some((v) => v.id === i.variantId))) {
       return Response.json(
@@ -57,13 +45,12 @@ export async function POST(req: Request) {
       const left = Math.max(variant.inventory_quantity, 0)
       if (variant.inventory_policy === 'continue' || wanted <= left) return []
 
-      const product = variant.products as unknown as { title: string }
       const option = variant.option1_name === 'Title'
         ? ''
         : ` (${[variant.option1_value, variant.option2_value].filter(Boolean).join(' / ')})`
       return [left === 0
-        ? `${product.title}${option} is sold out. Please remove it to check out.`
-        : `Only ${left} left of ${product.title}${option}. Please lower the quantity to check out.`]
+        ? `${variant.product.title}${option} is sold out. Please remove it to check out.`
+        : `Only ${left} left of ${variant.product.title}${option}. Please lower the quantity to check out.`]
     })
     if (shortages.length > 0) {
       return Response.json({ error: shortages.join(' ') }, { status: 409 })
@@ -76,10 +63,7 @@ export async function POST(req: Request) {
         throw new Error(`Variant not found: ${item.variantId}`)
       }
 
-      const product = variant.products as unknown as { id: string; title: string; handle: string; tags: string[] }
-      if (!product) {
-        throw new Error(`Product not found for variant: ${item.variantId}`)
-      }
+      const { product } = variant
 
       const isDefaultTitle =
         variant.option1_name === 'Title' || variant.option1_name === null
@@ -91,7 +75,7 @@ export async function POST(req: Request) {
       return {
         price_data: {
           currency: 'usd',
-          unit_amount: Math.round(Number(variant.price) * 100),
+          unit_amount: Math.round(variant.price * 100),
           tax_behavior: 'exclusive' as const,
           product_data: {
             name: isDefaultTitle ? product.title : `${product.title}: ${variantSuffix}`,
@@ -105,7 +89,7 @@ export async function POST(req: Request) {
     // Calculate shipping from profile assignments
     const subtotalForShipping = items.reduce((sum, item) => {
       const v = variants.find((v) => v.id === item.variantId)
-      return sum + Number(v?.price ?? 0) * item.quantity
+      return sum + (v?.price ?? 0) * item.quantity
     }, 0)
 
     let shippingAmountCents: number
@@ -115,28 +99,20 @@ export async function POST(req: Request) {
     } else {
       const shippingItems = items.map((item) => {
         const variant = variants.find((v) => v.id === item.variantId)
-        const profile = variant?.shipping_profiles as unknown as ShippingProfile | null
+        const profile = variant?.profile ?? null
         return { quantity: item.quantity, profile }
       })
       shippingAmountCents = Math.round(calculateShipping(shippingItems) * 100)
     }
 
     // Fetch active discount rules and apply automatic volume discounts
-    const adminSupabase = await createAdminClient()
-    const { data: rulesData } = await adminSupabase
-      .from('discount_rules')
-      .select('*')
-      .eq('active', true)
-      .order('sort_order')
-
-    const rules = (rulesData ?? []) as DiscountRule[]
+    const rules = await listDiscountRules({ activeOnly: true })
 
     const cartItemsForDiscount = items.map((item) => {
       const variant = variants.find((v) => v.id === item.variantId)
-      const product = variant?.products as unknown as { tags: string[] } | null
       return {
-        tags: dealTags(product?.tags ?? [], variant?.option1_value ? `${variant.option1_value} / ${variant.option2_value ?? ''}` : null),
-        price: Number(variant?.price ?? 0),
+        tags: dealTags(variant?.product.tags ?? [], variant?.option1_value ? `${variant.option1_value} / ${variant.option2_value ?? ''}` : null),
+        price: variant?.price ?? 0,
         quantity: item.quantity,
       }
     })
@@ -152,7 +128,7 @@ export async function POST(req: Request) {
 
     if (totalVolumeCents > 0) {
       const names = ruleDiscounts.map(rd => rd.name).join(' + ')
-      const coupon = await stripe.coupons.create({
+      const coupon = await getStripe().coupons.create({
         amount_off: totalVolumeCents,
         currency: 'usd',
         duration: 'once',
@@ -167,16 +143,12 @@ export async function POST(req: Request) {
     let discountCodeId: string | null = null
 
     if (discountCode) {
-      const { data: code } = await adminSupabase
-        .from('discount_codes')
-        .select('*')
-        .eq('code', discountCode.trim().toUpperCase())
-        .single()
+      const code = await findDiscountCode(discountCode)
 
       if (code && code.active) {
         const notExpired = !code.expires_at || new Date(code.expires_at) >= new Date()
         const notExhausted = code.usage_limit === null || code.usage_count < code.usage_limit
-        const minMet = code.min_order_amount === null || subtotalForShipping >= Number(code.min_order_amount)
+        const minMet = code.min_order_amount === null || subtotalForShipping >= code.min_order_amount
 
         if (notExpired && notExhausted && minMet) {
           discountCodeId = code.id
@@ -196,9 +168,9 @@ export async function POST(req: Request) {
       items.map((i) => ({ v: i.variantId, q: i.quantity }))
     )
 
-    const origin = req.headers.get('origin') ?? process.env.NEXT_PUBLIC_SITE_URL!
+    const origin = req.headers.get('origin') ?? SITE_URL
 
-    const session = await stripe.checkout.sessions.create({
+    const session = await getStripe().checkout.sessions.create({
       mode: 'payment',
       line_items: lineItems,
       success_url: `${origin}/order/confirmation?session_id={CHECKOUT_SESSION_ID}`,

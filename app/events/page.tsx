@@ -1,7 +1,7 @@
 import Image from 'next/image'
 import Nav from '@/components/Nav'
 
-export const revalidate = 3600 // so an event moves to the past list by itself
+export const dynamic = 'force-dynamic' // so an event moves to the past list by itself
 
 export const metadata = {
   title: 'Events | Rocket Boogie Co.',

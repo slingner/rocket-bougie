@@ -1,15 +1,10 @@
-import { createAdminClient } from '@/lib/supabase/server'
+import { listDiscountCodes, listDiscountRules } from '@/lib/db/discounts'
 import DiscountsManager from './DiscountsManager'
 
 export const metadata = { title: 'Discounts | Admin' }
 
 export default async function DiscountsPage() {
-  const supabase = await createAdminClient()
-
-  const [{ data: codes }, { data: rules }] = await Promise.all([
-    supabase.from('discount_codes').select('*').order('created_at', { ascending: false }),
-    supabase.from('discount_rules').select('*').order('sort_order'),
-  ])
+  const [codes, rules] = await Promise.all([listDiscountCodes(), listDiscountRules()])
 
   return (
     <div style={{ maxWidth: 760 }}>
@@ -28,7 +23,7 @@ export default async function DiscountsPage() {
         Manage automatic volume deals and promo codes.
       </p>
 
-      <DiscountsManager codes={codes ?? []} rules={rules ?? []} />
+      <DiscountsManager codes={codes} rules={rules} />
     </div>
   )
 }

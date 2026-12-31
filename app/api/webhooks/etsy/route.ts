@@ -2,8 +2,6 @@ import { createHmac, timingSafeEqual } from 'crypto'
 import { after } from 'next/server'
 import { recordEtsyOrder, sendStockToEtsy } from '@/lib/etsy-stock'
 
-export const maxDuration = 60
-
 /**
  * Check that a message really came from Etsy. Its age isn't checked because Etsy retries for hours,
  * and an old message is harmless: the order is always read fresh and only counted once.

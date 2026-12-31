@@ -1,18 +1,13 @@
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
-import { createAdminClient } from '@/lib/supabase/server'
+import { findCampaign, listSubscribers } from '@/lib/db/newsletter'
 import CampaignComposer from '../../CampaignComposer'
 
 export const metadata = { title: 'Campaign | Admin' }
 
 export default async function CampaignPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const supabase = createAdminClient()
-
-  const [{ data: campaign }, { count }] = await Promise.all([
-    supabase.from('newsletter_campaigns').select('*').eq('id', id).single(),
-    supabase.from('newsletter_subscribers').select('*', { count: 'exact', head: true }).eq('status', 'subscribed'),
-  ])
+  const [campaign, subscribers] = await Promise.all([findCampaign(id), listSubscribers({ activeOnly: true })])
 
   if (!campaign) notFound()
 
@@ -56,7 +51,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
       <CampaignComposer
         mode="edit"
         campaign={campaign}
-        subscriberCount={count ?? 0}
+        subscriberCount={subscribers.length}
       />
     </div>
   )

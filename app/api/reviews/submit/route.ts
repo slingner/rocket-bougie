@@ -1,13 +1,8 @@
+import { SITE_URL } from '@/lib/site'
 import { NextRequest, NextResponse } from 'next/server'
-import { createAdminClient } from '@/lib/supabase/server'
-import { resend, FROM_EMAIL } from '@/lib/resend'
+import { getReviewByToken, submitReview } from '@/lib/db/reviews'
+import { FROM_EMAIL, sendEmail } from '@/lib/resend'
 import { reviewNotificationHtml, reviewNotificationSubject } from '@/emails/review-notification'
-
-function siteUrl(): string {
-  if (process.env.NEXT_PUBLIC_SITE_URL) return process.env.NEXT_PUBLIC_SITE_URL
-  if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`
-  return 'https://rocketboogie.com'
-}
 
 export async function POST(req: NextRequest) {
   const { token, rating, body, customerName } = await req.json()
@@ -16,45 +11,22 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid submission' }, { status: 400 })
   }
 
-  const supabase = createAdminClient()
-
-  // Lock: fetch and verify the token hasn't been used
-  const { data: review } = await supabase
-    .from('reviews')
-    .select('id, token_used, product_id, products ( title )')
-    .eq('review_token', token)
-    .single()
+  const review = await getReviewByToken(token)
 
   if (!review) {
     return NextResponse.json({ error: 'Invalid review link' }, { status: 404 })
   }
-  if (review.token_used) {
+  const saved = await submitReview(review.id, { rating, body: body || null, customer_name: customerName || 'Anonymous' })
+  if (!saved) {
     return NextResponse.json({ error: 'This review link has already been used' }, { status: 409 })
-  }
-
-  const { error } = await supabase
-    .from('reviews')
-    .update({
-      rating,
-      body: body || null,
-      customer_name: customerName || 'Anonymous',
-      token_used: true,
-      status: 'pending',
-    })
-    .eq('id', review.id)
-
-  if (error) {
-    console.error('Failed to save review:', error)
-    return NextResponse.json({ error: 'Failed to save review' }, { status: 500 })
   }
 
   // Notify admin
   try {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const productTitle = (review.products as any)?.title ?? 'Unknown product'
-    const adminUrl = `${siteUrl()}/admin/reviews`
+    const productTitle = review.product_title ?? 'Unknown product'
+    const adminUrl = `${SITE_URL}/admin/reviews`
 
-    await resend.emails.send({
+    await sendEmail({
       from: FROM_EMAIL,
       to: process.env.ADMIN_EMAIL!,
       subject: reviewNotificationSubject(productTitle, rating),

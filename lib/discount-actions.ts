@@ -3,16 +3,10 @@
 // Discount actions used by the public cart page. Kept out of
 // app/admin/actions.ts so public pages don't bundle the admin actions.
 
-import { createAdminClient } from '@/lib/supabase/server'
+import { findDiscountCode, listDiscountRules } from '@/lib/db/discounts'
 
 export async function getActiveDiscountRules() {
-  const supabase = await createAdminClient()
-  const { data } = await supabase
-    .from('discount_rules')
-    .select('*')
-    .eq('active', true)
-    .order('sort_order')
-  return data ?? []
+  return listDiscountRules({ activeOnly: true })
 }
 
 // Public: callable from cart page to validate a code before checkout
@@ -28,12 +22,7 @@ export async function validateDiscountCode(
   discountAmount: number
   stripePromotionCodeId: string
 } | { valid: false; error: string }> {
-  const supabase = await createAdminClient()
-  const { data } = await supabase
-    .from('discount_codes')
-    .select('*')
-    .eq('code', code.trim().toUpperCase())
-    .single()
+  const data = await findDiscountCode(code)
 
   if (!data) return { valid: false, error: 'Invalid code' }
   if (!data.active) return { valid: false, error: 'This code is no longer active' }
@@ -43,20 +32,20 @@ export async function validateDiscountCode(
   if (data.usage_limit !== null && data.usage_count >= data.usage_limit) {
     return { valid: false, error: 'This code has reached its usage limit' }
   }
-  if (data.min_order_amount !== null && subtotal < Number(data.min_order_amount)) {
-    return { valid: false, error: `Minimum order of $${Number(data.min_order_amount).toFixed(2)} required` }
+  if (data.min_order_amount !== null && subtotal < data.min_order_amount) {
+    return { valid: false, error: `Minimum order of $${data.min_order_amount.toFixed(2)} required` }
   }
 
   const discountAmount = data.type === 'percentage'
-    ? Math.min(subtotal, Math.round(subtotal * Number(data.value)) / 100)
-    : Math.min(subtotal, Number(data.value))
+    ? Math.min(subtotal, Math.round(subtotal * data.value) / 100)
+    : Math.min(subtotal, data.value)
 
   return {
     valid: true,
-    firstTimeOnly: data.first_time_only ?? false,
+    firstTimeOnly: data.first_time_only,
     id: data.id,
     type: data.type,
-    value: Number(data.value),
+    value: data.value,
     discountAmount: Math.round(discountAmount * 100) / 100,
     stripePromotionCodeId: data.stripe_promotion_code_id,
   }

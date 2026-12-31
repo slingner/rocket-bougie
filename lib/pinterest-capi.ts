@@ -1,3 +1,4 @@
+import { SITE_URL } from '@/lib/site'
 import { createHash } from 'crypto'
 
 // Pinterest Conversions API (server-side conversion tracking).
@@ -25,7 +26,6 @@ export async function sendPinterestCheckout(event: CheckoutEvent) {
     return
   }
 
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://rocketboogie.com'
 
   const res = await fetch(
     `https://api.pinterest.com/v5/ad_accounts/${PINTEREST_AD_ACCOUNT_ID}/events`,
@@ -42,7 +42,7 @@ export async function sendPinterestCheckout(event: CheckoutEvent) {
             action_source: 'web',
             event_time: Math.floor(Date.now() / 1000),
             event_id: event.eventId,
-            event_source_url: `${siteUrl}/order/confirmation`,
+            event_source_url: `${SITE_URL}/order/confirmation`,
             user_data: { em: [sha256(event.email)] },
             custom_data: {
               currency: event.currency,

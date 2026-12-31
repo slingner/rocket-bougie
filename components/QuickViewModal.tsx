@@ -5,7 +5,6 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { createPortal } from 'react-dom'
 import { useCart } from '@/lib/cart'
-import { createClient } from '@/lib/supabase/client'
 import { type CardVariant } from './AddToCartButton'
 import SoldOutTag, { ON_OPTION } from './SoldOutTag'
 
@@ -13,7 +12,6 @@ interface ProductImage {
   id: string
   url: string
   alt_text: string | null
-  position: number
 }
 
 interface QuickViewModalProps {
@@ -60,31 +58,13 @@ export default function QuickViewModal({
     if (!isOpen || fetchedRef.current === productId) return
     fetchedRef.current = productId
 
-    const supabase = createClient()
-    supabase
-      .from('products')
-      .select(`
-        product_images!product_images_product_id_fkey (id, url, alt_text, position),
-        product_variants (id, image_id)
-      `)
-      .eq('id', productId)
-      .single()
-      .then(({ data }) => {
-        if (!data) return
-        const imgs = ([...(data.product_images ?? [])] as ProductImage[])
-          .sort((a, b) => a.position - b.position)
-        setAllImages(imgs)
-
-        // Build map: variantId → imageUrl
-        const imgById = new Map(imgs.map(i => [i.id, i.url]))
-        const map: Record<string, string> = {}
-        for (const v of (data.product_variants ?? []) as { id: string; image_id: string | null }[]) {
-          if (v.image_id && imgById.has(v.image_id)) {
-            map[v.id] = imgById.get(v.image_id)!
-          }
-        }
-        setVariantImageMap(map)
+    fetch(`/api/products/${productId}/photos`)
+      .then(res => (res.ok ? res.json() : Promise.reject(res.status)))
+      .then(({ images, variantImages }) => {
+        setAllImages(images)
+        setVariantImageMap(variantImages)
       })
+      .catch(() => {}) // the photo that's already showing is enough
   }, [isOpen, productId])
 
   // Open/close animation + scroll lock

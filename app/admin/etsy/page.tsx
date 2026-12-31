@@ -3,7 +3,7 @@ import { isPhotoSyncOn } from '@/lib/etsy-photos'
 import { getStockSyncTimes, getUnmatchedSales } from '@/lib/etsy-stock'
 import { etsyPriceToDecimal } from '@/lib/etsy-utils'
 import { decodeEntities } from '@/lib/formatting'
-import { createAdminClient } from '@/lib/supabase/server'
+import { listAdminProducts } from '@/lib/db/admin-products'
 import ListingManager from '@/components/admin/marketplace/ListingManager'
 import UnlinkedProducts from '@/components/admin/marketplace/UnlinkedProducts'
 import type { ListingRow, LocalProduct, Marketplace } from '@/components/admin/marketplace/ListingManager'
@@ -12,28 +12,6 @@ import EtsyPhotoSync from './EtsyPhotoSync'
 import EtsyStockSync from './EtsyStockSync'
 
 export const metadata = { title: 'Etsy | Admin' }
-
-// Copying photos or updating every listing's stock can take longer than the default time limit
-export const maxDuration = 60
-
-/** Every product, a page at a time because the database returns 1,000 rows at most. */
-async function getProducts() {
-  const PAGE = 1000
-  const products: (LocalProduct & {
-    etsy_listing_id: string | null; etsy_stock_problem: string | null; etsy_photo_problem: string | null; etsy_paused: boolean
-  })[] = []
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await createAdminClient()
-      .from('products')
-      .select('id, title, etsy_listing_id, hidden, etsy_stock_problem, etsy_photo_problem, etsy_paused')
-      .order('title')
-      .order('id')
-      .range(from, from + PAGE - 1)
-    if (error) throw new Error(error.message)
-    products.push(...data)
-    if (data.length < PAGE) return products
-  }
-}
 
 export default async function EtsyPage({
   searchParams,
@@ -84,7 +62,7 @@ export default async function EtsyPage({
       results => ({ listings: results, fetchError: null }),
       (err: unknown) => ({ listings: [], fetchError: err instanceof Error ? err.message : 'Failed to load listings' }),
     ),
-    getProducts(),
+    listAdminProducts(),
     getStockSyncTimes(),
     getUnmatchedSales(),
     isPhotoSyncOn(),

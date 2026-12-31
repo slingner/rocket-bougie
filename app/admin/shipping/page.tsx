@@ -1,22 +1,23 @@
-import { createAdminClient } from '@/lib/supabase/server'
+import { listAdminProducts } from '@/lib/db/admin-products'
+import { listShippingProfiles } from '@/lib/db/shipping'
 import ShippingManager from './ShippingManager'
 
 export const metadata = { title: 'Shipping | Admin' }
 
 export default async function ShippingPage() {
-  const supabase = await createAdminClient()
-
-  const [{ data: profiles }, { data: variants }] = await Promise.all([
-    supabase.from('shipping_profiles').select('*').order('sort_order'),
-    supabase
-      .from('product_variants')
-      .select(`
-        id, option1_name, option1_value, option2_name, option2_value, price,
-        shipping_profile_id,
-        products!inner(id, title, product_type, hidden)
-      `)
-      .order('title', { referencedTable: 'products' }),
-  ])
+  const [profiles, products] = await Promise.all([listShippingProfiles(), listAdminProducts()])
+  const variants = products.flatMap(({ id, title, product_type, hidden, product_variants }) =>
+    product_variants.map(v => ({
+      id: v.id,
+      option1_name: v.option1_name,
+      option1_value: v.option1_value,
+      option2_name: v.option2_name,
+      option2_value: v.option2_value,
+      price: v.price,
+      shipping_profile_id: v.shipping_profile_id,
+      products: { id, title, product_type, hidden },
+    }))
+  )
 
   return (
     <div style={{ maxWidth: 860 }}>
@@ -35,11 +36,7 @@ export default async function ShippingPage() {
         Define shipping rate profiles and assign them to products.
       </p>
 
-      <ShippingManager
-        initialProfiles={profiles ?? []}
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      initialVariants={(variants ?? []) as any}
-      />
+      <ShippingManager initialProfiles={profiles} initialVariants={variants} />
     </div>
   )
 }

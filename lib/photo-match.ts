@@ -1,16 +1,14 @@
 // Finds the same photo on this site and a marketplace, even after it's been resized or saved again (server only).
 
-import sharp from 'sharp'
-import { downloadPhoto } from './etsy'
+import { toTinyPixels } from './photo-convert'
 
-interface Look { shape: number; pixels: Buffer }
+interface Look { shape: number; pixels: Uint8Array }
 
 /** A tiny version of a photo, which stays nearly the same when the photo is resized or saved again. */
 async function lookOf(url: string): Promise<Look> {
-  const photo = sharp(Buffer.from(await (await downloadPhoto(url)).arrayBuffer()))
-  const { width, height } = await photo.metadata()
-  const pixels = await photo.flatten({ background: '#fff' }).toColourspace('srgb')
-    .resize(32, 32, { fit: 'fill' }).raw().toBuffer()
+  const resp = await fetch(url, { signal: AbortSignal.timeout(15_000) })
+  if (!resp.ok) throw new Error(`could not download a photo (${resp.status})`)
+  const { width, height, pixels } = await toTinyPixels(await resp.blob(), 32)
   return { shape: width / height, pixels }
 }
 

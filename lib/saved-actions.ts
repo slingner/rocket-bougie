@@ -1,41 +1,38 @@
 'use server'
 
-import { createClient } from '@/lib/supabase/server'
-import type { CartItem } from '@/lib/cart'
+import { getCurrentCustomer } from './auth'
+import type { CartItem } from './cart'
+import { all, insertRow, nowIso, parseList, run } from './db/client'
 
 export async function getSavedItems(): Promise<CartItem[]> {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return []
+  const customer = await getCurrentCustomer()
+  if (!customer) return []
 
-  const { data } = await supabase
-    .from('saved_for_later')
-    .select('*')
-    .eq('user_id', user.id)
-    .order('saved_at', { ascending: false })
+  const rows = await all<{
+    variant_id: string; product_id: string; handle: string; title: string; variant_title: string | null
+    price: number; image_url: string | null; tags: string
+  }>(`SELECT * FROM saved_for_later WHERE customer_id = ? ORDER BY saved_at DESC`, [customer.id])
 
-  if (!data) return []
-
-  return data.map(row => ({
+  return rows.map(row => ({
     variantId: row.variant_id,
     productId: row.product_id,
     handle: row.handle,
     title: row.title,
     variantTitle: row.variant_title,
-    price: Number(row.price),
+    price: row.price,
     imageUrl: row.image_url,
     quantity: 1,
-    tags: row.tags ?? [],
+    tags: parseList(row.tags),
   }))
 }
 
 export async function upsertSavedItem(item: CartItem): Promise<void> {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return
+  const customer = await getCurrentCustomer()
+  if (!customer) return
 
-  await supabase.from('saved_for_later').upsert({
-    user_id: user.id,
+  await insertRow('saved_for_later', {
+    id: crypto.randomUUID(),
+    customer_id: customer.id,
     variant_id: item.variantId,
     product_id: item.productId,
     handle: item.handle,
@@ -44,17 +41,12 @@ export async function upsertSavedItem(item: CartItem): Promise<void> {
     price: item.price,
     image_url: item.imageUrl,
     tags: item.tags,
-  }, { onConflict: 'user_id,variant_id' })
+    saved_at: nowIso(),
+  }, `ON CONFLICT (customer_id, variant_id) DO UPDATE SET
+    price = excluded.price, title = excluded.title, variant_title = excluded.variant_title, image_url = excluded.image_url`)
 }
 
 export async function deleteSavedItem(variantId: string): Promise<void> {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return
-
-  await supabase
-    .from('saved_for_later')
-    .delete()
-    .eq('user_id', user.id)
-    .eq('variant_id', variantId)
+  const customer = await getCurrentCustomer()
+  if (customer) await run(`DELETE FROM saved_for_later WHERE customer_id = ? AND variant_id = ?`, [customer.id, variantId])
 }

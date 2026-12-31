@@ -1,12 +1,11 @@
 import type { Metadata } from 'next'
 import { Instrument_Serif, Instrument_Sans } from 'next/font/google'
 import { GoogleAnalytics } from '@next/third-parties/google'
-import { Analytics } from '@vercel/analytics/next'
-import { SpeedInsights } from '@vercel/speed-insights/next'
 import { CartProvider } from '@/lib/cart'
 import Footer from '@/components/Footer'
 import AnnouncementBar from '@/components/AnnouncementBar'
 import PinterestTag from '@/components/PinterestTag'
+import { SITE_URL } from '@/lib/site'
 import './globals.css'
 
 const instrumentSerif = Instrument_Serif({
@@ -22,7 +21,7 @@ const instrumentSans = Instrument_Sans({
 })
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://rocketboogie.com'),
+  metadataBase: new URL(SITE_URL),
   title: 'Rocket Boogie Co.',
   description: 'Stickers, prints, cards & more, handcrafted in our studio.',
 }
@@ -46,8 +45,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       {process.env.NEXT_PUBLIC_GA_ID && (
         <GoogleAnalytics gaId={process.env.NEXT_PUBLIC_GA_ID} />
       )}
-      <Analytics />
-      <SpeedInsights />
     </html>
   )
 }

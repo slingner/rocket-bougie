@@ -2,49 +2,66 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
 import Nav from '@/components/Nav'
-import { createClient } from '@/lib/supabase/client'
+import { requestLoginLink } from '@/lib/auth-actions'
 
-export default function LoginForm() {
-  const router = useRouter()
+const ERRORS: Record<string, string> = {
+  signin_failed: 'Sign-in failed. Please try again.',
+  google_unavailable: 'Google sign-in is not available right now. Use your email instead.',
+}
+
+// One form for both "Sign in" and "Create account". Signing in with Google or an emailed link
+// makes the account if there isn't one yet, so there are no passwords.
+export default function LoginForm({ mode }: { mode: 'login' | 'register' }) {
   const searchParams = useSearchParams()
   const redirect = searchParams.get('redirect') ?? '/account'
-  const confirmationError = searchParams.get('error') === 'confirmation_failed'
 
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [error, setError] = useState<string | null>(
-    confirmationError ? 'Email confirmation failed. Try again or contact us.' : null
-  )
+  const [email, setEmail] = useState(searchParams.get('email') ?? '')
+  const [error, setError] = useState<string | null>(ERRORS[searchParams.get('error') ?? ''] ?? null)
   const [loading, setLoading] = useState(false)
   const [googleLoading, setGoogleLoading] = useState(false)
+  const [sent, setSent] = useState(false)
 
-  async function handleGoogleSignIn() {
+  function handleGoogleSignIn() {
     setGoogleLoading(true)
-    const supabase = createClient()
-    await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: `${window.location.origin}/auth/callback` },
-    })
+    window.location.href = `/auth/google?redirect=${encodeURIComponent(redirect)}`
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setError(null)
     setLoading(true)
-
-    const supabase = createClient()
-    const { error } = await supabase.auth.signInWithPassword({ email, password })
-
-    if (error) {
-      setError(error.message)
-      setLoading(false)
-      return
+    try {
+      const { error } = await requestLoginLink(email, redirect)
+      if (error) setError(error)
+      else setSent(true)
+    } catch {
+      setError('Something went wrong. Please try again.')
     }
+    setLoading(false)
+  }
 
-    router.push(redirect)
-    router.refresh()
+  if (sent) {
+    return (
+      <>
+        <Nav />
+        <main style={{ maxWidth: 460, margin: '3rem auto', padding: '0 1.5rem 6rem', textAlign: 'center' }}>
+          <h1 style={{
+            fontFamily: 'var(--font-serif)',
+            fontSize: '2rem',
+            fontWeight: 400,
+            letterSpacing: '-0.02em',
+            margin: '0 0 0.75rem',
+          }}>
+            Check your email
+          </h1>
+          <p style={{ opacity: 0.6, fontSize: '0.9rem', lineHeight: 1.6 }}>
+            We sent a sign-in link to <strong>{email}</strong>. It works once and expires in 15 minutes.
+          </p>
+        </main>
+      </>
+    )
   }
 
   return (
@@ -61,38 +78,8 @@ export default function LoginForm() {
           padding: '4px',
           marginBottom: '2rem',
         }}>
-          <span style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '0.65rem 1rem',
-            borderRadius: '100px',
-            background: 'var(--accent)',
-            border: '1.5px solid #f09090',
-            fontSize: '0.9rem',
-            fontWeight: 600,
-            fontFamily: 'var(--font-sans)',
-            color: 'var(--foreground)',
-            userSelect: 'none',
-          }}>
-            Sign in
-          </span>
-          <Link href="/account/register" style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '0.65rem 1rem',
-            borderRadius: '100px',
-            fontSize: '0.9rem',
-            fontWeight: 500,
-            fontFamily: 'var(--font-sans)',
-            color: 'var(--foreground)',
-            opacity: 0.5,
-            textDecoration: 'none',
-            transition: 'opacity 0.15s',
-          }}>
-            Create account
-          </Link>
+          <Tab href="/account/login" selected={mode === 'login'}>Sign in</Tab>
+          <Tab href="/account/register" selected={mode === 'register'}>Create account</Tab>
         </div>
 
         {/* Heading */}
@@ -103,7 +90,7 @@ export default function LoginForm() {
           letterSpacing: '-0.02em',
           margin: '0 0 1.75rem',
         }}>
-          Welcome back
+          {mode === 'login' ? 'Welcome back' : 'Create your account'}
         </h1>
 
         {/* Google button */}
@@ -157,25 +144,14 @@ export default function LoginForm() {
           )}
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-            <label style={{ fontSize: '0.8rem', fontWeight: 500, opacity: 0.6 }}>Email</label>
+            <label htmlFor="email" style={{ fontSize: '0.8rem', fontWeight: 500, opacity: 0.6 }}>Email</label>
             <input
+              id="email"
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
               autoComplete="email"
-              style={inputStyle}
-            />
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-            <label style={{ fontSize: '0.8rem', fontWeight: 500, opacity: 0.6 }}>Password</label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              autoComplete="current-password"
               style={inputStyle}
             />
           </div>
@@ -198,11 +174,33 @@ export default function LoginForm() {
               transition: 'opacity 0.15s',
             }}
           >
-            {loading ? 'Signing in…' : 'Sign in'}
+            {loading ? 'Sending…' : 'Email me a sign-in link'}
           </button>
         </form>
       </main>
     </>
+  )
+}
+
+function Tab({ href, selected, children }: { href: string; selected: boolean; children: React.ReactNode }) {
+  const style: React.CSSProperties = {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: '0.65rem 1rem',
+    borderRadius: '100px',
+    fontSize: '0.9rem',
+    fontFamily: 'var(--font-sans)',
+    color: 'var(--foreground)',
+  }
+  return selected ? (
+    <span style={{ ...style, background: 'var(--accent)', border: '1.5px solid #f09090', fontWeight: 600, userSelect: 'none' }}>
+      {children}
+    </span>
+  ) : (
+    <Link href={href} style={{ ...style, fontWeight: 500, opacity: 0.5, textDecoration: 'none', transition: 'opacity 0.15s' }}>
+      {children}
+    </Link>
   )
 }
 

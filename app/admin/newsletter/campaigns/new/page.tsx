@@ -1,15 +1,11 @@
 import Link from 'next/link'
-import { createAdminClient } from '@/lib/supabase/server'
+import { listSubscribers } from '@/lib/db/newsletter'
 import CampaignComposer from '../../CampaignComposer'
 
 export const metadata = { title: 'New Campaign | Admin' }
 
 export default async function NewCampaignPage() {
-  const supabase = createAdminClient()
-  const { count } = await supabase
-    .from('newsletter_subscribers')
-    .select('*', { count: 'exact', head: true })
-    .eq('status', 'subscribed')
+  const subscribers = await listSubscribers({ activeOnly: true })
 
   return (
     <div>
@@ -34,7 +30,7 @@ export default async function NewCampaignPage() {
         </h1>
       </div>
 
-      <CampaignComposer mode="new" subscriberCount={count ?? 0} />
+      <CampaignComposer mode="new" subscriberCount={subscribers.length} />
     </div>
   )
 }

@@ -58,8 +58,8 @@ export default function PrivacyPage() {
             <ul style={ul}>
               <li><strong>Data accessed:</strong> your name, email address, and profile picture, as provided by Google.</li>
               <li><strong>Data usage:</strong> we use this information solely to create and identify your account on rocketboogie.com. We do not use it for advertising or any purpose beyond authentication.</li>
-              <li><strong>Data sharing:</strong> your Google account data is not shared with any third parties. It is stored in our secure database (Supabase) and used only to maintain your account.</li>
-              <li><strong>Data storage &amp; protection:</strong> your data is stored in a password-protected, access-controlled database hosted by Supabase. Access is restricted to authorized systems only. We use industry-standard security practices including encrypted connections (TLS) and row-level security policies.</li>
+              <li><strong>Data sharing:</strong> your Google account data is not shared with any third parties. It is stored in our secure database (Cloudflare) and used only to maintain your account.</li>
+              <li><strong>Data storage &amp; protection:</strong> your data is stored in a password-protected, access-controlled database hosted by Cloudflare. Access is restricted to authorized systems only. We use industry-standard security practices including encrypted connections (TLS).</li>
               <li><strong>Data retention &amp; deletion:</strong> we retain your account data for as long as your account is active. You may request deletion of your account and all associated data at any time by emailing <a href="mailto:hello@rocketboogie.com" style={{ color: 'inherit' }}>hello@rocketboogie.com</a>. We will process deletion requests within 30 days.</li>
             </ul>
             <p style={p}>
@@ -87,7 +87,7 @@ export default function PrivacyPage() {
           <section>
             <h2 style={h2}>Data storage and protection</h2>
             <p style={p}>
-              Your personal data is stored in a secure, access-controlled database hosted by Supabase in the United States.
+              Your personal data is stored in a secure, access-controlled database hosted by Cloudflare in the United States.
               We use encrypted connections (TLS/HTTPS) for all data transmission, and access to your data
               is restricted to authorized systems and personnel only. Payment data is handled entirely
               by Stripe and is never stored on our servers.
@@ -109,9 +109,8 @@ export default function PrivacyPage() {
             <p style={p}>We use the following services to operate our store:</p>
             <ul style={ul}>
               <li><strong>Stripe:</strong> payment processing. Your payment details go directly to Stripe and are subject to their privacy policy.</li>
-              <li><strong>Supabase:</strong> secure database and authentication hosting.</li>
+              <li><strong>Cloudflare:</strong> website, database and photo hosting.</li>
               <li><strong>Resend:</strong> transactional email delivery (order confirmations).</li>
-              <li><strong>Vercel:</strong> website hosting.</li>
             </ul>
             <p style={p}>
               Each of these services has its own privacy policy and data practices. We only share

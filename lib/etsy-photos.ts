@@ -6,11 +6,12 @@ import {
   uploadListingImage, MAX_IMAGES,
 } from './etsy'
 import { findVariant } from './etsy-utils'
-import type { EtsyInventory, EtsyListingImage, SiteVariant } from './etsy-utils'
-import { SITE_VARIANT_COLUMNS } from './etsy-stock'
+import type { EtsyInventory, EtsyListingImage } from './etsy-utils'
 import { sizedImage } from './image-url'
 import { pairSamePhotos } from './photo-match'
-import { createAdminClient } from './supabase/server'
+import { all, run } from './db/client'
+import { listLinkedProducts, updateProduct, type AdminImage, type AdminProduct } from './db/admin-products'
+import { deleteSettings, getSettings, saveSettings } from './db/settings'
 
 const PENDING = 'pending'
 // Products handled at the same time, to stay under Etsy's per-second limit
@@ -25,59 +26,19 @@ const messageFrom = (err: unknown) => (err instanceof Error ? err.message : 'Unk
 const SETTING = 'etsy_photo_sync'
 
 export async function isPhotoSyncOn(): Promise<boolean> {
-  const { data, error } = await createAdminClient().from('app_settings').select('key').eq('key', SETTING)
-  if (error) throw new Error(`Could not read the photo sync setting: ${error.message}`)
-  return data.length > 0
+  return SETTING in await getSettings([SETTING])
 }
 
 export async function setPhotoSync(on: boolean) {
-  const settings = createAdminClient().from('app_settings')
-  const { error } = on
-    ? await settings.upsert({ key: SETTING, value: 'on', updated_at: new Date().toISOString() })
-    : await settings.delete().eq('key', SETTING)
-  if (error) throw new Error(`Could not save the photo sync setting: ${error.message}`)
+  await (on ? saveSettings({ [SETTING]: 'on' }) : deleteSettings([SETTING]))
 }
 
 // ---- Working out what's missing ----------------------------------
 
-interface SiteImage {
-  id: string
-  url: string
-  position: number
-  alt_text: string | null
-  etsy_image_id: string | null
-}
-
-interface LinkedProduct {
-  id: string
-  title: string
-  etsy_listing_id: string
-  etsy_photo_problem: string | null
-  product_images: SiteImage[]
-  product_variants: (SiteVariant & { image_id: string | null })[]
-}
-
-async function getProducts(ids?: string[]): Promise<LinkedProduct[]> {
-  let query = createAdminClient()
-    .from('products')
-    .select(`id, title, etsy_listing_id, etsy_photo_problem,
-      product_images!product_images_product_id_fkey ( id, url, position, alt_text, etsy_image_id ),
-      product_variants ( ${SITE_VARIANT_COLUMNS}, image_id )`)
-    .not('etsy_listing_id', 'is', null)
-    .order('title')
-  if (ids) query = query.in('id', ids)
-  const { data, error } = await query
-  if (error) throw new Error(error.message)
-  return (data as unknown as LinkedProduct[]).map(product => ({
-    ...product,
-    product_images: [...product.product_images].sort((a, b) => a.position - b.position),
-  }))
-}
-
 const etsyId = (image: EtsyListingImage) => String(image.listing_image_id)
 
 /** The photos that aren't known to be on both sides. */
-function unpaired(images: SiteImage[], etsyImages: EtsyListingImage[]) {
+function unpaired(images: AdminImage[], etsyImages: EtsyListingImage[]) {
   const onEtsy = new Set(etsyImages.map(etsyId))
   const known = new Set(images.map(image => image.etsy_image_id))
   return {
@@ -86,14 +47,13 @@ function unpaired(images: SiteImage[], etsyImages: EtsyListingImage[]) {
   }
 }
 
-async function savePair(image: SiteImage, etsy_image_id: string | null) {
-  const { error } = await createAdminClient().from('product_images').update({ etsy_image_id }).eq('id', image.id)
-  if (error) throw new Error(error.message)
+async function savePair(image: AdminImage, etsy_image_id: string | null) {
+  await run(`UPDATE product_images SET etsy_image_id = ? WHERE id = ?`, [etsy_image_id, image.id])
   image.etsy_image_id = etsy_image_id
 }
 
 /** Remember which photos are the same on both sides, and return the ones that are missing from Etsy. */
-async function findMissing(product: LinkedProduct, etsyImages: EtsyListingImage[]) {
+async function findMissing(product: AdminProduct, etsyImages: EtsyListingImage[]) {
   const { here, there } = unpaired(product.product_images, etsyImages)
   if (here.length && there.length) {
     const pairs = await pairSamePhotos(
@@ -111,8 +71,8 @@ async function findMissing(product: LinkedProduct, etsyImages: EtsyListingImage[
 }
 
 /** The listing's photos now, or null if it isn't live. Those are left until they are. */
-async function getEtsyImages(product: LinkedProduct): Promise<EtsyListingImage[] | null> {
-  const listing = await getListing(product.etsy_listing_id)
+async function getEtsyImages(product: AdminProduct): Promise<EtsyListingImage[] | null> {
+  const listing = await getListing(product.etsy_listing_id!)
   if (listing.state !== 'active') return null
   if (!listing.images) throw new Error('Etsy did not send this listing\'s photos')
   return [...listing.images].sort((a, b) => a.rank - b.rank)
@@ -121,17 +81,16 @@ async function getEtsyImages(product: LinkedProduct): Promise<EtsyListingImage[]
 // ---- Copying -----------------------------------------------------
 
 /** Send one photo to Etsy. Skips it if something else is already sending it. */
-async function copyToEtsy(product: LinkedProduct, image: SiteImage, rank: number): Promise<boolean> {
+async function copyToEtsy(product: AdminProduct, image: AdminImage, rank: number): Promise<boolean> {
   const before = image.etsy_image_id
-  const images = createAdminClient().from('product_images')
-  const claim = images.update({ etsy_image_id: PENDING }).eq('id', image.id)
-  const { data, error } = await (before ? claim.eq('etsy_image_id', before) : claim.is('etsy_image_id', null)).select('id')
-  if (error) throw new Error(error.message)
-  if (!data.length) return false
+  const claimed = await all(
+    `UPDATE product_images SET etsy_image_id = ? WHERE id = ? AND etsy_image_id IS ? RETURNING id`, [PENDING, image.id, before]
+  )
+  if (!claimed.length) return false
 
   let id: string
   try {
-    id = await uploadListingImage(product.etsy_listing_id, { url: image.url, altText: image.alt_text || product.title, rank })
+    id = await uploadListingImage(product.etsy_listing_id!, { url: image.url, altText: image.alt_text || product.title, rank })
   } catch (err) {
     await savePair(image, before)
     throw err
@@ -141,13 +100,13 @@ async function copyToEtsy(product: LinkedProduct, image: SiteImage, rank: number
 }
 
 /** The photo for each choice of one option, like the framed photo for "Framed". */
-function photosByOption(inventory: EtsyInventory, product: LinkedProduct) {
+function photosByOption(inventory: EtsyInventory, product: AdminProduct) {
   const etsyIds = new Map(product.product_images.map(image => [image.id, Number(image.etsy_image_id)]))
   for (const [index, { property_id }] of (inventory.products[0]?.property_values ?? []).entries()) {
     const photos = new Map<number, number | null>()
     for (const option of inventory.products) {
       const value_id = option.property_values[index]?.value_ids[0]
-      const variant = findVariant(product.product_variants, option) as LinkedProduct['product_variants'][number] | undefined
+      const variant = findVariant(product.product_variants, option)
       if (!value_id || !variant) continue
       const image_id = etsyIds.get(variant.image_id ?? '') || null
       // A size that comes framed and unframed has two photos, so size isn't the option to use
@@ -160,18 +119,18 @@ function photosByOption(inventory: EtsyInventory, product: LinkedProduct) {
 }
 
 /** Whether its options have different photos here, like framed and unframed. */
-const hasOptionPhotos = (product: LinkedProduct) =>
+const hasOptionPhotos = (product: AdminProduct) =>
   new Set(product.product_variants.map(v => v.image_id).filter(Boolean)).size > 1
 
 /** Show the right photo on Etsy when a shopper picks an option. Links that are already there are left alone. */
-async function linkOptionPhotos(product: LinkedProduct) {
-  if (!hasOptionPhotos(product) || (await getVariationImages(product.etsy_listing_id)).length) return
-  const inventory = await getListingInventory(product.etsy_listing_id)
+async function linkOptionPhotos(product: AdminProduct) {
+  if (!hasOptionPhotos(product) || (await getVariationImages(product.etsy_listing_id!)).length) return
+  const inventory = await getListingInventory(product.etsy_listing_id!)
   const links = inventory && photosByOption(inventory, product)
-  if (links) await setVariationImages(product.etsy_listing_id, links)
+  if (links) await setVariationImages(product.etsy_listing_id!, links)
 }
 
-async function syncProduct(product: LinkedProduct) {
+async function syncProduct(product: AdminProduct) {
   const etsyImages = await getEtsyImages(product)
   if (!etsyImages) return
   const { toEtsy, noRoom } = await findMissing(product, etsyImages)
@@ -184,7 +143,7 @@ async function syncProduct(product: LinkedProduct) {
   if (noRoom) throw new Error(`${noRoom} photo${noRoom === 1 ? '' : 's'} didn't fit. Etsy allows ${MAX_IMAGES} on a listing.`)
 }
 
-async function syncProducts(products: LinkedProduct[], stopAt = Infinity) {
+async function syncProducts(products: AdminProduct[], stopAt = Infinity) {
   for (let i = 0; i < products.length && Date.now() < stopAt; i += AT_ONCE) {
     await Promise.all(products.slice(i, i + AT_ONCE).map(async product => {
       let problem: string | null = null
@@ -195,13 +154,13 @@ async function syncProducts(products: LinkedProduct[], stopAt = Infinity) {
         problem = messageFrom(err)
       }
       if (problem === product.etsy_photo_problem) return
-      await createAdminClient().from('products').update({ etsy_photo_problem: problem }).eq('id', product.id)
+      await updateProduct(product.id, { etsy_photo_problem: problem })
     }))
   }
 }
 
 export async function syncPhotos(productIds: string[]) {
-  if (await isPhotoSyncOn()) await syncProducts(await getProducts(productIds))
+  if (await isPhotoSyncOn()) await syncProducts(await listLinkedProducts('etsy', productIds))
 }
 
 /** The daily check. Reads every listing's photos at once, then only opens the ones with something to do. */
@@ -209,10 +168,10 @@ export async function syncAllPhotos() {
   if (!await isPhotoSyncOn()) return
   const stopAt = Date.now() + TIME_LIMIT
   // Our photos first, so one that's sent to Etsy in between is found there
-  const products = await getProducts()
+  const products = await listLinkedProducts('etsy')
   const listings = new Map((await getActiveListings()).map(l => [String(l.listing_id), l.images ?? []]))
   await syncProducts(products.filter(product => {
-    const etsyImages = listings.get(product.etsy_listing_id)
+    const etsyImages = listings.get(product.etsy_listing_id!)
     if (!etsyImages) return false
     const { here } = unpaired(product.product_images, etsyImages)
     // Options too, since the stock sync can add a framed one after its photo is already there
@@ -224,7 +183,7 @@ export async function syncAllPhotos() {
 export async function sendNewPhotos(productId: string) {
   try {
     if (!await isPhotoSyncOn()) return
-    const [product] = await getProducts([productId])
+    const [product] = await listLinkedProducts('etsy', [productId])
     const etsyImages = product && await getEtsyImages(product)
     if (!etsyImages) return
     const { toEtsy } = await findMissing(product, etsyImages)
@@ -249,7 +208,7 @@ export interface PhotoPreview {
 
 /** Which photos would be sent to Etsy. Nothing is copied. */
 export async function previewPhotos(productIds: string[]): Promise<PhotoPreview[]> {
-  return Promise.all((await getProducts(productIds)).map(async product => {
+  return Promise.all((await listLinkedProducts('etsy', productIds)).map(async product => {
     const preview: PhotoPreview = { id: product.id, title: product.title, toEtsy: [], problem: null }
     try {
       const etsyImages = await getEtsyImages(product)

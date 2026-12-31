@@ -2,29 +2,13 @@ import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import Nav from '@/components/Nav'
 import SignOutButton from '@/components/SignOutButton'
-import { createClient } from '@/lib/supabase/server'
+import { getCurrentCustomer } from '@/lib/auth'
+import { listOrdersForCustomer } from '@/lib/db/customers'
 
 export default async function AccountPage() {
-  const supabase = await createClient()
-
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) redirect('/account/login')
-
-  // Fetch orders by email (includes both orders placed while logged in
-  // and guest orders with the same email address)
-  const { data: orders } = await supabase
-    .from('orders')
-    .select(`
-      id,
-      order_number,
-      created_at,
-      status,
-      fulfillment_status,
-      total,
-      order_items (id)
-    `)
-    .eq('email', user.email!)
-    .order('created_at', { ascending: false })
+  const customer = await getCurrentCustomer()
+  if (!customer) redirect('/account/login')
+  const orders = await listOrdersForCustomer(customer)
 
   return (
     <>
@@ -54,7 +38,7 @@ export default async function AccountPage() {
             >
               My account
             </h1>
-            <p style={{ opacity: 0.45, fontSize: '0.875rem', margin: 0 }}>{user.email}</p>
+            <p style={{ opacity: 0.45, fontSize: '0.875rem', margin: 0 }}>{customer.email}</p>
           </div>
           <SignOutButton />
         </div>
@@ -72,7 +56,7 @@ export default async function AccountPage() {
           Order history
         </h2>
 
-        {!orders || orders.length === 0 ? (
+        {orders.length === 0 ? (
           <div
             style={{
               background: 'var(--muted)',
@@ -128,14 +112,14 @@ export default async function AccountPage() {
                       day: 'numeric',
                     })}
                     {' · '}
-                    {order.order_items?.length ?? 0} item{(order.order_items?.length ?? 0) !== 1 ? 's' : ''}
+                    {order.item_count} item{order.item_count !== 1 ? 's' : ''}
                   </p>
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
                   <StatusBadge status={order.status} fulfillment={order.fulfillment_status} />
                   <p style={{ margin: 0, fontWeight: 500, fontSize: '0.95rem' }}>
-                    ${Number(order.total).toFixed(2)}
+                    ${order.total.toFixed(2)}
                   </p>
                   <span style={{ opacity: 0.3, fontSize: '0.875rem' }}>→</span>
                 </div>

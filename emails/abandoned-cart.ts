@@ -1,3 +1,4 @@
+import { SITE_URL } from '@/lib/site'
 import { emailImage } from '@/lib/image-url'
 
 interface AbandonedCartItem {
@@ -13,12 +14,6 @@ interface AbandonedCartData {
   items: AbandonedCartItem[]
   recoveryUrl: string
   discountCode: string | null
-}
-
-function logoUrl(): string {
-  if (process.env.NEXT_PUBLIC_SITE_URL) return `${process.env.NEXT_PUBLIC_SITE_URL}/logo.png`
-  if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}/logo.png`
-  return 'https://rocketboogie.com/logo.png'
 }
 
 export function abandonedCartHtml(data: AbandonedCartData): string {
@@ -62,7 +57,7 @@ export function abandonedCartHtml(data: AbandonedCartData): string {
           <!-- Header -->
           <tr>
             <td style="padding-bottom: 32px;">
-              <img src="${logoUrl()}" alt="Rocket Boogie Co." style="height: 44px; width: auto; display: block;" />
+              <img src="${SITE_URL}/logo.png" alt="Rocket Boogie Co." style="height: 44px; width: auto; display: block;" />
             </td>
           </tr>
 

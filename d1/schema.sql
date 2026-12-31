@@ -293,3 +293,46 @@ CREATE TABLE app_settings (
   value TEXT NOT NULL,
   updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
+
+-- ── Stock ──
+-- The database keeps the stock counts itself, so an order's items can only be taken off or put
+-- back once, even when Stripe or Etsy sends the same order twice. The code only sets the status
+-- (lib/db/stock.ts).
+
+CREATE TRIGGER take_stock AFTER UPDATE OF stock_status ON orders
+WHEN OLD.stock_status IS NULL AND NEW.stock_status = 'taken'
+BEGIN
+  UPDATE product_variants SET inventory_quantity = inventory_quantity
+    - (SELECT sum(quantity) FROM order_items WHERE order_id = NEW.id AND variant_id = product_variants.id),
+    updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+  WHERE id IN (SELECT variant_id FROM order_items WHERE order_id = NEW.id);
+END;
+
+CREATE TRIGGER return_stock AFTER UPDATE OF stock_status ON orders
+WHEN OLD.stock_status = 'taken' AND NEW.stock_status = 'returned'
+BEGIN
+  UPDATE product_variants SET inventory_quantity = inventory_quantity
+    + (SELECT sum(quantity) FROM order_items WHERE order_id = NEW.id AND variant_id = product_variants.id),
+    updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+  WHERE id IN (SELECT variant_id FROM order_items WHERE order_id = NEW.id);
+END;
+
+CREATE TRIGGER take_etsy_stock AFTER INSERT ON etsy_orders
+WHEN NEW.status = 'taken'
+BEGIN
+  UPDATE product_variants SET inventory_quantity = inventory_quantity
+    - (SELECT sum(json_extract(value, '$.quantity')) FROM json_each(NEW.items)
+       WHERE json_extract(value, '$.variant_id') = product_variants.id),
+    updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+  WHERE id IN (SELECT json_extract(value, '$.variant_id') FROM json_each(NEW.items));
+END;
+
+CREATE TRIGGER return_etsy_stock AFTER UPDATE OF status ON etsy_orders
+WHEN OLD.status = 'taken' AND NEW.status = 'returned'
+BEGIN
+  UPDATE product_variants SET inventory_quantity = inventory_quantity
+    + (SELECT sum(json_extract(value, '$.quantity')) FROM json_each(NEW.items)
+       WHERE json_extract(value, '$.variant_id') = product_variants.id),
+    updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+  WHERE id IN (SELECT json_extract(value, '$.variant_id') FROM json_each(NEW.items));
+END;

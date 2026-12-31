@@ -1,5 +1,5 @@
-import { createPublicClient } from '@/lib/supabase/server'
-import { lowestPrice, toCardVariants, type RawVariant } from '@/lib/cardVariants'
+import { lowestPrice, toCardVariants } from '@/lib/cardVariants'
+import { listNewestProducts, searchVisibleProducts, type Product } from '@/lib/db/products'
 import type { CardVariant } from '@/components/AddToCartButton'
 
 export type SearchProduct = {
@@ -12,57 +12,25 @@ export type SearchProduct = {
   tags: string[]
 }
 
-const PRODUCT_SELECT = 'id, handle, title, tags, product_variants(id, price, option1_name, option1_value, option2_value, inventory_quantity, inventory_policy), product_images!product_images_product_id_fkey(url, alt_text, position)'
-
-type RawImage  = { url: string; alt_text: string | null; position: number }
-
-function mapToSearchProduct(p: {
-  id: string; handle: string; title: string; tags: string[] | null
-  product_variants: unknown; product_images: unknown
-}): SearchProduct {
-  const rawVariants = p.product_variants as RawVariant[]
-  const imgs = (p.product_images as RawImage[]).sort((a, b) => a.position - b.position)
+function toSearchProduct(p: Product): SearchProduct {
   return {
     handle: p.handle,
     title: p.title,
-    price: lowestPrice(rawVariants),
-    imageUrl: imgs[0]?.url ?? null,
+    price: lowestPrice(p.product_variants),
+    imageUrl: p.product_images[0]?.url ?? null,
     productId: p.id,
-    variants: toCardVariants(rawVariants),
-    tags: p.tags ?? [],
+    variants: toCardVariants(p.product_variants),
+    tags: p.tags,
   }
 }
 
 export async function searchProducts(query: string, limit = 16): Promise<SearchProduct[]> {
-  if (query.length < 2) return []
-
-  const supabase = createPublicClient()
-  const q = query.toLowerCase().trim()
-
-  const { data, error } = await supabase
-    .from('products')
-    .select(PRODUCT_SELECT)
-    .eq('hidden', false)
-    .or(`title.ilike.%${q}%,product_type.ilike.%${q}%,tags.cs.{"${q}"}`)
-    .order('title')
-    .limit(limit)
-
-  if (error) throw new Error(error.message)
-
-  return data.map(mapToSearchProduct)
+  // D1 can't search for more than 50 characters at once
+  const text = query.toLowerCase().trim().slice(0, 40)
+  if (text.length < 2) return []
+  return (await searchVisibleProducts(text, limit)).map(toSearchProduct)
 }
 
 export async function getSuggestions(limit = 8): Promise<SearchProduct[]> {
-  const supabase = createPublicClient()
-
-  const { data, error } = await supabase
-    .from('products')
-    .select(PRODUCT_SELECT)
-    .eq('hidden', false)
-    .order('created_at', { ascending: false })
-    .limit(limit)
-
-  if (error) throw new Error(error.message)
-
-  return data.map(mapToSearchProduct)
+  return (await listNewestProducts(limit)).map(toSearchProduct)
 }

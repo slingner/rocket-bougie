@@ -1,24 +1,17 @@
-import { createAdminClient } from '@/lib/supabase/server'
+import { listPaidOrders, listTopProducts } from '@/lib/db/orders'
 import RevenueChart from './RevenueChart'
 
 export const metadata = { title: 'Analytics | Admin' }
 
-type OrderItem = { title: string; quantity: number; total_price: number }
 
 export default async function AnalyticsPage() {
-  const supabase = await createAdminClient()
-
-  const { data: orders } = await supabase
-    .from('orders')
-    .select('id, created_at, total, email, order_items(title, quantity, total_price)')
-    .in('status', ['paid', 'fulfilled'])
-    .order('created_at', { ascending: true })
+  const [orders, topProducts] = await Promise.all([listPaidOrders(), listTopProducts(10)])
 
   // Stat cards
-  const totalRevenue = orders?.reduce((sum, o) => sum + Number(o.total), 0) ?? 0
-  const totalOrders = orders?.length ?? 0
+  const totalRevenue = orders.reduce((sum, o) => sum + o.total, 0)
+  const totalOrders = orders.length
   const avgOrderValue = totalOrders > 0 ? totalRevenue / totalOrders : 0
-  const uniqueCustomers = new Set(orders?.map(o => o.email)).size
+  const uniqueCustomers = new Set(orders.map(o => o.email)).size
 
   // Monthly revenue, last 12 months
   const now = new Date()
@@ -33,27 +26,11 @@ export default async function AnalyticsPage() {
     }
   })
 
-  orders?.forEach(order => {
+  orders.forEach(order => {
     const d = new Date(order.created_at)
     const entry = months.find(m => m.year === d.getFullYear() && m.month === d.getMonth())
-    if (entry) entry.revenue += Number(order.total)
+    if (entry) entry.revenue += order.total
   })
-
-  // Top products
-  const productMap = new Map<string, { units: number; revenue: number }>()
-  orders?.forEach(order => {
-    ;(order.order_items as OrderItem[])?.forEach(item => {
-      const prev = productMap.get(item.title) ?? { units: 0, revenue: 0 }
-      productMap.set(item.title, {
-        units: prev.units + item.quantity,
-        revenue: prev.revenue + Number(item.total_price),
-      })
-    })
-  })
-  const topProducts = Array.from(productMap.entries())
-    .map(([title, data]) => ({ title, ...data }))
-    .sort((a, b) => b.revenue - a.revenue)
-    .slice(0, 10)
 
   return (
     <div style={{ maxWidth: 900 }}>

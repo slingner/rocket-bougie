@@ -1,10 +1,14 @@
 import type { NextConfig } from 'next'
+import { getDeploymentId, initOpenNextCloudflareForDev } from '@opennextjs/cloudflare'
+
+// A new ID for every deploy. When a tab opened before a deploy clicks a link, Next.js sees the ID
+// changed and loads the page fresh instead of asking for old files that are gone.
+// Kept in the environment so every build worker uses the same ID.
+const deploymentId = (process.env.NEXT_DEPLOYMENT_ID ??= getDeploymentId())
 
 const nextConfig: NextConfig = {
-  // The wholesale catalog reads these when it's made, so they need to go along with it to Vercel
-  outputFileTracingIncludes: {
-    '/wholesale/catalog.pdf': ['./assets/fonts/*.woff', './public/logo.png'],
-  },
+  deploymentId,
+  generateBuildId: () => deploymentId,
 
   // Old links to the Sticker Club page
   redirects: async () => [{ source: '/sticker-club', destination: '/shop?type=stickers', permanent: false }],
@@ -21,3 +25,6 @@ const nextConfig: NextConfig = {
 }
 
 export default nextConfig
+
+// Gives `next dev` the local database from wrangler.jsonc
+initOpenNextCloudflareForDev()

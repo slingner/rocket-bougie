@@ -3,20 +3,20 @@
 
 /* eslint-disable jsx-a11y/alt-text -- react-pdf images don't have alt text */
 
-import path from 'node:path'
 import { Document, Font, Image, Link, Page, StyleSheet, Text, View } from '@react-pdf/renderer'
 import type { CatalogPhoto, CatalogProduct, CatalogSection } from '@/lib/wholesale-catalog'
 import { SECTION_COLORS, TERMS } from '@/lib/wholesale-terms'
 
-const font = (file: string) => path.join(process.cwd(), 'assets/fonts', file)
-Font.register({
-  family: 'Sans',
-  fonts: [{ src: font('instrument-sans-400.woff') }, { src: font('instrument-sans-600.woff'), fontWeight: 600 }],
-})
-Font.register({
-  family: 'Serif',
-  fonts: [{ src: font('instrument-serif-normal.woff') }, { src: font('instrument-serif-italic.woff'), fontStyle: 'italic' }],
-})
+export const FONT_FILES = [
+  'instrument-sans-400.woff', 'instrument-sans-600.woff', 'instrument-serif-normal.woff', 'instrument-serif-italic.woff',
+] as const
+
+/** Do this before making the PDF. The files are in the same order as FONT_FILES. */
+export function registerFonts(files: Buffer[]) {
+  const [sans, sansBold, serif, serifItalic] = files.map(file => `data:font/woff;base64,${file.toString('base64')}`)
+  Font.register({ family: 'Sans', fonts: [{ src: sans }, { src: sansBold, fontWeight: 600 }] })
+  Font.register({ family: 'Serif', fonts: [{ src: serif }, { src: serifItalic, fontStyle: 'italic' }] })
+}
 Font.registerHyphenationCallback(word => [word]) // never split a word across lines
 
 // Same as app/globals.css

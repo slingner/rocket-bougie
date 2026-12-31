@@ -1,4 +1,4 @@
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://rocketboogie.com'
+import { SITE_URL } from '@/lib/site'
 
 export function buildWelcomeEmail({ code }: { code: string }): string {
   return `<!DOCTYPE html>

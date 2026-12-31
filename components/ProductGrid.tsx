@@ -96,7 +96,6 @@ export default function ProductGrid({
         </div>
       )}
 
-      {/* Children render when all products are loaded (e.g. promo cards) */}
     </>
   )
 }

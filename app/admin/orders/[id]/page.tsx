@@ -1,6 +1,7 @@
 import { notFound, redirect } from 'next/navigation'
 import Link from 'next/link'
-import { createAdminClient } from '@/lib/supabase/server'
+import { getOrder, listOrderItemsWithPackage } from '@/lib/db/orders'
+import { listShippingProfiles } from '@/lib/db/shipping'
 import { returnOrderToStock, updateOrder } from '../../actions'
 import LabelPurchaser from './LabelPurchaser'
 import { defaultParcelForItems } from '@/lib/parcel'
@@ -17,42 +18,20 @@ export default async function OrderDetailPage({
 }) {
   const { id } = await params
   const { saved } = await searchParams
-  const supabase = await createAdminClient()
-
-  const [{ data: order }, { data: profiles }] = await Promise.all([
-    supabase
-      .from('orders')
-      .select(`
-        *,
-        order_items (
-          id, title, variant_title, quantity, unit_price, total_price, image_url,
-          product_variants (
-            shipping_profiles ( name, pounds, length_in, width_in, height_in, parcel_type )
-          )
-        )
-      `)
-      .eq('id', id)
-      .single(),
-    // Shipping profile sizes double as one-click box/envelope presets
-    supabase
-      .from('shipping_profiles')
-      .select('name, length_in, width_in, height_in, parcel_type')
-      .eq('active', true)
-      .not('length_in', 'is', null)
-      .order('sort_order'),
-  ])
+  const [order, items, profiles] = await Promise.all([getOrder(id), listOrderItemsWithPackage(id), listShippingProfiles()])
 
   if (!order) notFound()
 
   // Suggested package from the items' shipping profiles (editable on the page)
-  const defaultParcel = defaultParcelForItems(order.order_items)
+  const defaultParcel = defaultParcelForItems(items)
 
-  const presets = (profiles ?? []).map(p => ({
+  // Shipping profile sizes double as one-click box/envelope presets
+  const presets = profiles.filter(p => p.active && p.length_in !== null).map(p => ({
     name: p.name,
-    lengthIn: Number(p.length_in),
-    widthIn: Number(p.width_in),
-    heightIn: Number(p.height_in),
-    parcelType: p.parcel_type ?? 'LGENV',
+    lengthIn: p.length_in!,
+    widthIn: p.width_in ?? 0,
+    heightIn: p.height_in ?? 0,
+    parcelType: p.parcel_type,
   }))
 
   async function saveOrder(formData: FormData) {

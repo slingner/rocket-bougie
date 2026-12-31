@@ -7,7 +7,8 @@ import DealBanner from '@/components/DealBanner'
 import ShopControls from '@/components/ShopControls'
 import { getActiveDiscountRules } from '@/lib/discount-actions'
 import { advertisedDealsActive } from '@/lib/discounts'
-import { getShopCollections, getShopProducts, getShopSection, shopSections } from '@/lib/shop-products'
+import { listCollections } from '@/lib/db/products'
+import { getShopProducts, getShopSection, shopSections } from '@/lib/shop-products'
 
 const typeTagMap: Record<string, string[]> = {
   stickers: ['sticker'],
@@ -47,12 +48,12 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
     permanentRedirect(`/shop?${new URLSearchParams({ ...params, type: 'stickers' })}`)
   }
 
-  const dbCollections = await getShopCollections()
+  const dbCollections = await listCollections()
   const collectionTagMap = Object.fromEntries(
-    dbCollections.map(c => [c.slug, c.tags as string[]])
+    dbCollections.map(c => [c.slug, c.tags])
   )
   const collectionMetaMap = Object.fromEntries(
-    dbCollections.map(c => [c.slug, { name: c.name as string, title_uppercase: c.title_uppercase as boolean, description: c.description as string | null }])
+    dbCollections.map(c => [c.slug, { name: c.name, title_uppercase: c.title_uppercase, description: c.description }])
   )
 
   // ── SECTIONS VIEW (no type filter) ──────────────────────────────────────────

@@ -1,4 +1,5 @@
 import type { CardVariant } from '@/components/AddToCartButton'
+import type { Product } from '@/lib/db/products'
 import { isInStock } from '@/lib/stock'
 
 export type RawVariant = {
@@ -51,4 +52,20 @@ export function toCardVariants(variants: RawVariant[]): CardVariant[] {
       const parts = [size, frame].filter(Boolean) as string[]
       return { id: v.id, price: v.price, label: parts.join(' '), soldOut: !isInStock(v) }
     })
+}
+
+/** What ProductCard needs to show a product. */
+export function toCard(p: Product) {
+  const thumbnail = p.product_images.find(i => i.id === p.thumbnail_image_id) ?? p.product_images[0]
+  return {
+    id: p.id,
+    handle: p.handle,
+    title: p.title,
+    price: lowestPrice(p.product_variants),
+    imageUrl: thumbnail?.url ?? null,
+    imageAlt: thumbnail?.alt_text ?? null,
+    productId: p.id,
+    variants: toCardVariants(p.product_variants),
+    tags: p.tags,
+  }
 }

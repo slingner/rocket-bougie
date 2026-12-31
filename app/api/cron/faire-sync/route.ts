@@ -1,39 +1,30 @@
 import { NextResponse } from 'next/server'
-import { createAdminClient } from '@/lib/supabase/server'
+import { all, isIn, run } from '@/lib/db/client'
 import { allFaireImages, listFaireProducts } from '@/lib/faire'
 
-export const maxDuration = 60
-
 export async function GET(request: Request) {
-  // Verify this is being called by Vercel Cron (or a trusted source)
+  // Only the site's own schedule may call this (worker.ts)
   const authHeader = request.headers.get('authorization')
   if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
   try {
-    const supabase = await createAdminClient()
-
     // Fetch all Faire products in 2–3 paginated API calls
     const faireProducts = await listFaireProducts()
     const faireImageIds = new Set(faireProducts.flatMap(p => allFaireImages(p).map(i => i.id)))
 
     // Find our tracked images whose Faire ID is no longer on Faire
-    const { data: trackedImages } = await supabase
-      .from('product_images')
-      .select('id, faire_image_id')
-      .eq('synced_to_faire', true)
-      .not('faire_image_id', 'is', null)
-
-    const toReset = (trackedImages ?? []).filter(
-      img => !faireImageIds.has(img.faire_image_id!)
+    const trackedImages = await all<{ id: string; faire_image_id: string }>(
+      `SELECT id, faire_image_id FROM product_images WHERE synced_to_faire = 1 AND faire_image_id IS NOT NULL`
     )
+    const toReset = trackedImages.filter(image => !faireImageIds.has(image.faire_image_id))
 
     if (toReset.length > 0) {
-      await supabase
-        .from('product_images')
-        .update({ synced_to_faire: false, faire_image_id: null })
-        .in('id', toReset.map(img => img.id))
+      await run(
+        `UPDATE product_images SET synced_to_faire = 0, faire_image_id = NULL WHERE ${isIn('id')}`,
+        [JSON.stringify(toReset.map(image => image.id))]
+      )
     }
 
     console.log(`[Faire cron] Checked ${faireImageIds.size} Faire images. Reset ${toReset.length} images as unsynced.`)

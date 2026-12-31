@@ -6,7 +6,6 @@ import logo from '@/assets/logo.webp'
 import { useState, useEffect, useRef } from 'react'
 import { useCart } from '@/lib/cart'
 import { PHOTOS_URL } from '@/lib/image-url'
-import { createClient } from '@/lib/supabase/client'
 import SearchOverlay from './SearchOverlay'
 
 type NavCollection = { label: string; slug: string; img: string | null }
@@ -32,15 +31,12 @@ const moreItems = [
 let collectionsPromise: Promise<NavCollection[]> | null = null
 
 function loadCollections() {
-  collectionsPromise ??= (async () => {
-    const { data } = await createClient()
-      .from('collections')
-      .select('name, slug, thumbnail_url')
-      .eq('hidden', false)
-      .order('sort_order', { ascending: true })
-    if (!data) collectionsPromise = null // try again on the next page
-    return (data ?? []).map(c => ({ label: c.name, slug: c.slug, img: c.thumbnail_url }))
-  })()
+  collectionsPromise ??= fetch('/api/collections')
+    .then(res => (res.ok ? res.json() : Promise.reject(res.status)))
+    .catch(() => {
+      collectionsPromise = null // try again on the next page
+      return []
+    })
   return collectionsPromise
 }
 
@@ -73,13 +69,8 @@ export default function Nav() {
   const [moreHighlight, setMoreHighlight] = useState<(typeof moreItems)[0] | null>(null)
 
   useEffect(() => {
-    const supabase = createClient()
-    supabase.auth.getSession().then(({ data }) => setLoggedIn(!!data.session))
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, session) => {
-      setLoggedIn(!!session)
-    })
+    setLoggedIn(document.cookie.includes('rb_signed_in=1')) // set by lib/auth.ts
     loadCollections().then(setCollections)
-    return () => subscription.unsubscribe()
   }, [])
 
   function openDropdown(key: DropdownKey) {

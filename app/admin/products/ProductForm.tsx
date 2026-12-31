@@ -32,15 +32,15 @@ const RichTextEditor = dynamic(() => import('@/components/admin/RichTextEditor')
 
 type Variant = {
   id?: string
-  option1_name?: string
-  option1_value?: string
-  option2_name?: string
-  option2_value?: string
+  option1_name?: string | null
+  option1_value?: string | null
+  option2_name?: string | null
+  option2_value?: string | null
   price: number
   compare_at_price?: number | null
   wholesale_price?: number | null
   retail_price?: number | null
-  sku?: string
+  sku?: string | null
   inventory_quantity?: number
   inventory_policy?: string
   image_id?: string | null

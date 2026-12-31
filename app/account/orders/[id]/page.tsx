@@ -1,47 +1,18 @@
 import { notFound, redirect } from 'next/navigation'
 import Link from 'next/link'
 import Nav from '@/components/Nav'
-import { createClient } from '@/lib/supabase/server'
+import { getCurrentCustomer } from '@/lib/auth'
+import { getOrderForCustomer } from '@/lib/db/customers'
 import { sizedImage } from '@/lib/image-url'
 
 export const metadata = { title: 'Order Details | Rocket Boogie' }
 
 export default async function OrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const supabase = await createClient()
+  const customer = await getCurrentCustomer()
+  if (!customer) redirect(`/account/login?redirect=/account/orders/${id}`)
 
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) redirect('/account/login')
-
-  // RLS ensures users can only read their own orders
-  const { data: order } = await supabase
-    .from('orders')
-    .select(`
-      id,
-      order_number,
-      created_at,
-      status,
-      fulfillment_status,
-      subtotal,
-      shipping_total,
-      tax_total,
-      total,
-      tracking_number,
-      tracking_url,
-      shipping_name,
-      shipping_address1,
-      shipping_address2,
-      shipping_city,
-      shipping_state,
-      shipping_zip,
-      shipping_country,
-      order_items (
-        id, title, variant_title, quantity, unit_price, total_price, image_url
-      )
-    `)
-    .eq('id', id)
-    .single()
-
+  const order = await getOrderForCustomer(id, customer)
   if (!order) notFound()
 
   const statusLabel =
@@ -202,7 +173,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
             Items
           </h2>
           <div style={{ background: 'var(--muted)', borderRadius: '0.875rem', overflow: 'hidden' }}>
-            {(order.order_items as OrderItem[]).map((item, i) => (
+            {order.order_items.map((item, i) => (
               <div
                 key={item.id}
                 style={{
@@ -386,14 +357,4 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
       </main>
     </>
   )
-}
-
-type OrderItem = {
-  id: string
-  title: string
-  variant_title: string | null
-  quantity: number
-  unit_price: number
-  total_price: number
-  image_url: string | null
 }

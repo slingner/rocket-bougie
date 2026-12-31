@@ -3,7 +3,8 @@
 import { revalidatePath } from 'next/cache'
 import { after } from 'next/server'
 import { requireAdmin } from '@/lib/admin-auth'
-import { createAdminClient } from '@/lib/supabase/server'
+import { batch, nowIso, updateStatement } from '@/lib/db/client'
+import { findLinkedElsewhere, getAdminProduct, updateProduct } from '@/lib/db/admin-products'
 import {
   createDraftListing, getListing, getListingInventory, getProcessingProfiles, getReturnPolicies, getShippingProfiles,
   getShopSections, updateListing, updateListingInventory, uploadListingImages,
@@ -12,9 +13,9 @@ import {
 import {
   buildEtsyInventory, cleanEtsyTitle, etsyPriceToDecimal, inventoryWithSitePrices, matchVariants,
 } from '@/lib/etsy-utils'
-import type { EtsyProcessingProfile, EtsyReturnPolicy, EtsyShippingProfile, SiteVariant } from '@/lib/etsy-utils'
+import type { EtsyProcessingProfile, EtsyReturnPolicy, EtsyShippingProfile } from '@/lib/etsy-utils'
 import {
-  previewStock, sendStockToEtsy, startStockSync, stopStockSync, syncStock, SITE_VARIANT_COLUMNS,
+  previewStock, sendStockToEtsy, startStockSync, stopStockSync, syncStock,
 } from '@/lib/etsy-stock'
 import type { StockPreview } from '@/lib/etsy-stock'
 import { previewPhotos, setPhotoSync, syncPhotos } from '@/lib/etsy-photos'
@@ -49,23 +50,17 @@ const SECTION_BY_TYPE: Record<string, string> = {
 const messageFrom = (err: unknown) => (err instanceof Error ? err.message : 'Unknown error')
 
 async function getLinkedProduct(productId: string) {
-  const { data, error } = await createAdminClient()
-    .from('products')
-    .select(`id, title, description, etsy_listing_id, product_variants ( ${SITE_VARIANT_COLUMNS} )`)
-    .eq('id', productId)
-    .single()
-  if (error) throw new Error('Product not found')
-  if (!data.etsy_listing_id) throw new Error('This product is not linked to an Etsy listing')
-  return { ...data, listingId: data.etsy_listing_id as string, variants: data.product_variants as SiteVariant[] }
+  const product = await getAdminProduct(productId)
+  if (!product) throw new Error('Product not found')
+  if (!product.etsy_listing_id) throw new Error('This product is not linked to an Etsy listing')
+  return { ...product, listingId: product.etsy_listing_id, variants: product.product_variants }
 }
 
 /** Import an Etsy listing as a new product. It starts hidden so it can be checked first. */
 export async function importEtsyListing(listingId: string): Promise<Result> {
   await requireAdmin()
   try {
-    const db = createAdminClient()
-    const { data: existing } = await db.from('products').select('id').eq('etsy_listing_id', listingId).limit(1)
-    if (existing?.length) return { ok: false, error: 'This listing is already imported' }
+    if (await findLinkedElsewhere('etsy_listing_id', listingId)) return { ok: false, error: 'This listing is already imported' }
 
     const [listing, inventory] = await Promise.all([getListing(listingId), getListingInventory(listingId)])
     const title = decodeEntities(listing.title)
@@ -111,12 +106,10 @@ export async function importEtsyListing(listingId: string): Promise<Result> {
 /** Link a product on this site to a listing that already exists on Etsy. */
 export async function linkProductToEtsyListing(productId: string, listingId: string): Promise<Result> {
   await requireAdmin()
-  const db = createAdminClient()
-  const { data: existing } = await db.from('products').select('title').eq('etsy_listing_id', listingId).neq('id', productId).limit(1)
-  if (existing?.length) return { ok: false, error: `Already linked to ${existing[0].title}` }
+  const existing = await findLinkedElsewhere('etsy_listing_id', listingId, productId)
+  if (existing) return { ok: false, error: `Already linked to ${existing.title}` }
 
-  const { error } = await db.from('products').update({ etsy_listing_id: listingId }).eq('id', productId)
-  if (error) return { ok: false, error: error.message }
+  await updateProduct(productId, { etsy_listing_id: listingId })
   after(() => sendStockToEtsy({ productIds: [productId] }))
   revalidatePath('/admin/etsy')
   revalidatePath(`/admin/products/${productId}`)
@@ -165,27 +158,23 @@ export async function pullFromEtsy(productId: string, fields: SyncField[]): Prom
       getListing(listingId),
       fields.includes('prices') ? getListingInventory(listingId) : null,
     ])
-    const db = createAdminClient()
-    const updated_at = new Date().toISOString()
 
-    const { error } = await db.from('products').update({
+    await updateProduct(productId, {
       ...(fields.includes('title') && { title: decodeEntities(listing.title) }),
       ...(fields.includes('description') && { description: textToHtml(listing.description) }),
-      updated_at,
-    }).eq('id', productId)
-    if (error) return { ok: false, error: error.message }
+    })
 
     let missed = 0
     if (fields.includes('prices')) {
       const matches = matchVariants(variants, inventory ?? { products: [] })
-      const results = await Promise.all(matches.flatMap(({ variant, product }) => {
+      await batch(matches.flatMap(({ variant, product }) => {
         const offering = product?.offerings[0]
         if (!offering) return []
         const price = etsyPriceToDecimal(offering.price)
-        if (price === Number(variant.price)) return []
-        return [db.from('product_variants').update({ price, updated_at }).eq('id', variant.id)]
+        if (price === variant.price) return []
+        return [updateStatement('product_variants', { price, updated_at: nowIso() }, 'id = ?', [variant.id])]
       }))
-      missed = matches.filter(m => !m.product).length + results.filter(r => r.error).length
+      missed = matches.filter(m => !m.product).length
     }
 
     revalidatePath('/admin/etsy')
@@ -223,17 +212,8 @@ export async function publishProductToEtsy(productId: string, opts: {
 }): Promise<Result<{ listing_id: number }>> {
   await requireAdmin()
   try {
-    const db = createAdminClient()
-    const { data: product, error } = await db
-      .from('products')
-      .select(`
-        title, description, product_type, tags, video_url, etsy_listing_id,
-        product_variants ( ${SITE_VARIANT_COLUMNS} ),
-        product_images!product_images_product_id_fkey ( url, alt_text, position )
-      `)
-      .eq('id', productId)
-      .single()
-    if (error) return { ok: false, error: 'Product not found' }
+    const product = await getAdminProduct(productId)
+    if (!product) return { ok: false, error: 'Product not found' }
     if (product.etsy_listing_id) return { ok: false, error: 'Already linked to an Etsy listing' }
 
     const taxonomy_id = TAXONOMY_BY_TYPE[product.product_type ?? '']
@@ -242,7 +222,7 @@ export async function publishProductToEtsy(productId: string, opts: {
     }
 
     // Check everything we can before creating anything on Etsy
-    const variants = product.product_variants as SiteVariant[]
+    const variants = product.product_variants
     if (variants.length === 0) return { ok: false, error: 'This product has no price' }
     const inventory = buildEtsyInventory(variants, opts.readiness_state_id)
     const forSale = inventory.products.map(p => p.offerings[0]).filter(o => o.is_enabled)
@@ -253,7 +233,7 @@ export async function publishProductToEtsy(productId: string, opts: {
     if (!description) return { ok: false, error: 'Etsy needs a description' }
 
     const { tags, materials } = await generateEtsyTagsAndMaterials(
-      product.title, product.product_type ?? '', product.tags ?? [], description,
+      product.title, product.product_type ?? '', product.tags, description,
     )
 
     // A draft without a section is still useful, so a problem here is only a warning
@@ -286,8 +266,11 @@ export async function publishProductToEtsy(productId: string, opts: {
     })
 
     // Save the link right away, so trying again after a problem below can't make a second draft
-    const { error: linkError } = await db.from('products').update({ etsy_listing_id: String(listing_id) }).eq('id', productId)
-    if (linkError) warnings.push(`the link could not be saved here (${linkError.message})`)
+    try {
+      await updateProduct(productId, { etsy_listing_id: String(listing_id) })
+    } catch (err) {
+      warnings.push(`the link could not be saved here (${messageFrom(err)})`)
+    }
 
     try {
       await updateListingInventory(String(listing_id), inventory)
@@ -296,7 +279,7 @@ export async function publishProductToEtsy(productId: string, opts: {
       warnings.push(`the options and stock were not added (${messageFrom(err)})`)
     }
 
-    const images = [...product.product_images].sort((a, b) => a.position - b.position)
+    const images = product.product_images
     const { failed, firstError } = await uploadListingImages(
       listing_id,
       images.map(image => ({ url: image.url, altText: image.alt_text || product.title })),
@@ -323,10 +306,9 @@ export async function publishProductToEtsy(productId: string, opts: {
 /** Remove the link on this site. The listing on Etsy isn't touched. */
 export async function unlinkEtsyListing(productId: string): Promise<Result> {
   await requireAdmin()
-  const { error } = await createAdminClient().from('products').update({
+  await updateProduct(productId, {
     etsy_listing_id: null, etsy_stock_problem: null, etsy_photo_problem: null, etsy_paused: false,
-  }).eq('id', productId)
-  if (error) return { ok: false, error: error.message }
+  })
   revalidatePath('/admin/etsy')
   revalidatePath(`/admin/products/${productId}`)
   return { ok: true }

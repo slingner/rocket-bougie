@@ -1,29 +1,24 @@
-import { createAdminClient } from '@/lib/supabase/server'
+import { listPaidOrders } from '@/lib/db/orders'
 
 export const metadata = { title: 'Customers | Admin' }
 
 export default async function CustomersPage() {
-  const supabase = await createAdminClient()
-
-  const { data: orders } = await supabase
-    .from('orders')
-    .select('email, total, created_at')
-    .in('status', ['paid', 'fulfilled'])
+  const orders = await listPaidOrders()
 
   // Aggregate by email
   const customerMap = new Map<string, { orders: number; spent: number; lastOrder: string }>()
-  orders?.forEach(order => {
+  orders.forEach(order => {
     const prev = customerMap.get(order.email)
     if (prev) {
       customerMap.set(order.email, {
         orders: prev.orders + 1,
-        spent: prev.spent + Number(order.total),
+        spent: prev.spent + order.total,
         lastOrder: order.created_at > prev.lastOrder ? order.created_at : prev.lastOrder,
       })
     } else {
       customerMap.set(order.email, {
         orders: 1,
-        spent: Number(order.total),
+        spent: order.total,
         lastOrder: order.created_at,
       })
     }

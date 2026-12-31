@@ -1,50 +1,23 @@
-import { createAdminClient } from '@/lib/supabase/server'
+import { listAdminProducts } from '@/lib/db/admin-products'
 import InventoryEditor from './InventoryEditor'
 
 export const metadata = { title: 'Inventory | Admin' }
 
-// Saving a lot of counts at once also updates each Etsy listing, which can take longer than the default limit
-export const maxDuration = 60
-
 export default async function InventoryPage() {
-  const supabase = await createAdminClient()
-
-  const { data: variants } = await supabase
-    .from('product_variants')
-    .select(`
-      id,
-      sku,
-      option1_name,
-      option1_value,
-      option2_name,
-      option2_value,
-      inventory_quantity,
-      inventory_policy,
-      products!inner ( id, title, hidden )
-    `)
-    .order('created_at', { ascending: true })
-
-  // Group by product
-  type VariantRow = {
-    id: string
-    sku: string | null
-    option1_name: string | null
-    option1_value: string | null
-    option2_name: string | null
-    option2_value: string | null
-    inventory_quantity: number
-    inventory_policy: string
-    products: { id: string; title: string; hidden: boolean }
-  }
-
-  const rows = (variants ?? []) as unknown as VariantRow[]
-
-  const grouped = rows.reduce<Record<string, { title: string; variants: VariantRow[] }>>((acc, v) => {
-    const pid = v.products.id
-    if (!acc[pid]) acc[pid] = { title: v.products.title, variants: [] }
-    acc[pid].variants.push(v)
-    return acc
-  }, {})
+  const products = await listAdminProducts('1', [], 'p.created_at, p.rowid')
+  const grouped = Object.fromEntries(products.filter(p => p.product_variants.length).map(({ id, title, product_variants }) => [id, {
+    title,
+    variants: product_variants.map(v => ({
+      id: v.id,
+      sku: v.sku,
+      option1_name: v.option1_name,
+      option1_value: v.option1_value,
+      option2_name: v.option2_name,
+      option2_value: v.option2_value,
+      inventory_quantity: v.inventory_quantity,
+      inventory_policy: v.inventory_policy,
+    })),
+  }]))
 
   return (
     <div>

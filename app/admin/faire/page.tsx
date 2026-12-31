@@ -4,17 +4,13 @@ import type { ListingRow, LocalProduct, Marketplace } from '@/components/admin/m
 import { allFaireImages, isFaireConnected, listFaireProducts } from '@/lib/faire'
 import type { FaireProduct } from '@/lib/faire'
 import { liveVariants, unpairedPhotos, usPrice } from '@/lib/faire-sync'
-import type { SiteImage } from '@/lib/faire-sync'
 import { decodeEntities } from '@/lib/formatting'
-import { createAdminClient } from '@/lib/supabase/server'
+import { listAdminProducts } from '@/lib/db/admin-products'
 import FairePhotoSync from './FairePhotoSync'
 import MissingFromFaire from './MissingFromFaire'
 import { importFaireProduct, linkProductToFaire, pullFromFaire, syncProductToFaire } from './actions'
 
 export const metadata = { title: 'Faire | Admin' }
-
-// Comparing or sending photos can take longer than the default time limit
-export const maxDuration = 60
 
 const STATE_NAMES = { DRAFT: 'Draft', PUBLISHED: 'Published', UNPUBLISHED: 'Unpublished', DELETED: 'Deleted' }
 
@@ -30,23 +26,6 @@ const faire: Marketplace = {
   linkProduct: linkProductToFaire,
   push: syncProductToFaire,
   pull: pullFromFaire,
-}
-
-/** Every product, a page at a time because the database returns 1,000 rows at most. */
-async function getProducts() {
-  const PAGE = 1000
-  const products: (LocalProduct & { faire_product_id: string | null; product_images: SiteImage[] })[] = []
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await createAdminClient()
-      .from('products')
-      .select('id, title, faire_product_id, hidden, product_images!product_images_product_id_fkey ( id, url, position, synced_to_faire, faire_image_id )')
-      .order('title')
-      .order('id')
-      .range(from, from + PAGE - 1)
-    if (error) throw new Error(error.message)
-    products.push(...data)
-    if (data.length < PAGE) return products
-  }
 }
 
 function toRow(product: FaireProduct): ListingRow {
@@ -78,7 +57,7 @@ export default async function FairePage() {
       results => ({ faireProducts: results, fetchError: null }),
       (err: unknown) => ({ faireProducts: [], fetchError: err instanceof Error ? err.message : 'Failed to load products' }),
     ),
-    getProducts(),
+    listAdminProducts(),
   ])
 
   const rows = faireProducts.map(toRow).sort((a, b) => a.title.localeCompare(b.title))

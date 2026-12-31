@@ -1,17 +1,9 @@
-import { createClient } from '@/lib/supabase/server'
-import { createAdminClient } from '@/lib/supabase/server'
+import { isAdmin } from '@/lib/admin-auth'
+import { updateOrder } from '@/lib/db/orders'
 import { purchaseLabel } from '@/lib/shippo'
 
-async function requireAdmin() {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user || user.email !== process.env.ADMIN_EMAIL) return null
-  return createAdminClient()
-}
-
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const adminClient = await requireAdmin()
-  if (!adminClient) return Response.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!await isAdmin()) return Response.json({ error: 'Unauthorized' }, { status: 401 })
 
   const { id } = await params
   const body = await req.json()
@@ -27,18 +19,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       return Response.json({ error: msg }, { status: 400 })
     }
 
-    const supabase = await adminClient
-
     // Save tracking + label URL to order (don't auto-mark fulfilled — let admin do that)
-    await supabase
-      .from('orders')
-      .update({
-        tracking_number: transaction.tracking_number,
-        tracking_url: transaction.tracking_url_provider,
-        label_url: transaction.label_url,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', id)
+    await updateOrder(id, {
+      tracking_number: transaction.tracking_number,
+      tracking_url: transaction.tracking_url_provider,
+      label_url: transaction.label_url,
+    })
 
     return Response.json({
       trackingNumber: transaction.tracking_number,

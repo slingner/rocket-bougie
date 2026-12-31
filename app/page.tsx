@@ -4,8 +4,8 @@ import Nav from '@/components/Nav'
 import ProductCard from '@/components/ProductCard'
 import Testimonials from '@/components/Testimonials'
 import OurStory from '@/components/OurStory'
-import { createPublicClient } from '@/lib/supabase/server'
-import { lowestPrice, toCardVariants, type RawVariant } from '@/lib/cardVariants'
+import { listCollections, listNewestProducts, listProducts, listProductsWithTag } from '@/lib/db/products'
+import { toCard } from '@/lib/cardVariants'
 import SeasonalBanner, { type BannerArt } from '@/components/SeasonalBanner'
 import ScrollHint from '@/components/ScrollHint'
 import CollectionBanner from '@/components/CollectionBanner'
@@ -13,38 +13,9 @@ import ProductBanner from '@/components/ProductBanner'
 import { bannerProductIds } from '@/lib/product-banners'
 import { activeSeason, deliveryNote, illustratedBanner, storeToday } from '@/lib/seasonal-calendar'
 
-function mapProduct(p: { id: string; handle: string; title: string; tags: string[] | null; thumbnail_image_id?: string | null; product_variants: unknown; product_images: unknown }) {
-  const rawVariants = (p.product_variants ?? []) as RawVariant[]
-  const sortedImages = (p.product_images as { id: string; url: string; alt_text: string | null; position: number }[] | null)
-    ?.slice().sort((a, b) => a.position - b.position) ?? []
-  const thumbnail = p.thumbnail_image_id
-    ? (sortedImages.find(img => img.id === p.thumbnail_image_id) ?? sortedImages[0])
-    : sortedImages[0]
-  return {
-    id: p.id,
-    handle: p.handle,
-    title: p.title,
-    price: lowestPrice(rawVariants),
-    imageUrl: thumbnail?.url ?? null,
-    imageAlt: thumbnail?.alt_text ?? null,
-    productId: p.id,
-    variants: toCardVariants(rawVariants),
-    tags: p.tags ?? [],
-  }
-}
-
-const PRODUCT_SELECT = `
-  id, handle, title, tags, thumbnail_image_id,
-  product_variants (id, price, option1_name, option1_value, option2_value, inventory_quantity, inventory_policy),
-  product_images!product_images_product_id_fkey (id, url, alt_text, position)
-`
-
-// Serve a cached copy. Admin changes refresh it right away; the hourly rebuild catches direct
-// database edits and changes the banner within an hour of midnight.
-export const revalidate = 3600
+export const dynamic = 'force-dynamic'
 
 export default async function HomePage() {
-  const supabase = createPublicClient()
   const today = storeToday()
   const season = activeSeason(today)
   const illustrated = illustratedBanner(today, season)
@@ -52,48 +23,39 @@ export default async function HomePage() {
     ? illustrated.collection.prints.map(p => p.productId)
     : illustrated ? bannerProductIds(illustrated.product) : []
 
-  const results = await Promise.all([
-    supabase.from('products').select(PRODUCT_SELECT).eq('hidden', false).order('created_at', { ascending: false }).limit(8),
-    supabase.from('products').select(PRODUCT_SELECT).eq('hidden', false).contains('tags', ['print']).limit(8),
-    supabase.from('products').select('tags, product_images!product_images_product_id_fkey (url, position)').eq('hidden', false),
-    supabase.from('collections').select('name, slug, tags, thumbnail_url').eq('hidden', false).order('sort_order', { ascending: true }),
-    supabase.from('products').select('id, handle, title').eq('hidden', false).in('id', [...(season?.season.art ?? []).map(a => a.productId), ...illustratedIds]),
+  const [newest, printProducts, allProducts, dbCollections] = await Promise.all([
+    listNewestProducts(8),
+    listProductsWithTag('print', 8),
+    listProducts(),
+    listCollections(),
   ])
-  // Throwing keeps the last good copy of the page up instead of caching an empty one
-  const failed = results.find(r => r.error)
-  if (failed) throw new Error(failed.error!.message)
-  const [{ data: products }, { data: printData }, { data: coverProducts }, { data: dbCollections }, { data: bannerProducts }] = results
 
   // ── Seasonal room banner (lib/seasonal-calendar.ts) ──
   // The season's art, skipping any product that's been hidden or deleted.
   const seasonArt: BannerArt[] = (season?.season.art ?? []).flatMap(a => {
-    const p = bannerProducts?.find(p => p.id === a.productId)
+    const p = allProducts.find(p => p.id === a.productId)
     return p ? [{ headline: a.headline, title: p.title.replace(/ Print$/, ''), handle: p.handle, imageUrl: a.image, madeIn: a.madeIn, whiteBorder: a.whiteBorder }] : []
   })
 
   // ── Illustrated banner (lib/collection-banners.ts and lib/product-banners.ts) ──
   // Takes the room banner's place on its days, as long as everything in it is for sale.
-  const handles = Object.fromEntries((bannerProducts ?? []).map(p => [p.id, p.handle as string]))
+  const handles = Object.fromEntries(allProducts.map(p => [p.id, p.handle]))
   const showIllustrated = illustrated && illustratedIds.every(id => handles[id])
 
-  const collections = (dbCollections ?? []).map(c => ({
-    label: c.name as string,
-    slug: c.slug as string,
-    tags: c.tags as string[],
-    thumbnail_url: c.thumbnail_url as string | null,
+  const collections = dbCollections.map(c => ({
+    label: c.name,
+    slug: c.slug,
+    tags: c.tags,
+    thumbnail_url: c.thumbnail_url,
   }))
 
-  const featured = (products ?? []).map(mapProduct)
-  const prints   = (printData ?? []).map(mapProduct)
+  const featured = newest.map(toCard)
+  const prints   = printProducts.map(toCard)
 
   const collectionCovers = collections.map((c) => {
     if (c.thumbnail_url) return { ...c, imageUrl: c.thumbnail_url }
-    const match = (coverProducts ?? []).find(
-      (p) => p.tags?.some((t: string) => c.tags.includes(t)) && p.product_images?.length > 0
-    )
-    const image = match?.product_images
-      ?.sort((a: { position: number }, b: { position: number }) => a.position - b.position)[0]
-    return { ...c, imageUrl: image?.url ?? null }
+    const match = allProducts.find(p => p.tags.some(t => c.tags.includes(t)) && p.product_images.length > 0)
+    return { ...c, imageUrl: match?.product_images[0].url ?? null }
   })
 
   return (

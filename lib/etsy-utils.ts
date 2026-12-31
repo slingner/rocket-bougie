@@ -99,8 +99,8 @@ export interface SiteVariant {
   option3_name: string | null
   option3_value: string | null
   price: number
-  inventory_quantity: number | null
-  inventory_policy: string | null
+  inventory_quantity: number
+  inventory_policy: string
 }
 
 export function etsyPriceToDecimal(price: { amount: number; divisor: number }): number {
@@ -328,10 +328,10 @@ export function inventoryWithSitePrices(inventory: EtsyInventory, variants: Site
 // ---- Stock -------------------------------------------------------
 
 /** The site variant for something on Etsy (a listing's option or an order's item), by options first and then SKU. */
-export function findVariant(
-  variants: SiteVariant[],
+export function findVariant<V extends SiteVariant>(
+  variants: V[],
   { sku, property_values }: { sku: string | null; property_values: Pick<EtsyPropertyValue, 'values'>[] },
-): SiteVariant | undefined {
+): V | undefined {
   if (variants.length === 1) return variants[0]
   const key = optionKey(property_values.flatMap(p => p.values))
   return onlyOne(variants.filter(v => optionKey(variantOptions(v).map(o => o.value)) === key))

@@ -1,21 +1,11 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
-import { createClient } from '@/lib/supabase/client'
+import { signOut } from '@/lib/auth-actions'
 
 export default function SignOutButton() {
-  const router = useRouter()
-
-  async function handleSignOut() {
-    const supabase = createClient()
-    await supabase.auth.signOut()
-    router.push('/')
-    router.refresh()
-  }
-
   return (
     <button
-      onClick={handleSignOut}
+      onClick={() => signOut()}
       style={{
         background: 'none',
         border: '1px solid var(--border)',

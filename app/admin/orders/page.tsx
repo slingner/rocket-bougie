@@ -1,15 +1,12 @@
-import { createAdminClient } from '@/lib/supabase/server'
+import { listOrders } from '@/lib/db/orders'
 import OrdersTable from './OrdersTable'
 
 export const metadata = { title: 'Orders | Admin' }
 
 export default async function OrdersPage() {
-  const supabase = await createAdminClient()
-
-  const { data: orders } = await supabase
-    .from('orders')
-    .select('id, order_number, email, created_at, status, fulfillment_status, total')
-    .order('created_at', { ascending: false })
+  const orders = (await listOrders()).map(({ id, order_number, email, created_at, status, fulfillment_status, total }) => (
+    { id, order_number, email, created_at, status, fulfillment_status, total }
+  ))
 
   return (
     <div>
@@ -24,7 +21,7 @@ export default async function OrdersPage() {
       >
         Orders
       </h1>
-      <OrdersTable orders={orders ?? []} />
+      <OrdersTable orders={orders} />
     </div>
   )
 }

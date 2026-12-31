@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'crypto'
 import { NextResponse } from 'next/server'
 import { requireAdmin } from '@/lib/admin-auth'
+import { SITE_URL } from '@/lib/site'
 
 // Sends the admin to Etsy to approve access. Etsy then sends them to ../callback.
 export async function GET() {
@@ -15,7 +16,7 @@ export async function GET() {
 
   const params = new URLSearchParams({
     response_type: 'code',
-    redirect_uri: `${process.env.NEXT_PUBLIC_SITE_URL}/api/etsy/callback`,
+    redirect_uri: `${SITE_URL}/api/etsy/callback`,
     scope: 'listings_r listings_w shops_r transactions_r',
     client_id: process.env.ETSY_API_KEYSTRING!,
     state,

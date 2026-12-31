@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation'
-import { createAdminClient } from '@/lib/supabase/server'
+import { listAdminProducts } from '@/lib/db/admin-products'
+import { contains, type Param } from '@/lib/db/client'
 import { getAllTypes, getAllTags, createBlankProduct } from '../actions'
 import ProductFilters from './ProductFilters'
 import ProductSearch from './ProductSearch'
@@ -16,34 +17,23 @@ export default async function ProductsPage({
   searchParams: Promise<{ type?: string; tag?: string; hidden?: string; sort?: string; search?: string; page?: string }>
 }) {
   const params = await searchParams
-  const supabase = await createAdminClient()
 
   const isPriceSort = params.sort === 'price-asc' || params.sort === 'price-desc'
 
-  // Build base query with all filters
-  let query = supabase
-    .from('products')
-    .select(`
-      id, title, product_type, hidden, handle, tags,
-      product_variants ( price ),
-      product_images!product_images_product_id_fkey ( url, position )
-    `)
-
-  if (params.hidden === 'yes') query = query.eq('hidden', true)
-  else if (params.hidden === 'no') query = query.eq('hidden', false)
-  if (params.type) query = query.eq('product_type', params.type)
-  if (params.tag) query = query.contains('tags', [params.tag])
-  if (params.search) query = query.ilike('title', `%${params.search}%`)
-
-  query = query.order('title', { ascending: true })
+  const conditions: [string, ...Param[]][] = []
+  if (params.hidden === 'yes') conditions.push(['p.hidden = 1'])
+  else if (params.hidden === 'no') conditions.push(['p.hidden = 0'])
+  if (params.type) conditions.push(['p.product_type = ?', params.type])
+  if (params.tag) conditions.push(['EXISTS (SELECT 1 FROM json_each(p.tags) WHERE value = ?)', params.tag])
+  if (params.search) conditions.push([`p.title LIKE ? ESCAPE '\\'`, contains(params.search)])
 
   // Every match is loaded, not just this page, so the bulk edit bar can select them all
-  const { data: matching, error } = await query
-  if (error) throw new Error(error.message)
-
-  const sorted = [...matching]
+  const sorted = await listAdminProducts(
+    conditions.map(([sql]) => sql).join(' AND ') || '1',
+    conditions.flatMap(([, ...values]) => values)
+  )
   if (isPriceSort) {
-    const lowest = (p: (typeof matching)[number]) => Math.min(...p.product_variants.map(v => Number(v.price)), Infinity)
+    const lowest = (p: (typeof sorted)[number]) => Math.min(...p.product_variants.map(v => v.price), Infinity)
     sorted.sort((a, b) => params.sort === 'price-asc' ? lowest(a) - lowest(b) : lowest(b) - lowest(a))
   }
 
@@ -51,6 +41,11 @@ export default async function ProductsPage({
   const totalPages = Math.ceil(sorted.length / PAGE_SIZE)
   const page = Math.min(Math.max(1, Number(params.page) || 1), Math.max(1, totalPages))
   const pageProducts = sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+    .map(({ id, title, product_type, tags, hidden, product_variants, product_images }) => ({
+      id, title, product_type, tags, hidden,
+      product_variants: product_variants.map(({ price }) => ({ price })),
+      product_images: product_images.map(({ url, position }) => ({ url, position })),
+    }))
 
   // Fetch all types/tags across all products (not just current page) for filter dropdowns
   const [allTypes, allTags] = await Promise.all([getAllTypes(), getAllTags()])
@@ -124,7 +119,7 @@ export default async function ProductsPage({
       <ProductTable
         key={new URLSearchParams(filterParams).toString()}
         products={pageProducts}
-        matching={sorted.map(p => ({ id: p.id, tags: p.tags ?? [], variantCount: p.product_variants.length }))}
+        matching={sorted.map(p => ({ id: p.id, tags: p.tags, variantCount: p.product_variants.length }))}
         allTags={allTags}
         allTypes={allTypes}
       />

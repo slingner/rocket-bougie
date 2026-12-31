@@ -1,4 +1,6 @@
-import { createAdminClient } from '@/lib/supabase/server'
+import { updateRows } from '@/lib/db/client'
+import { listReviews, type AdminReview } from '@/lib/db/reviews'
+import { revalidateStorefront } from '@/lib/revalidate'
 import { revalidatePath } from 'next/cache'
 import { requireAdmin } from '@/lib/admin-auth'
 import StarRating from '@/components/StarRating'
@@ -8,33 +10,17 @@ export const metadata = { title: 'Reviews | Admin' }
 async function setReviewStatus(id: string, status: 'approved' | 'rejected') {
   'use server'
   await requireAdmin()
-  const supabase = createAdminClient()
-  await supabase.from('reviews').update({ status }).eq('id', id)
+  await updateRows('reviews', { status }, 'id = ?', [id])
   revalidatePath('/admin/reviews')
-  // Approved reviews show on cached product pages and the homepage
-  revalidatePath('/', 'layout')
+  revalidateStorefront()
 }
 
 export default async function ReviewsPage() {
-  const supabase = createAdminClient()
+  const reviews = await listReviews()
 
-  const { data: reviews } = await supabase
-    .from('reviews')
-    .select(`
-      id,
-      rating,
-      body,
-      customer_name,
-      status,
-      token_used,
-      created_at,
-      products ( title, handle )
-    `)
-    .order('created_at', { ascending: false })
-
-  const pending = (reviews ?? []).filter(r => r.status === 'pending' && r.token_used)
-  const approved = (reviews ?? []).filter(r => r.status === 'approved')
-  const rejected = (reviews ?? []).filter(r => r.status === 'rejected')
+  const pending = reviews.filter(r => r.status === 'pending' && r.token_used)
+  const approved = reviews.filter(r => r.status === 'approved')
+  const rejected = reviews.filter(r => r.status === 'rejected')
 
   return (
     <div style={{ maxWidth: 800 }}>
@@ -115,14 +101,11 @@ function ReviewCard({
   onApprove,
   onReject,
 }: {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  review: any
+  review: AdminReview
   showActions?: boolean
   onApprove?: () => Promise<void>
   onReject?: () => Promise<void>
 }) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const product = review.products as any
   const date = new Date(review.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 
   return (
@@ -139,7 +122,7 @@ function ReviewCard({
           {review.rating && <StarRating rating={review.rating} size="sm" />}
           <span style={{ fontSize: '0.8rem', fontWeight: 600, opacity: 0.7 }}>{review.customer_name}</span>
           <span style={{ fontSize: '0.75rem', opacity: 0.35 }}>·</span>
-          <span style={{ fontSize: '0.75rem', opacity: 0.45 }}>{product?.title}</span>
+          <span style={{ fontSize: '0.75rem', opacity: 0.45 }}>{review.product_title}</span>
           <span style={{ fontSize: '0.75rem', opacity: 0.35 }}>·</span>
           <span style={{ fontSize: '0.75rem', opacity: 0.35 }}>{date}</span>
         </div>

@@ -1,12 +1,20 @@
 'use server'
 
 import { requireAdmin } from '@/lib/admin-auth'
+import { SITE_URL } from '@/lib/site'
 import { revalidatePath } from 'next/cache'
 import { after } from 'next/server'
 import { revalidateStorefront } from '@/lib/revalidate'
-import { createAdminClient } from '@/lib/supabase/server'
-import { stripe } from '@/lib/stripe'
-import { resend, FROM_EMAIL } from '@/lib/resend'
+import { batch, insertStatement, insertRow, isIn, nowIso, run, statement, updateRows, updateStatement, all, contains } from '@/lib/db/client'
+import * as products from '@/lib/db/admin-products'
+import type { AdminProduct } from '@/lib/db/admin-products'
+import { addDiscountCode, getDiscountCode } from '@/lib/db/discounts'
+import * as orders from '@/lib/db/orders'
+import { listCollections } from '@/lib/db/products'
+import { createReviewLink } from '@/lib/db/reviews'
+import * as stock from '@/lib/db/stock'
+import { getStripe } from '@/lib/stripe'
+import { FROM_EMAIL, sendEmail } from '@/lib/resend'
 import { shippingNotificationHtml, shippingNotificationSubject } from '@/emails/shipping-notification'
 import { reviewRequestHtml, reviewRequestSubject } from '@/emails/review-request'
 import { sendStockToEtsy } from '@/lib/etsy-stock'
@@ -22,25 +30,10 @@ export async function updateOrder(id: string, data: {
   tracking_url?: string
 }, { emailCustomer = true }: { emailCustomer?: boolean } = {}) {
   await requireAdmin()
-  const supabase = await createAdminClient()
 
-  // Fetch current order state before saving (needed to detect new fulfillment)
-  const { data: currentOrder } = await supabase
-    .from('orders')
-    .select(`
-      email, order_number, fulfillment_status, shipping_name,
-      shipping_address1, shipping_address2,
-      shipping_city, shipping_state, shipping_zip,
-      order_items ( id, product_id, title, variant_title, quantity, unit_price, total_price, image_url )
-    `)
-    .eq('id', id)
-    .single()
-
-  const { error } = await supabase
-    .from('orders')
-    .update({ ...data, updated_at: new Date().toISOString() })
-    .eq('id', id)
-  if (error) throw new Error(error.message)
+  // The order as it was, to tell whether it's being fulfilled for the first time
+  const currentOrder = await orders.getOrder(id)
+  await orders.updateOrder(id, data)
 
   revalidatePath(`/admin/orders/${id}`)
   revalidatePath('/admin/orders')
@@ -53,7 +46,7 @@ export async function updateOrder(id: string, data: {
 
   if (sendCustomerEmails && currentOrder?.email) {
     try {
-      await resend.emails.send({
+      await sendEmail({
         from: FROM_EMAIL,
         to: currentOrder.email,
         subject: shippingNotificationSubject(currentOrder.order_number),
@@ -61,13 +54,7 @@ export async function updateOrder(id: string, data: {
           orderNumber: currentOrder.order_number,
           trackingNumber: data.tracking_number || null,
           trackingUrl: data.tracking_url || null,
-          items: currentOrder.order_items as {
-            title: string
-            variant_title: string | null
-            quantity: number
-            unit_price: number
-            total_price: number
-          }[],
+          items: currentOrder.order_items,
           shippingName: currentOrder.shipping_name,
           shippingAddress1: currentOrder.shipping_address1,
           shippingAddress2: currentOrder.shipping_address2,
@@ -82,51 +69,20 @@ export async function updateOrder(id: string, data: {
 
     // Create review tokens for each order item and send review request email
     try {
-      const siteUrl = process.env.NEXT_PUBLIC_SITE_URL
-        ?? (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'https://rocketboogie.com')
-
-      const items = currentOrder.order_items as Array<{
-        id: string
-        product_id: string | null
-        title: string
-        image_url: string | null
-      }>
-
-      // Only create review tokens for items with a product (not deleted products)
-      const reviewableItems = items.filter(item => item.product_id)
-
       const reviewItems: Array<{ productTitle: string; imageUrl: string | null; reviewUrl: string }> = []
 
-      for (const item of reviewableItems) {
-        // Skip if a review token already exists for this order item
-        const { data: existing } = await supabase
-          .from('reviews')
-          .select('id')
-          .eq('order_item_id', item.id)
-          .maybeSingle()
-
-        if (existing) continue
-
-        const token = crypto.randomUUID()
-
-        await supabase.from('reviews').insert({
-          product_id: item.product_id,
-          order_item_id: item.id,
+      for (const { id, product_id, title, image_url } of currentOrder.order_items) {
+        // Only for products that still exist, and only once
+        const token = product_id && await createReviewLink({ id, product_id }, {
           customer_email: currentOrder.email,
           customer_name: currentOrder.shipping_name ?? '',
-          review_token: token,
         })
-
-        reviewItems.push({
-          productTitle: item.title,
-          imageUrl: item.image_url,
-          reviewUrl: `${siteUrl}/review/${token}`,
-        })
+        if (token) reviewItems.push({ productTitle: title, imageUrl: image_url, reviewUrl: `${SITE_URL}/review/${token}` })
       }
 
       if (reviewItems.length > 0) {
         const sendAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
-        await resend.emails.send({
+        await sendEmail({
           from: FROM_EMAIL,
           to: currentOrder.email,
           subject: reviewRequestSubject(),
@@ -144,24 +100,14 @@ export async function updateOrder(id: string, data: {
 
 export async function updateVariantImageId(variantId: string, imageId: string | null, productId: string) {
   await requireAdmin()
-  const supabase = await createAdminClient()
-  const { error } = await supabase
-    .from('product_variants')
-    .update({ image_id: imageId })
-    .eq('id', variantId)
-  if (error) throw new Error(error.message)
+  await products.updateVariant(variantId, { image_id: imageId })
   revalidatePath(`/admin/products/${productId}`)
   revalidateStorefront()
 }
 
 export async function toggleHidden(id: string, hidden: boolean) {
   await requireAdmin()
-  const supabase = await createAdminClient()
-  const { error } = await supabase
-    .from('products')
-    .update({ hidden, updated_at: new Date().toISOString() })
-    .eq('id', id)
-  if (error) throw new Error(error.message)
+  await products.updateProduct(id, { hidden })
   revalidatePath('/admin/products')
   revalidateStorefront()
 }
@@ -178,58 +124,24 @@ export async function updateProduct(id: string, data: {
   thumbnail_image_id?: string | null
 }) {
   await requireAdmin()
-  const supabase = await createAdminClient()
-  const { error } = await supabase
-    .from('products')
-    .update({ ...data, updated_at: new Date().toISOString() })
-    .eq('id', id)
-  if (error) throw new Error(error.message)
+  await products.updateProduct(id, data)
   revalidatePath(`/admin/products/${id}`)
   revalidatePath('/admin/products')
   revalidateStorefront()
 }
 
-export async function createProduct(data: {
-  title: string
-  handle: string
-  description?: string
-  product_type?: string
-  tags?: string[]
-  seo_title?: string
-  seo_description?: string
-}) {
-  await requireAdmin()
-  const supabase = await createAdminClient()
-  const { data: product, error } = await supabase
-    .from('products')
-    .insert(data)
-    .select()
-    .single()
-  if (error) throw new Error(error.message)
-  revalidatePath('/admin/products')
-  revalidateStorefront()
-  return product
-}
-
 export async function createBlankProduct(): Promise<string> {
   await requireAdmin()
-  const supabase = await createAdminClient()
-  const { data: product, error } = await supabase
-    .from('products')
-    .insert({ title: 'Untitled product', handle: `untitled-${Date.now()}`, hidden: true })
-    .select('id')
-    .single()
-  if (error) throw new Error(error.message)
+  const id = crypto.randomUUID()
+  await insertRow('products', { id, title: 'Untitled product', handle: `untitled-${Date.now()}`, hidden: true })
   revalidatePath('/admin/products')
-  return product.id
+  return id
 }
 
 export async function deleteProducts(ids: string[]) {
   await requireAdmin()
   if (ids.length === 0) return
-  const supabase = await createAdminClient()
-  const { error } = await supabase.from('products').delete().in('id', ids)
-  if (error) throw new Error(error.message)
+  await run(`DELETE FROM products WHERE ${isIn('id')}`, [JSON.stringify(ids)])
   revalidatePath('/admin/products')
   revalidateStorefront()
 }
@@ -244,41 +156,26 @@ export type BulkEdit =
 export async function bulkEditProducts(ids: string[], change: BulkEdit) {
   await requireAdmin()
   if (ids.length === 0) return
-  const supabase = await createAdminClient()
-  const updated_at = new Date().toISOString()
+  const idList = JSON.stringify(ids)
 
   if (change.action === 'add-tag' || change.action === 'remove-tag') {
     const tag = change.tag.trim()
     if (!tag) throw new Error('No tag given')
-    const { data: products, error } = await supabase.from('products').select('id, tags').in('id', ids)
-    if (error) throw new Error(error.message)
-
-    // Each product has its own list of tags, so they're saved one by one
-    for (const product of products) {
-      const tags: string[] = product.tags ?? []
-      if (tags.includes(tag) === (change.action === 'add-tag')) continue
-      const { error } = await supabase
-        .from('products')
-        .update({ tags: change.action === 'add-tag' ? [...tags, tag] : tags.filter(t => t !== tag), updated_at })
-        .eq('id', product.id)
-      if (error) throw new Error(error.message)
-    }
+    const add = change.action === 'add-tag'
+    const toChange = (await products.listAdminProducts(isIn('p.id'), [idList])).filter(p => p.tags.includes(tag) !== add)
+    await products.changeTags(toChange, tags => add ? [...tags, tag] : tags.filter(t => t !== tag))
     revalidatePath('/admin/tags')
   } else if (change.action === 'price') {
     const price = Math.round(change.price * 100) / 100
     if (!(price > 0)) throw new Error('Not a valid price')
     // One price would be wrong for a print with several sizes
-    const { data: variants, error } = await supabase.from('product_variants').select('product_id').in('product_id', ids)
-    if (error) throw new Error(error.message)
-    if (new Set(variants.map(v => v.product_id)).size !== variants.length) {
-      throw new Error('Some of these products have more than one size or option')
-    }
-    const { error: updateError } = await supabase.from('product_variants').update({ price, updated_at }).in('product_id', ids)
-    if (updateError) throw new Error(updateError.message)
+    const several = await all(
+      `SELECT product_id FROM product_variants WHERE ${isIn('product_id')} GROUP BY product_id HAVING count(*) > 1`, [idList]
+    )
+    if (several.length) throw new Error('Some of these products have more than one size or option')
+    await updateRows('product_variants', { price, updated_at: nowIso() }, isIn('product_id'), [idList])
   } else {
-    const fields = change.action === 'type' ? { product_type: change.type } : { hidden: change.action === 'hide' }
-    const { error } = await supabase.from('products').update({ ...fields, updated_at }).in('id', ids)
-    if (error) throw new Error(error.message)
+    await products.updateProducts(ids, change.action === 'type' ? { product_type: change.type } : { hidden: change.action === 'hide' })
   }
 
   revalidatePath('/admin/products')
@@ -287,132 +184,74 @@ export async function bulkEditProducts(ids: string[], change: BulkEdit) {
 
 export async function duplicateProduct(id: string): Promise<string> {
   await requireAdmin()
-  const supabase = await createAdminClient()
-
-  const { data: source } = await supabase
-    .from('products')
-    .select(`
-      title, handle, description, product_type, tags, seo_title, seo_description,
-      product_variants ( option1_name, option1_value, option2_name, option2_value, price, compare_at_price, wholesale_price, retail_price, sku, inventory_quantity, inventory_policy ),
-      product_images!product_images_product_id_fkey ( url, position )
-    `)
-    .eq('id', id)
-    .single()
-
+  const source = await products.getAdminProduct(id)
   if (!source) throw new Error('Product not found')
 
-  const { data: newProduct, error } = await supabase
-    .from('products')
-    .insert({
+  const newId = crypto.randomUUID()
+  await batch([
+    insertStatement('products', {
+      id: newId,
       title: `${source.title} (Copy)`,
-      handle: `${source.handle ?? 'product'}-copy-${Date.now()}`,
+      handle: `${source.handle}-copy-${Date.now()}`,
       description: source.description,
       product_type: source.product_type,
       tags: source.tags,
       seo_title: source.seo_title,
       seo_description: source.seo_description,
       hidden: true,
-    })
-    .select('id')
-    .single()
-
-  if (error || !newProduct) throw new Error('Failed to duplicate product')
-
-  type Variant = {
-    option1_name: string | null; option1_value: string | null
-    option2_name: string | null; option2_value: string | null
-    price: number; compare_at_price: number | null
-    wholesale_price: number | null; retail_price: number | null
-    sku: string | null; inventory_quantity: number | null; inventory_policy: string | null
-  }
-
-  const variants = source.product_variants as Variant[]
-  if (variants.length > 0) {
-    await supabase.from('product_variants').insert(
-      variants.map(v => ({
-        product_id: newProduct.id,
-        option1_name: v.option1_name,
-        option1_value: v.option1_value,
-        option2_name: v.option2_name,
-        option2_value: v.option2_value,
-        price: v.price,
-        compare_at_price: v.compare_at_price,
-        wholesale_price: v.wholesale_price,
-        retail_price: v.retail_price,
-        sku: v.sku,
-        inventory_quantity: 0, // a copy has no stock of its own yet
-        inventory_policy: v.inventory_policy,
-      }))
-    )
-  }
-
-  const images = source.product_images as Array<{ url: string; position: number }>
-  if (images.length > 0) {
-    await supabase.from('product_images').insert(
-      images.map(img => ({
-        product_id: newProduct.id,
-        url: img.url,
-        position: img.position,
-      }))
-    )
-  }
+    }),
+    ...source.product_variants.map(v => insertStatement('product_variants', {
+      id: crypto.randomUUID(),
+      product_id: newId,
+      option1_name: v.option1_name,
+      option1_value: v.option1_value,
+      option2_name: v.option2_name,
+      option2_value: v.option2_value,
+      price: v.price,
+      compare_at_price: v.compare_at_price,
+      wholesale_price: v.wholesale_price,
+      retail_price: v.retail_price,
+      sku: v.sku,
+      inventory_quantity: 0, // a copy has no stock of its own yet
+      inventory_policy: v.inventory_policy,
+    })),
+    ...source.product_images.map(({ url, position }) =>
+      insertStatement('product_images', { id: crypto.randomUUID(), product_id: newId, url, position })),
+  ])
 
   revalidatePath('/admin/products')
   revalidateStorefront()
-  return newProduct.id
+  return newId
 }
 
 export async function upsertVariants(
   productId: string,
   variants: Array<{
     id?: string
-    option1_name?: string
-    option1_value?: string
-    option2_name?: string
-    option2_value?: string
+    option1_name?: string | null
+    option1_value?: string | null
+    option2_name?: string | null
+    option2_value?: string | null
     price: number
     compare_at_price?: number | null
     wholesale_price?: number | null
     retail_price?: number | null
-    sku?: string
+    sku?: string | null
     inventory_quantity?: number
     inventory_policy?: string
     image_id?: string | null
   }>
 ) {
   await requireAdmin()
-  const supabase = await createAdminClient()
 
-  // Delete variants not in the new list
-  const keepIds = variants.filter(v => v.id).map(v => v.id!)
-  if (keepIds.length > 0) {
-    await supabase
-      .from('product_variants')
-      .delete()
-      .eq('product_id', productId)
-      .not('id', 'in', `(${keepIds.join(',')})`)
-  } else {
-    // No existing variants to keep, delete all
-    await supabase
-      .from('product_variants')
-      .delete()
-      .eq('product_id', productId)
-  }
-
-  // Upsert each variant
-  for (const v of variants) {
-    if (v.id) {
-      const { id, ...fields } = v
-      await supabase
-        .from('product_variants')
-        .update({ ...fields, updated_at: new Date().toISOString() })
-        .eq('id', id)
-    } else {
-      await supabase
-        .from('product_variants')
-        .insert({ ...v, product_id: productId })
-    }
-  }
+  // Options that aren't in the list any more are deleted. It all happens together or not at all
+  const keepIds = variants.flatMap(v => v.id ?? [])
+  await batch([
+    statement(`DELETE FROM product_variants WHERE product_id = ? AND NOT ${isIn('id')}`, [productId, JSON.stringify(keepIds)]),
+    ...variants.map(({ id, ...fields }) => id
+      ? updateStatement('product_variants', { ...fields, updated_at: nowIso() }, 'id = ? AND product_id = ?', [id, productId])
+      : insertStatement('product_variants', { ...fields, id: crypto.randomUUID(), product_id: productId })),
+  ])
 
   after(() => sendStockToEtsy({ productIds: [productId] }))
   revalidatePath(`/admin/products/${productId}`)
@@ -421,36 +260,23 @@ export async function upsertVariants(
 
 export async function deleteVariant(id: string, productId: string) {
   await requireAdmin()
-  const supabase = await createAdminClient()
-  const { error } = await supabase
-    .from('product_variants')
-    .delete()
-    .eq('id', id)
-  if (error) throw new Error(error.message)
+  await run(`DELETE FROM product_variants WHERE id = ?`, [id])
   revalidatePath(`/admin/products/${productId}`)
   revalidateStorefront()
 }
 
 export async function deleteImage(id: string, productId: string) {
   await requireAdmin()
-  const supabase = await createAdminClient()
-  const { error } = await supabase
-    .from('product_images')
-    .delete()
-    .eq('id', id)
-  if (error) throw new Error(error.message)
+  await run(`DELETE FROM product_images WHERE id = ?`, [id])
   revalidatePath(`/admin/products/${productId}`)
   revalidateStorefront()
 }
 
 export async function reorderImages(productId: string, orderedIds: string[]) {
   await requireAdmin()
-  const supabase = await createAdminClient()
-  await Promise.all(
-    orderedIds.map((id, i) =>
-      supabase.from('product_images').update({ position: i + 1 }).eq('id', id).eq('product_id', productId)
-    )
-  )
+  await batch(orderedIds.map((id, i) =>
+    updateStatement('product_images', { position: i + 1 }, 'id = ? AND product_id = ?', [id, productId])
+  ))
   revalidatePath(`/admin/products/${productId}`)
   revalidateStorefront()
 }
@@ -465,23 +291,11 @@ export async function createPhotoUpload(productId: string, fileName: string): Pr
 /** Add an uploaded photo to the end of a product's photos. */
 export async function addProductImage(productId: string, url: string): Promise<void> {
   await requireAdmin()
-  const supabase = createAdminClient()
-
-  // Get current max position
-  const { data: existing } = await supabase
-    .from('product_images')
-    .select('position')
-    .eq('product_id', productId)
-    .order('position', { ascending: false })
-    .limit(1)
-
-  const nextPosition = (existing?.[0]?.position ?? 0) + 1
-
-  const { error: insertError } = await supabase
-    .from('product_images')
-    .insert({ product_id: productId, url, position: nextPosition })
-
-  if (insertError) throw new Error(insertError.message)
+  await run(
+    `INSERT INTO product_images (id, product_id, url, position)
+     SELECT ?, ?, ?, coalesce(max(position), 0) + 1 FROM product_images WHERE product_id = ?`,
+    [crypto.randomUUID(), productId, url, productId]
+  )
   after(() => sendNewPhotos(productId))
 
   revalidatePath(`/admin/products/${productId}`)
@@ -497,8 +311,7 @@ export async function createVideoUpload(productId: string): Promise<UploadLink> 
 /** Save an uploaded video on a product, or pass null to remove it. */
 export async function setProductVideo(productId: string, video_url: string | null): Promise<void> {
   await requireAdmin()
-  const { error } = await createAdminClient().from('products').update({ video_url, updated_at: new Date().toISOString() }).eq('id', productId)
-  if (error) throw new Error(error.message)
+  await products.updateProduct(productId, { video_url })
   revalidatePath(`/admin/products/${productId}`)
   revalidateStorefront()
 }
@@ -508,57 +321,32 @@ export async function setProductVideo(productId: string, video_url: string | nul
 export async function searchProductTitles(query: string): Promise<string[]> {
   await requireAdmin()
   if (!query.trim()) return []
-  const supabase = await createAdminClient()
-  const { data } = await supabase
-    .from('products')
-    .select('title')
-    .ilike('title', `%${query}%`)
-    .order('title')
-    .limit(8)
-  return (data ?? []).map(p => p.title)
+  const rows = await all<{ title: string }>(
+    `SELECT title FROM products WHERE title LIKE ? ESCAPE '\\' ORDER BY title COLLATE NOCASE LIMIT 8`, [contains(query)]
+  )
+  return rows.map(row => row.title)
 }
 
 // ---- Tags ----
 
 export async function getAllTypes(): Promise<string[]> {
   await requireAdmin()
-  const supabase = await createAdminClient()
-  const { data } = await supabase
-    .from('products')
-    .select('product_type')
-  return Array.from(
-    new Set((data ?? []).map(r => r.product_type).filter(Boolean) as string[])
-  ).sort()
+  return products.listProductTypes()
 }
 
 export async function getAllTags(): Promise<string[]> {
   await requireAdmin()
-  const supabase = await createAdminClient()
-  const { data } = await supabase
-    .from('products')
-    .select('tags')
-  const tagSet = new Set<string>()
-  for (const row of data ?? []) {
-    for (const t of row.tags ?? []) tagSet.add(t)
-  }
-  return Array.from(tagSet).sort()
+  return (await products.listTagCounts()).map(t => t.tag)
 }
+
+const productsWithTag = (tag: string) =>
+  products.listAdminProducts('EXISTS (SELECT 1 FROM json_each(p.tags) WHERE value = ?)', [tag])
 
 export async function renameTag(oldTag: string, newTag: string) {
   await requireAdmin()
-  const supabase = await createAdminClient()
   const trimmed = newTag.trim()
   if (!trimmed || trimmed === oldTag) return
-
-  const { data: products } = await supabase
-    .from('products')
-    .select('id, tags')
-    .contains('tags', [oldTag])
-
-  for (const product of products ?? []) {
-    const updatedTags = (product.tags as string[]).map(t => t === oldTag ? trimmed : t)
-    await supabase.from('products').update({ tags: updatedTags }).eq('id', product.id)
-  }
+  await products.changeTags(await productsWithTag(oldTag), tags => tags.map(t => t === oldTag ? trimmed : t))
   revalidatePath('/admin/tags')
   revalidatePath('/admin/products')
   revalidateStorefront()
@@ -566,16 +354,7 @@ export async function renameTag(oldTag: string, newTag: string) {
 
 export async function deleteTag(tag: string) {
   await requireAdmin()
-  const supabase = await createAdminClient()
-  const { data: products } = await supabase
-    .from('products')
-    .select('id, tags')
-    .contains('tags', [tag])
-
-  for (const product of products ?? []) {
-    const updatedTags = (product.tags as string[]).filter(t => t !== tag)
-    await supabase.from('products').update({ tags: updatedTags }).eq('id', product.id)
-  }
+  await products.changeTags(await productsWithTag(tag), tags => tags.filter(t => t !== tag))
   revalidatePath('/admin/tags')
   revalidatePath('/admin/products')
   revalidateStorefront()
@@ -586,12 +365,10 @@ export async function deleteTag(tag: string) {
 /** Put a cancelled or returned order's items back in stock. Only works once per order. */
 export async function returnOrderToStock(orderId: string) {
   await requireAdmin()
-  const supabase = createAdminClient()
-  const { error } = await supabase.rpc('return_order_to_stock', { p_order_id: orderId })
-  if (error) throw new Error(error.message)
+  await stock.returnOrderToStock(orderId)
   after(async () => {
-    const { data } = await supabase.from('order_items').select('variant_id').eq('order_id', orderId)
-    await sendStockToEtsy({ variantIds: (data ?? []).flatMap(i => i.variant_id ?? []) })
+    const items = await orders.listOrderItems(orderId)
+    await sendStockToEtsy({ variantIds: items.flatMap(i => i.variant_id ?? []) })
   })
   revalidatePath('/admin/inventory')
   revalidateStorefront()
@@ -599,14 +376,9 @@ export async function returnOrderToStock(orderId: string) {
 
 export async function bulkUpdateInventory(updates: Array<{ id: string; inventory_quantity: number }>) {
   await requireAdmin()
-  const supabase = await createAdminClient()
-  for (const { id, inventory_quantity } of updates) {
-    const { error } = await supabase
-      .from('product_variants')
-      .update({ inventory_quantity, updated_at: new Date().toISOString() })
-      .eq('id', id)
-    if (error) throw new Error(error.message)
-  }
+  await batch(updates.map(({ id, inventory_quantity }) =>
+    updateStatement('product_variants', { inventory_quantity, updated_at: nowIso() }, 'id = ?', [id])
+  ))
   after(() => sendStockToEtsy({ variantIds: updates.map(u => u.id) }))
   revalidatePath('/admin/inventory')
   revalidateStorefront()
@@ -624,11 +396,10 @@ export async function createDiscountCode(data: {
   first_time_only?: boolean
 }) {
   await requireAdmin()
-  const supabase = await createAdminClient()
   const code = data.code.trim().toUpperCase()
 
   // Create Stripe Coupon (underlying discount definition, no usage limit here)
-  const stripeCoupon = await stripe.coupons.create(
+  const stripeCoupon = await getStripe().coupons.create(
     data.type === 'percentage'
       ? { percent_off: data.value, duration: 'once', name: code }
       : { amount_off: Math.round(data.value * 100), currency: 'usd', duration: 'once', name: code }
@@ -636,7 +407,7 @@ export async function createDiscountCode(data: {
 
   // Create a Stripe Promotion Code on top of the coupon; this is the customer-facing
   // code that Stripe tracks per-customer redemptions on.
-  const stripePromoCode = await stripe.promotionCodes.create({
+  const stripePromoCode = await getStripe().promotionCodes.create({
     promotion: { type: 'coupon', coupon: stripeCoupon.id },
     code,
     ...(data.usage_limit ? { max_redemptions: data.usage_limit } : {}),
@@ -644,23 +415,23 @@ export async function createDiscountCode(data: {
     ...(data.first_time_only ? { restrictions: { first_time_transaction: true } } : {}),
   })
 
-  const { error } = await supabase.from('discount_codes').insert({
-    code,
-    type: data.type,
-    value: data.value,
-    min_order_amount: data.min_order_amount ?? null,
-    usage_limit: data.usage_limit ?? null,
-    expires_at: data.expires_at ?? null,
-    first_time_only: data.first_time_only ?? false,
-    stripe_coupon_id: stripeCoupon.id,
-    stripe_promotion_code_id: stripePromoCode.id,
-  })
-
-  if (error) {
-    // Clean up Stripe objects if DB insert fails
-    await stripe.promotionCodes.update(stripePromoCode.id, { active: false }).catch(() => {})
-    await stripe.coupons.del(stripeCoupon.id).catch(() => {})
-    throw new Error(error.message)
+  try {
+    await addDiscountCode({
+      code,
+      type: data.type,
+      value: data.value,
+      min_order_amount: data.min_order_amount ?? null,
+      usage_limit: data.usage_limit ?? null,
+      expires_at: data.expires_at ?? null,
+      first_time_only: data.first_time_only ?? false,
+      stripe_coupon_id: stripeCoupon.id,
+      stripe_promotion_code_id: stripePromoCode.id,
+    })
+  } catch (err) {
+    // Clean up Stripe objects if saving fails
+    await getStripe().promotionCodes.update(stripePromoCode.id, { active: false }).catch(() => {})
+    await getStripe().coupons.del(stripeCoupon.id).catch(() => {})
+    throw err
   }
 
   revalidatePath('/admin/discounts')
@@ -668,34 +439,23 @@ export async function createDiscountCode(data: {
 
 export async function toggleDiscountActive(id: string, active: boolean) {
   await requireAdmin()
-  const supabase = await createAdminClient()
-  const { error } = await supabase
-    .from('discount_codes')
-    .update({ active })
-    .eq('id', id)
-  if (error) throw new Error(error.message)
+  await updateRows('discount_codes', { active }, 'id = ?', [id])
   revalidatePath('/admin/discounts')
 }
 
 export async function deleteDiscountCode(id: string) {
   await requireAdmin()
-  const supabase = await createAdminClient()
-  const { data } = await supabase
-    .from('discount_codes')
-    .select('stripe_coupon_id, stripe_promotion_code_id')
-    .eq('id', id)
-    .single()
+  const data = await getDiscountCode(id)
 
   // Delete from Stripe: deactivate the promo code first, then delete the coupon
   if (data?.stripe_promotion_code_id) {
-    await stripe.promotionCodes.update(data.stripe_promotion_code_id, { active: false }).catch(() => {})
+    await getStripe().promotionCodes.update(data.stripe_promotion_code_id, { active: false }).catch(() => {})
   }
   if (data?.stripe_coupon_id) {
-    await stripe.coupons.del(data.stripe_coupon_id).catch(() => {})
+    await getStripe().coupons.del(data.stripe_coupon_id).catch(() => {})
   }
 
-  const { error } = await supabase.from('discount_codes').delete().eq('id', id)
-  if (error) throw new Error(error.message)
+  await run(`DELETE FROM discount_codes WHERE id = ?`, [id])
   revalidatePath('/admin/discounts')
 }
 
@@ -713,28 +473,19 @@ export async function createDiscountRule(data: {
   percent_off?: number | null
 }) {
   await requireAdmin()
-  const supabase = await createAdminClient()
-  const { error } = await supabase.from('discount_rules').insert(data)
-  if (error) throw new Error(error.message)
+  await insertRow('discount_rules', { id: crypto.randomUUID(), ...data })
   revalidatePath('/admin/discounts')
 }
 
 export async function toggleDiscountRule(id: string, active: boolean) {
   await requireAdmin()
-  const supabase = await createAdminClient()
-  const { error } = await supabase
-    .from('discount_rules')
-    .update({ active })
-    .eq('id', id)
-  if (error) throw new Error(error.message)
+  await updateRows('discount_rules', { active }, 'id = ?', [id])
   revalidatePath('/admin/discounts')
 }
 
 export async function deleteDiscountRule(id: string) {
   await requireAdmin()
-  const supabase = await createAdminClient()
-  const { error } = await supabase.from('discount_rules').delete().eq('id', id)
-  if (error) throw new Error(error.message)
+  await run(`DELETE FROM discount_rules WHERE id = ?`, [id])
   revalidatePath('/admin/discounts')
 }
 
@@ -750,81 +501,44 @@ export async function upsertCollection(data: {
   description?: string | null
 }) {
   await requireAdmin()
-  const supabase = await createAdminClient()
-  if (data.id) {
-    const { id, ...fields } = data
-    const { data: row, error } = await supabase
-      .from('collections')
-      .update(fields)
-      .eq('id', id)
-      .select()
-      .single()
-    if (error) throw new Error(error.message)
-    revalidatePath('/admin/collections')
-    revalidateStorefront()
-    return row
-  } else {
-    const { id: _id, ...fields } = data
-    const { data: row, error } = await supabase
-      .from('collections')
-      .insert(fields)
-      .select()
-      .single()
-    if (error) throw new Error(error.message)
-    revalidatePath('/admin/collections')
-    revalidateStorefront()
-    return row
-  }
+  const { id = crypto.randomUUID(), ...fields } = data
+  if (data.id) await updateRows('collections', fields, 'id = ?', [id])
+  else await insertRow('collections', { id, ...fields })
+  revalidatePath('/admin/collections')
+  revalidateStorefront()
+  return (await listCollections({ includeHidden: true })).find(c => c.id === id)!
 }
 
 export async function deleteCollection(id: string) {
   await requireAdmin()
-  const supabase = await createAdminClient()
-  const { error } = await supabase.from('collections').delete().eq('id', id)
-  if (error) throw new Error(error.message)
+  await run(`DELETE FROM collections WHERE id = ?`, [id])
   revalidatePath('/admin/collections')
   revalidateStorefront()
 }
 
+/** Only what the collection editor shows. */
+const forPicker = ({ id, title, handle, tags, product_images }: AdminProduct) => ({
+  id, title, handle, tags,
+  product_images: product_images.map(({ id, url, position }) => ({ id, url, position })),
+})
+
 export async function searchProductsWithImages(query: string) {
   await requireAdmin()
-  const supabase = await createAdminClient()
-  let q = supabase
-    .from('products')
-    .select('id, title, handle, tags, product_images!product_images_product_id_fkey(id, url, position)')
-    .order('title')
-    .limit(24)
-  if (query.trim()) q = q.ilike('title', `%${query}%`)
-  const { data } = await q
-  return (data ?? []).map(p => ({
-    ...p,
-    product_images: [...(p.product_images as { id: string; url: string; position: number }[] ?? [])].sort((a, b) => a.position - b.position),
-  }))
+  const found = await products.listAdminProducts(`p.title LIKE ? ESCAPE '\\'`, [contains(query)], 'p.title COLLATE NOCASE LIMIT 24')
+  return found.map(forPicker)
 }
 
 export async function getProductsInCollection(tags: string[]) {
   await requireAdmin()
-  if (!tags.length) return []
-  const supabase = await createAdminClient()
-  const { data } = await supabase
-    .from('products')
-    .select('id, title, handle, tags, product_images!product_images_product_id_fkey(id, url, position)')
-    .overlaps('tags', tags)
-    .order('title')
-  return (data ?? []).map(p => ({
-    ...p,
-    product_images: [...(p.product_images as { id: string; url: string; position: number }[] ?? [])].sort((a, b) => a.position - b.position),
-  }))
+  const found = await products.listAdminProducts(
+    'EXISTS (SELECT 1 FROM json_each(p.tags) t WHERE t.value IN (SELECT value FROM json_each(?)))', [JSON.stringify(tags)]
+  )
+  return found.map(forPicker)
 }
 
 export async function updateCollectionSortOrders(items: { id: string; sort_order: number }[]) {
   await requireAdmin()
-  const supabase = await createAdminClient()
-  await Promise.all(
-    items.map(({ id, sort_order }) =>
-      supabase.from('collections').update({ sort_order }).eq('id', id)
-    )
-  )
+  await batch(items.map(({ id, sort_order }) => updateStatement('collections', { sort_order }, 'id = ?', [id])))
   revalidatePath('/admin/collections')
   revalidateStorefront()
 }

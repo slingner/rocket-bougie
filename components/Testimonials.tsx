@@ -1,5 +1,5 @@
-import { createAdminClient } from '@/lib/supabase/server'
-import TestimonialsGrid, { type Review } from './TestimonialsGrid'
+import { listTestimonials } from '@/lib/db/products'
+import TestimonialsGrid from './TestimonialsGrid'
 
 // Small speech bubbles on the plain page background, with the same heading size as the
 // other homepage sections.
@@ -45,19 +45,7 @@ const CSS = `
 `
 
 export default async function Testimonials() {
-  const supabase = createAdminClient()
-
-  const { data, error } = await supabase
-    .from('reviews')
-    .select('id, customer_name, rating, body')
-    .eq('status', 'approved')
-    .not('body', 'is', null)
-    .neq('body', '')
-    .order('created_at', { ascending: false })
-
-  if (error) throw new Error(error.message)
-
-  const reviews = (data ?? []) as Review[]
+  const reviews = await listTestimonials()
   if (reviews.length === 0) return null
 
   return (

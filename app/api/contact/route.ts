@@ -1,4 +1,4 @@
-import { resend } from '@/lib/resend'
+import { sendEmail } from '@/lib/resend'
 
 // Real people take at least a few seconds to fill out the form
 const MIN_FILL_TIME_MS = 3000
@@ -44,7 +44,7 @@ export async function POST(req: Request) {
   }
 
   try {
-    await resend.emails.send({
+    await sendEmail({
       from: 'Rocket Boogie Co. <hello@rocketboogie.com>',
       to: 'hello@rocketboogie.com',
       replyTo: email,

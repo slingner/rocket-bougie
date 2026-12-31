@@ -1,20 +1,16 @@
 import Stripe from 'stripe'
+import { SITE_URL } from '@/lib/site'
 import { after } from 'next/server'
-import { stripe, getShippingDetails } from '@/lib/stripe'
-import { createAdminClient } from '@/lib/supabase/server'
-import { resend, FROM_EMAIL } from '@/lib/resend'
-import { revalidateStorefrontFromRoute } from '@/lib/revalidate'
+import { getStripe, getShippingDetails } from '@/lib/stripe'
+import { countDiscountUse } from '@/lib/db/discounts'
+import { createOrder, getCartVariants } from '@/lib/db/orders'
+import { FROM_EMAIL, sendEmail } from '@/lib/resend'
+import { revalidateStorefront } from '@/lib/revalidate'
 import { sendStockToEtsy } from '@/lib/etsy-stock'
 import { sendPinterestCheckout } from '@/lib/pinterest-capi'
 import { orderConfirmationHtml, orderConfirmationSubject } from '@/emails/order-confirmation'
 import { abandonedCartHtml, abandonedCartSubject } from '@/emails/abandoned-cart'
 import { newOrderAdminHtml, newOrderAdminSubject } from '@/emails/new-order-admin'
-
-function siteUrl(): string {
-  if (process.env.NEXT_PUBLIC_SITE_URL) return process.env.NEXT_PUBLIC_SITE_URL
-  if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`
-  return 'https://rocketboogie.com'
-}
 
 export async function POST(req: Request) {
   const body = await req.text()
@@ -26,7 +22,7 @@ export async function POST(req: Request) {
 
   let event: Stripe.Event
   try {
-    event = stripe.webhooks.constructEvent(
+    event = getStripe().webhooks.constructEvent(
       body,
       sig,
       process.env.STRIPE_WEBHOOK_SECRET!
@@ -73,31 +69,12 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
   const cart: { v: string; q: number }[] = JSON.parse(rawCart)
   const variantIds = cart.map((i) => i.v)
 
-  const supabase = await createAdminClient()
-
-  // Stripe can deliver the same event more than once, and retries after we return a 500.
-  // If this session already has a complete order, there's nothing left to do. If an earlier
-  // attempt created the order but failed before adding its items, reuse that order.
-  const { data: existingOrder } = await supabase
-    .from('orders')
-    .select('id, order_number, order_items(id)')
-    .eq('stripe_checkout_session_id', session.id)
-    .maybeSingle()
-
-  if (existingOrder && existingOrder.order_items.length > 0) return
-
-  // Look up variant + product details
-  const { data: variants, error: variantError } = await supabase
-    .from('product_variants')
-    .select('id, price, option1_name, option1_value, option2_value, products(id, title, handle, product_images!product_images_product_id_fkey(url, position))')
-    .in('id', variantIds)
-
-  if (variantError || !variants) throw new Error(`Failed to fetch variants: ${variantError?.message}`)
+  const variants = await getCartVariants(variantIds)
 
   // Calculate subtotal from DB prices (Stripe total is the source of truth for what was charged)
   const subtotal = cart.reduce((sum, item) => {
     const v = variants.find((v) => v.id === item.v)
-    return sum + Number(v?.price ?? 0) * item.q
+    return sum + (v?.price ?? 0) * item.q
   }, 0)
 
   const charged = session.amount_total ? session.amount_total / 100 : subtotal
@@ -108,91 +85,57 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
   const addr = shipping?.address
   const shippingName = shipping?.name ?? session.customer_details?.name ?? null
 
-  // Create the order (unless a previous attempt already did)
-  const { data: order, error: orderError } = existingOrder
-    ? { data: existingOrder, error: null }
-    : await supabase
-        .from('orders')
-        .insert({
-          email: session.customer_details?.email ?? '',
-          status: 'paid',
-          stripe_payment_intent_id: session.payment_intent as string | null,
-          stripe_checkout_session_id: session.id,
-          subtotal,
-          shipping_total: shippingTotal,
-          tax_total: taxTotal,
-          total: charged,
-          shipping_name: shippingName,
-          shipping_address1: addr?.line1 ?? null,
-          shipping_address2: addr?.line2 ?? null,
-          shipping_city: addr?.city ?? null,
-          shipping_state: addr?.state ?? null,
-          shipping_zip: addr?.postal_code ?? null,
-          shipping_country: addr?.country ?? 'US',
-        })
-        .select('id, order_number')
-        .single()
-
-  if (orderError || !order) throw new Error(`Failed to create order: ${orderError?.message}`)
-
-  // Create order items
   const orderItems = cart.map((item) => {
     const variant = variants.find((v) => v.id === item.v)
-    const product = variant?.products as unknown as
-      | { id: string; title: string; handle: string; product_images: { url: string; position: number }[] }
-      | null
-
-    const isDefaultTitle =
-      variant?.option1_name === 'Title' || variant?.option1_name === null
-
-    const images = product?.product_images ?? []
-    const imageUrl = images.sort((a, b) => a.position - b.position)[0]?.url ?? null
+    const isDefaultTitle = variant?.option1_name === 'Title' || variant?.option1_name === null
 
     return {
-      order_id: order.id,
-      product_id: product?.id ?? null,
-      variant_id: item.v,
-      title: product?.title ?? 'Unknown Product',
+      // Empty if it was deleted while the shopper was paying
+      product_id: variant?.product.id ?? null,
+      variant_id: variant?.id ?? null,
+      title: variant?.product.title ?? 'Unknown Product',
       variant_title: isDefaultTitle ? null : optionLabel(variant),
       quantity: item.q,
-      unit_price: Number(variant?.price ?? 0),
-      total_price: Number(variant?.price ?? 0) * item.q,
-      image_url: imageUrl,
+      unit_price: variant?.price ?? 0,
+      total_price: (variant?.price ?? 0) * item.q,
+      image_url: variant?.product.imageUrl ?? null,
     }
   })
 
-  // The database lowers the stock count as these are saved (take_stock in the migrations)
-  const { error: itemsError } = await supabase.from('order_items').insert(orderItems)
-  if (itemsError) throw new Error(`Failed to create order items: ${itemsError.message}`)
+  const order = await createOrder({
+    email: session.customer_details?.email?.toLowerCase() ?? '',
+    status: 'paid',
+    stripe_payment_intent_id: session.payment_intent as string | null,
+    stripe_checkout_session_id: session.id,
+    subtotal,
+    shipping_total: shippingTotal,
+    tax_total: taxTotal,
+    total: charged,
+    shipping_name: shippingName,
+    shipping_address1: addr?.line1 ?? null,
+    shipping_address2: addr?.line2 ?? null,
+    shipping_city: addr?.city ?? null,
+    shipping_state: addr?.state ?? null,
+    shipping_zip: addr?.postal_code ?? null,
+    shipping_country: addr?.country ?? 'US',
+  }, orderItems)
+
+  // Stripe can send the same checkout more than once
+  if (!order) return
   after(() => sendStockToEtsy({ variantIds }))
 
   // Refresh the cached shop pages only when something just sold out, since they don't show counts
-  const { data: soldOut } = await supabase
-    .from('product_variants')
-    .select('id, inventory_quantity')
-    .in('id', variantIds)
-    .eq('inventory_policy', 'deny')
-    .lte('inventory_quantity', 0)
-  if (soldOut?.length) revalidateStorefrontFromRoute()
+  const soldOut = (await getCartVariants(variantIds)).filter(v => v.inventory_policy === 'deny' && v.inventory_quantity <= 0)
+  if (soldOut.length) revalidateStorefront()
 
   // Two people can pay for the last one at the same moment. The new order email points it out.
-  const oversoldIds = new Set((soldOut ?? []).filter((v) => v.inventory_quantity < 0).map((v) => v.id))
+  const oversoldIds = new Set(soldOut.filter((v) => v.inventory_quantity < 0).map((v) => v.id))
 
   // Increment discount code usage count if one was applied
   const discountCodeId = session.metadata?.discount_code_id
   if (discountCodeId) {
     try {
-      const { data: codeRow } = await supabase
-        .from('discount_codes')
-        .select('usage_count')
-        .eq('id', discountCodeId)
-        .single()
-      if (codeRow) {
-        await supabase
-          .from('discount_codes')
-          .update({ usage_count: codeRow.usage_count + 1 })
-          .eq('id', discountCodeId)
-      }
+      await countDiscountUse(discountCodeId)
     } catch (err) {
       console.error('Failed to increment discount usage:', err)
     }
@@ -209,7 +152,7 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
         value: charged,
         currency: (session.currency ?? 'usd').toUpperCase(),
         items: orderItems.map((i) => ({
-          id: i.variant_id,
+          id: i.variant_id ?? '',
           title: i.title,
           price: i.unit_price,
           quantity: i.quantity,
@@ -223,7 +166,7 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
   // Send confirmation email (non-critical, don't throw if it fails)
   if (customerEmail) {
     try {
-      await resend.emails.send({
+      await sendEmail({
         from: FROM_EMAIL,
         to: customerEmail,
         subject: orderConfirmationSubject(order.order_number),
@@ -258,7 +201,7 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
 
   // Let the shop owner know a new order came in (non-critical, don't throw if it fails)
   try {
-    await resend.emails.send({
+    await sendEmail({
       from: FROM_EMAIL,
       to: process.env.ADMIN_EMAIL!,
       subject: newOrderAdminSubject(order.order_number, charged),
@@ -271,7 +214,7 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
           variant_title: i.variant_title,
           quantity: i.quantity,
           total_price: i.total_price,
-          oversold: oversoldIds.has(i.variant_id),
+          oversold: !!i.variant_id && oversoldIds.has(i.variant_id),
         })),
         shippingTotal,
         total: charged,
@@ -281,7 +224,7 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
         shippingCity: addr?.city ?? null,
         shippingState: addr?.state ?? null,
         shippingZip: addr?.postal_code ?? null,
-        adminUrl: `${siteUrl()}/admin/orders/${order.id}`,
+        adminUrl: `${SITE_URL}/admin/orders/${order.id}`,
       }),
     })
   } catch (emailErr) {
@@ -306,13 +249,7 @@ async function handleCheckoutExpired(session: Stripe.Checkout.Session) {
   const cart: { v: string; q: number }[] = JSON.parse(rawCart)
   if (cart.length === 0) return
 
-  const supabase = await createAdminClient()
-  const { data: variants } = await supabase
-    .from('product_variants')
-    .select('id, price, option1_name, option1_value, option2_value, inventory_quantity, inventory_policy, products(title, product_images!product_images_product_id_fkey(url, position))')
-    .in('id', cart.map((i) => i.v))
-
-  if (!variants) return
+  const variants = await getCartVariants(cart.map((i) => i.v))
 
   // The email's link goes straight to payment, so don't send it once there isn't enough left
   if (cart.some((i) => {
@@ -322,24 +259,21 @@ async function handleCheckoutExpired(session: Stripe.Checkout.Session) {
 
   const items = cart.map((item) => {
     const variant = variants.find((v) => v.id === item.v)
-    const product = variant?.products as unknown as { title: string; product_images: { url: string; position: number }[] } | null
-    const images = product?.product_images ?? []
-    const imageUrl = images.sort((a, b) => a.position - b.position)[0]?.url ?? null
     const isDefaultTitle = variant?.option1_name === 'Title' || variant?.option1_name === null
 
     return {
-      title: product?.title ?? 'Unknown Product',
+      title: variant?.product.title ?? 'Unknown Product',
       variant_title: isDefaultTitle ? null : optionLabel(variant),
       quantity: item.q,
-      unit_price: Number(variant?.price ?? 0),
-      image_url: imageUrl,
+      unit_price: variant?.price ?? 0,
+      image_url: variant?.product.imageUrl ?? null,
     }
   })
 
   const customerName = session.customer_details?.name ?? null
   const discountCode = process.env.ABANDONED_CART_DISCOUNT_CODE ?? null
 
-  await resend.emails.send({
+  await sendEmail({
     from: FROM_EMAIL,
     to: customerEmail,
     subject: abandonedCartSubject(customerName),

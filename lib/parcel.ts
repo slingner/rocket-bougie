@@ -20,18 +20,17 @@ export function isEnvelopeType(parcelType: string): boolean {
 
 type ProfileLike = {
   name: string
-  pounds: number | string | null
-  length_in: number | string | null
-  width_in: number | string | null
-  height_in: number | string | null
+  pounds: number | null
+  length_in: number | null
+  width_in: number | null
+  height_in: number | null
   parcel_type: string | null
 }
 
 type ItemLike = {
   title: string
   quantity: number
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  product_variants?: any
+  profile: ProfileLike | null
 }
 
 export type ParcelItem = { title: string; quantity: number; profileName: string | null; pounds: number }
@@ -62,7 +61,7 @@ export function defaultParcelForItems(items: ItemLike[]): DefaultParcel {
   const breakdown: ParcelItem[] = []
 
   for (const item of items) {
-    const profile: ProfileLike | null = item.product_variants?.shipping_profiles ?? null
+    const { profile } = item
     if (profile && Number(profile.pounds) > 0) {
       const lbs = Number(profile.pounds)
       weightLb += lbs * item.quantity

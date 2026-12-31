@@ -1,19 +1,11 @@
-import { createClient } from '@/lib/supabase/server'
-import { createAdminClient } from '@/lib/supabase/server'
+import { isAdmin } from '@/lib/admin-auth'
+import { getOrder } from '@/lib/db/orders'
 import { getRates } from '@/lib/shippo'
 import { getPBRates } from '@/lib/pitney-bowes'
 import { parseParcel } from '@/lib/parcel'
 
-async function requireAdmin() {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user || user.email !== process.env.ADMIN_EMAIL) return null
-  return createAdminClient()
-}
-
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const adminClient = await requireAdmin()
-  if (!adminClient) return Response.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!await isAdmin()) return Response.json({ error: 'Unauthorized' }, { status: 401 })
 
   const { id } = await params
   const body = await req.json().catch(() => ({}))
@@ -21,14 +13,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const parcel = parseParcel(body.parcel)
   if (!parcel) return Response.json({ error: 'Enter a weight and all three dimensions' }, { status: 400 })
 
-  const supabase = await adminClient
-
-  const { data: order } = await supabase
-    .from('orders')
-    .select('shipping_name, shipping_address1, shipping_address2, shipping_city, shipping_state, shipping_zip, shipping_country')
-    .eq('id', id)
-    .single()
-
+  const order = await getOrder(id)
   if (!order) return Response.json({ error: 'Order not found' }, { status: 404 })
   if (!order.shipping_address1) return Response.json({ error: 'Order has no shipping address' }, { status: 400 })
 

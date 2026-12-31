@@ -1,6 +1,8 @@
+import { SITE_URL } from '@/lib/site'
+import { cache } from 'react'
 import { notFound, permanentRedirect } from 'next/navigation'
 import Link from 'next/link'
-import { createPublicClient } from '@/lib/supabase/server'
+import { getHandle, getProductByHandle, listRelatedProducts, listReviewsForProduct } from '@/lib/db/products'
 import Nav from '@/components/Nav'
 import ProductGallery from '@/components/ProductGallery'
 import VariantSelector from '@/components/VariantSelector'
@@ -8,7 +10,7 @@ import { VariantImageProvider } from '@/components/VariantImageContext'
 import StarRating from '@/components/StarRating'
 import ProductCard from '@/components/ProductCard'
 import { emailImage } from '@/lib/image-url'
-import { lowestPrice, toCardVariants, type RawVariant } from '@/lib/cardVariants'
+import { toCard } from '@/lib/cardVariants'
 import { isInStock } from '@/lib/stock'
 import { OLD_PRODUCT_ADDRESSES } from '@/lib/old-product-addresses'
 
@@ -16,29 +18,15 @@ interface ProductPageProps {
   params: Promise<{ handle: string }>
 }
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://rocketboogie.com'
 
-// Serve a cached copy of each product page. Admin changes refresh it right away; the hourly
-// rebuild only catches edits made directly in the database.
-export const revalidate = 3600
+export const dynamic = 'force-dynamic'
 
-// Returning no paths means pages aren't built at deploy time; each one is built
-// on its first visit and then cached
-export async function generateStaticParams() {
-  return []
-}
+// The page and its metadata both need the product, so it's only read once
+const getProduct = cache(getProductByHandle)
 
 export async function generateMetadata({ params }: ProductPageProps) {
   const { handle } = await params
-  const supabase = createPublicClient()
-
-  const { data } = await supabase
-    .from('products')
-    .select('title, seo_title, seo_description, description, product_images!product_images_product_id_fkey(url, alt_text, position)')
-    .eq('handle', handle)
-    .eq('hidden', false)
-    .single()
-
+  const data = await getProduct(handle)
   if (!data) return {}
 
   const plainDescription = data.description
@@ -47,10 +35,9 @@ export async function generateMetadata({ params }: ProductPageProps) {
 
   const title = data.seo_title || `${data.title} | Rocket Boogie Co.`
   const description = data.seo_description || plainDescription
-  const canonicalUrl = `${siteUrl}/products/${handle}`
+  const canonicalUrl = `${SITE_URL}/products/${handle}`
 
-  const images = [...(data.product_images ?? [])].sort((a, b) => a.position - b.position)
-  const firstImage = images[0]
+  const firstImage = data.product_images[0]
 
   const ogImageUrl = firstImage ? emailImage(firstImage.url, 1440) : null
 
@@ -90,113 +77,27 @@ const SHOP_PAGE_BY_TYPE: Record<string, { slug: string; label: string }> = {
 
 export default async function ProductPage({ params }: ProductPageProps) {
   const { handle } = await params
-  const supabase = createPublicClient()
-
-  const { data: product, error } = await supabase
-    .from('products')
-    .select(`
-      id,
-      handle,
-      title,
-      description,
-      product_type,
-      tags,
-      video_url,
-      product_variants (
-        id,
-        option1_name,
-        option1_value,
-        option2_name,
-        option2_value,
-        price,
-        compare_at_price,
-        inventory_quantity,
-        inventory_policy,
-        image_id
-      ),
-      product_images!product_images_product_id_fkey (
-        id,
-        url,
-        alt_text,
-        position
-      )
-    `)
-    .eq('handle', handle)
-    .eq('hidden', false)
-    .single()
-
-  // PGRST116 means no such product. Anything else is a database problem: throwing keeps the
-  // last good copy of the page up instead of caching a 404.
-  if (error && error.code !== 'PGRST116') throw new Error(error.message)
+  const product = await getProduct(handle)
   if (!product) {
     const movedId = OLD_PRODUCT_ADDRESSES[handle]
     if (!movedId) notFound()
-    const { data: moved, error: movedError } = await supabase
-      .from('products')
-      .select('handle')
-      .eq('id', movedId)
-      .eq('hidden', false)
-      .maybeSingle()
-    if (movedError) throw new Error(movedError.message)
-    if (!moved) notFound()
-    permanentRedirect(`/products/${moved.handle}`)
+    const movedTo = await getHandle(movedId)
+    if (!movedTo) notFound()
+    permanentRedirect(`/products/${movedTo}`)
   }
 
-  // Related products: same product_type first, fill with tag overlap
-  const { data: sameType } = await supabase
-    .from('products')
-    .select('id, handle, title, tags, thumbnail_image_id, product_variants(id, price, option1_name, option1_value, option2_value, inventory_quantity, inventory_policy), product_images!product_images_product_id_fkey(id, url, alt_text, position)')
-    .eq('hidden', false)
-    .eq('product_type', product.product_type ?? '')
-    .neq('id', product.id)
-    .limit(4)
-
-  const relatedById = new Map<string, typeof sameType extends (infer T)[] | null ? T : never>()
-  for (const p of sameType ?? []) relatedById.set(p.id, p)
-
-  if (relatedById.size < 4 && (product.tags ?? []).length > 0) {
-    const { data: byTag } = await supabase
-      .from('products')
-      .select('id, handle, title, tags, thumbnail_image_id, product_variants(id, price, option1_name, option1_value, option2_value, inventory_quantity, inventory_policy), product_images!product_images_product_id_fkey(id, url, alt_text, position)')
-      .eq('hidden', false)
-      .neq('id', product.id)
-      .overlaps('tags', product.tags ?? [])
-      .limit(8)
-    for (const p of byTag ?? []) {
-      if (relatedById.size >= 4) break
-      if (!relatedById.has(p.id)) relatedById.set(p.id, p)
-    }
-  }
-
-  const related = Array.from(relatedById.values()).slice(0, 4)
-
-  const { data: reviews } = await supabase
-    .from('reviews')
-    .select('rating, body, customer_name, created_at')
-    .eq('product_id', product.id)
-    .eq('status', 'approved')
-    .order('created_at', { ascending: false })
-
-  const approvedReviews = reviews ?? []
+  const [related, approvedReviews] = await Promise.all([
+    listRelatedProducts(product),
+    listReviewsForProduct(product.id),
+  ])
   const reviewCount = approvedReviews.length
   const avgRating = reviewCount > 0
     ? approvedReviews.reduce((sum, r) => sum + (r.rating ?? 0), 0) / reviewCount
     : 0
 
-  const images = [...(product.product_images ?? [])].sort(
-    (a, b) => a.position - b.position
-  )
-
-  const relatedFirstImages = related.map(p => {
-    const imgs = [...(p.product_images ?? [])].sort((a, b) => a.position - b.position)
-    const thumb = p.thumbnail_image_id
-      ? (imgs.find(img => img.id === p.thumbnail_image_id) ?? imgs[0])
-      : imgs[0]
-    return thumb?.url ?? null
-  })
-
+  const images = product.product_images
   const imageById = new Map(images.map(img => [img.id, img.url]))
-  const variants = (product.product_variants ?? []).map(v => ({
+  const variants = product.product_variants.map(v => ({
     ...v,
     variantImageUrl: v.image_id ? (imageById.get(v.image_id) ?? null) : null,
   }))
@@ -208,7 +109,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
     variants.length > 1 ||
     (variants.length === 1 && variants[0].option1_name !== 'Title')
 
-  const prices = variants.map(v => Number(v.price))
+  const prices = variants.map(v => v.price)
   const minPrice = Math.min(...prices)
   const maxPrice = Math.max(...prices)
   const anyInStock = variants.some(isInStock)
@@ -226,14 +127,14 @@ export default async function ProductPage({ params }: ProductPageProps) {
     ...(plainDescription && { description: plainDescription }),
     image: images.map(img => img.url),
     brand: { '@type': 'Brand', name: 'Rocket Boogie Co.' },
-    url: `${siteUrl}/products/${product.handle}`,
+    url: `${SITE_URL}/products/${product.handle}`,
     offers: prices.length === 1 || minPrice === maxPrice
       ? {
           '@type': 'Offer',
           price: minPrice.toFixed(2),
           priceCurrency: 'USD',
           availability,
-          url: `${siteUrl}/products/${product.handle}`,
+          url: `${SITE_URL}/products/${product.handle}`,
         }
       : {
           '@type': 'AggregateOffer',
@@ -449,26 +350,14 @@ export default async function ProductPage({ params }: ProductPageProps) {
               gridTemplateColumns: `repeat(${related.length}, minmax(0, 1fr))`,
               gap: 'clamp(1rem, 2.5vw, 2rem)',
             }}>
-              {related.map((p, i) => {
-                const imgs = [...(p.product_images ?? [])].sort((a, b) => a.position - b.position)
-                const relVariants = (p.product_variants ?? []) as RawVariant[]
-                const relPrice = lowestPrice(relVariants)
-                return (
-                  <ProductCard
-                    key={p.id}
-                    handle={p.handle}
-                    title={p.title}
-                    price={relPrice}
-                    imageUrl={relatedFirstImages[i] ?? null}
-                    imageAlt={imgs[0]?.alt_text ?? null}
-                    productId={p.id}
-                    variants={toCardVariants(relVariants)}
-                    tags={p.tags ?? []}
-                    // All related cards share one row at every screen width (see CARD_SIZES)
-                    sizes={`(max-width: 1400px) ${Math.round(117 / related.length)}vw, ${Math.round(1707 / related.length)}px`}
-                  />
-                )
-              })}
+              {related.map(p => (
+                <ProductCard
+                  key={p.id}
+                  {...toCard(p)}
+                  // All related cards share one row at every screen width (see CARD_SIZES)
+                  sizes={`(max-width: 1400px) ${Math.round(117 / related.length)}vw, ${Math.round(1707 / related.length)}px`}
+                />
+              ))}
             </div>
           </div>
         </section>

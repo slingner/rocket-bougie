@@ -1,15 +1,10 @@
-import { createAdminClient } from '@/lib/supabase/server'
+import { listCampaigns, listSubscribers } from '@/lib/db/newsletter'
 import NewsletterManager from './NewsletterManager'
 
 export const metadata = { title: 'Newsletter | Admin' }
 
 export default async function NewsletterPage() {
-  const supabase = createAdminClient()
-
-  const [{ data: subscribers }, { data: campaigns }] = await Promise.all([
-    supabase.from('newsletter_subscribers').select('*').order('subscribed_at', { ascending: false }),
-    supabase.from('newsletter_campaigns').select('*').order('created_at', { ascending: false }),
-  ])
+  const [subscribers, campaigns] = await Promise.all([listSubscribers(), listCampaigns()])
 
   return (
     <div>
@@ -28,8 +23,8 @@ export default async function NewsletterPage() {
       </div>
 
       <NewsletterManager
-        subscribers={subscribers ?? []}
-        campaigns={campaigns ?? []}
+        subscribers={subscribers}
+        campaigns={campaigns}
       />
     </div>
   )
