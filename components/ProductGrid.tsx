@@ -31,13 +31,11 @@ export default function ProductGrid({
   totalCount,
   filterParams,
   columns = 'four',
-  children,
 }: {
   initialProducts: Product[]
   totalCount: number
   filterParams: FilterParams
   columns?: 'three' | 'four'
-  children?: React.ReactNode
 }) {
   const [products, setProducts]   = useState(initialProducts)
   const [loading, setLoading]     = useState(false)
@@ -99,7 +97,6 @@ export default function ProductGrid({
       )}
 
       {/* Children render when all products are loaded (e.g. promo cards) */}
-      {!hasMore && children}
     </>
   )
 }

@@ -4,8 +4,6 @@ import Nav from '@/components/Nav'
 import ProductGrid from '@/components/ProductGrid'
 import ProductCard from '@/components/ProductCard'
 import DealBanner from '@/components/DealBanner'
-import StickerClubPromo from '@/components/StickerClubPromo'
-import { STICKER_CLUB_ENABLED } from '@/lib/features'
 import ShopControls from '@/components/ShopControls'
 import { getActiveDiscountRules } from '@/lib/discount-actions'
 import { advertisedDealsActive } from '@/lib/discounts'
@@ -243,13 +241,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
                 sort: activeSort,
               }}
               columns={showCardSidebar ? 'three' : 'four'}
-            >
-              {STICKER_CLUB_ENABLED && activeType === 'stickers' && (
-                <div style={{ marginTop: '3rem' }}>
-                  <StickerClubPromo />
-                </div>
-              )}
-            </ProductGrid>
+            />
           )}
         </div>
       </main>

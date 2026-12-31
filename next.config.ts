@@ -6,6 +6,9 @@ const nextConfig: NextConfig = {
     '/wholesale/catalog.pdf': ['./assets/fonts/*.woff', './public/logo.png'],
   },
 
+  // Old links to the Sticker Club page
+  redirects: async () => [{ source: '/sticker-club', destination: '/shop?type=stickers', permanent: false }],
+
   images: {
     // The sizes are already saved in Cloudflare storage, so nothing is resized when people visit
     loader: 'custom',

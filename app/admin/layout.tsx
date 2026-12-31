@@ -105,8 +105,6 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           <NavLink href="/admin/tags">Tags</NavLink>
           <NavLink href="/admin/newsletter">Newsletter</NavLink>
           <NavLink href="/admin/reviews">Reviews</NavLink>
-          <NavLink href="/admin/sticker-club">Sticker Club</NavLink>
-          <NavLink href="/admin/subscriptions">Subscribers</NavLink>
           <NavLink href="/admin/etsy">Etsy</NavLink>
           <NavLink href="/admin/faire">Faire</NavLink>
 

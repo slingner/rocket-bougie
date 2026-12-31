@@ -38,7 +38,6 @@ export async function POST(req: Request) {
 
   if (event.type === 'checkout.session.completed') {
     const session = event.data.object as Stripe.Checkout.Session
-    // Only handle one-time payment checkouts here; subscriptions are handled by customer.subscription.created
     if (session.mode === 'payment') {
       try {
         await handleCheckoutCompleted(session)
@@ -55,19 +54,6 @@ export async function POST(req: Request) {
       await handleCheckoutExpired(session)
     } catch (err) {
       console.error('Failed to handle checkout.session.expired:', err)
-    }
-  }
-
-  if (
-    event.type === 'customer.subscription.created' ||
-    event.type === 'customer.subscription.updated' ||
-    event.type === 'customer.subscription.deleted'
-  ) {
-    const subscription = event.data.object as Stripe.Subscription
-    try {
-      await handleSubscriptionEvent(subscription)
-    } catch (err) {
-      console.error(`Failed to handle ${event.type}:`, err)
     }
   }
 
@@ -301,39 +287,6 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
   } catch (emailErr) {
     console.error('Failed to send new order notification:', emailErr)
   }
-}
-
-async function handleSubscriptionEvent(subscription: Stripe.Subscription) {
-  const supabase = await createAdminClient()
-
-  // Fetch customer email from Stripe
-  const customer = await stripe.customers.retrieve(subscription.customer as string)
-  const email = 'deleted' in customer ? '' : (customer.email ?? '')
-  const name = 'deleted' in customer ? null : (customer.name ?? null)
-
-  const status = subscription.status // active, past_due, canceled, unpaid, etc.
-  // Newer Stripe API versions moved current_period_end from the subscription onto its items
-  const periodEnd =
-    subscription.items?.data?.[0]?.current_period_end ??
-    (subscription as unknown as { current_period_end?: number }).current_period_end
-  const currentPeriodEnd = periodEnd ? new Date(periodEnd * 1000).toISOString() : null
-  const cancelledAt = subscription.canceled_at
-    ? new Date(subscription.canceled_at * 1000).toISOString()
-    : null
-
-  const { error } = await supabase
-    .from('subscriptions')
-    .upsert({
-      stripe_customer_id: subscription.customer as string,
-      stripe_subscription_id: subscription.id,
-      email,
-      name,
-      status,
-      current_period_end: currentPeriodEnd,
-      cancelled_at: cancelledAt,
-    }, { onConflict: 'stripe_subscription_id' })
-
-  if (error) throw new Error(`Failed to upsert subscription: ${error.message}`)
 }
 
 async function handleCheckoutExpired(session: Stripe.Checkout.Session) {

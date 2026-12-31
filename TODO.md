@@ -118,7 +118,6 @@
 - [x] Re-enable Next.js image optimization on ProductCard
 - [x] Restore `sizes` on ProductCard (lost in the March quota workaround) so cards stop downloading oversized images, and serve the logo and rocket as pre-sized files that skip the optimizer
 - [x] Fix blurry photos in the header dropdown menus (they were sized for the panel width, not the taller size they are drawn at)
-- [ ] Sticker Club is hidden for now. To bring it back, set `STICKER_CLUB_ENABLED` to `true` in `lib/features.ts`
 - [ ] Check Vercel image cache reads about a week after the `sizes` fix deploys (vercel.com/dashboard/usage)
 
 ## Move to Cloudflare
@@ -136,7 +135,7 @@ Moving off Vercel and Supabase, the same way Color in Film did.
   - Take the Supabase address out of `lib/image-url.ts` (keep it working for old emails, see `middleware.ts`)
 - [ ] Move the database without the hidden products. Keep past orders, and clear the photo link on any item whose photo wasn't moved (order pages show a plain box when there is no link)
 - [ ] Remove the hidden products from `lib/old-product-addresses.ts`
-- [ ] Remove the Sticker Club pages and code. It can be rebuilt later if it comes back
+- [x] Remove the Sticker Club pages and code. It can be rebuilt later if it comes back
 - [ ] Move the website to Workers. Problems Color in Film ran into, to handle before going live:
   - Processing time is the tightest limit (30 million ms a month, shared by both sites). Serve shop and product pages from Cloudflare's cache (Workers Cache) so most visits don't run any code, and measure it on a test address first
   - `revalidatePath` made pages hang after admin saves there. `lib/revalidate.ts` uses it, and `revalidateTag` with `expire: 0`, which also hung in a test
