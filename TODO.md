@@ -137,6 +137,16 @@ Moving off Vercel and Supabase, the same way Color in Film did.
 - [ ] Move the database without the hidden products. Keep past orders, and clear the photo link on any item whose photo wasn't moved (order pages show a plain box when there is no link)
 - [ ] Remove the hidden products from `lib/old-product-addresses.ts`
 - [ ] Remove the Sticker Club pages and code. It can be rebuilt later if it comes back
+- [ ] Move the website to Workers. Problems Color in Film ran into, to handle before going live:
+  - Processing time is the tightest limit (30 million ms a month, shared by both sites). Serve shop and product pages from Cloudflare's cache (Workers Cache) so most visits don't run any code, and measure it on a test address first
+  - `revalidatePath` made pages hang after admin saves there. `lib/revalidate.ts` uses it, and `revalidateTag` with `expire: 0`, which also hung in a test
+  - Stripe calls hung until it used `Stripe.createFetchHttpClient()` (`lib/stripe.ts`)
+  - Resend returns errors instead of raising them, so check the result of every email sent
+  - `sharp` doesn't run on Workers (`lib/etsy.ts`, `lib/photo-match.ts`, `lib/wholesale-catalog.ts`), and files can't be read from disk (`app/wholesale/catalog.pdf/route.tsx`)
+  - Index the database for the shop's filters, since D1 counts every row it looks at
+  - Search and AI crawlers were most of the traffic. Keep them off filtered shop pages and private pages in `app/robots.ts`
+  - Cloudflare now suggests vinext over OpenNext, but it's in beta and ignores the photo loader in `next.config.ts`. OpenNext is what Color in Film runs on
+  - Move the four scheduled jobs in `vercel.json` to Cloudflare, and drop Vercel's analytics scripts
 
 ## Post-Launch Performance & Security
 - [x] Submit sitemap in Google Search Console (`https://www.rocketboogie.com/sitemap.xml`)
