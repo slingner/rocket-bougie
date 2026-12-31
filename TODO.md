@@ -128,24 +128,23 @@ Moving off Vercel and Supabase, the same way Color in Film did.
 - [x] Make the smaller photo sizes (320, 640, 960, 1440 and 2000 wide, plus JPEGs for emails) and change the site to use them
 - [x] Set up `uploads.rocketboogie.com`, which saves photos and videos added in the admin and makes their smaller sizes (`workers/photo-uploads`)
 - [x] Give the Food & Friends collection the Dim Sum Crew Print photo, since it used a hidden product's photo
-- [ ] Switch the live site to the Cloudflare photos:
-  - Set the same `PHOTO_UPLOAD_SECRET` on Vercel and on the `rocketboogie-photo-uploads` Worker (it has a test value now)
-  - Copy anything added in the admin since Dec 31, 2026, with its smaller sizes
-  - Merge, then change the Supabase photo and video addresses in the database to `photos.rocketboogie.com`
-  - Take the Supabase address out of `lib/image-url.ts` (keep it working for old emails, see `middleware.ts`)
-- [ ] Move the database without the hidden products. Keep past orders, and clear the photo link on any item whose photo wasn't moved (order pages show a plain box when there is no link)
-- [ ] Remove the hidden products from `lib/old-product-addresses.ts`
-- [x] Remove the Sticker Club pages and code. It can be rebuilt later if it comes back
-- [ ] Move the website to Workers. Problems Color in Film ran into, to handle before going live:
-  - Processing time is the tightest limit (30 million ms a month, shared by both sites). Serve shop and product pages from Cloudflare's cache (Workers Cache) so most visits don't run any code, and measure it on a test address first
-  - `revalidatePath` made pages hang after admin saves there. `lib/revalidate.ts` uses it, and `revalidateTag` with `expire: 0`, which also hung in a test
-  - Stripe calls hung until it used `Stripe.createFetchHttpClient()` (`lib/stripe.ts`)
-  - Resend returns errors instead of raising them, so check the result of every email sent
-  - `sharp` doesn't run on Workers (`lib/etsy.ts`, `lib/photo-match.ts`, `lib/wholesale-catalog.ts`), and files can't be read from disk (`app/wholesale/catalog.pdf/route.tsx`)
-  - Index the database for the shop's filters, since D1 counts every row it looks at
-  - Search and AI crawlers were most of the traffic. Keep them off filtered shop pages and private pages in `app/robots.ts`
-  - Cloudflare now suggests vinext over OpenNext, but it's in beta and ignores the photo loader in `next.config.ts`. OpenNext is what Color in Film runs on
-  - Move the four scheduled jobs in `vercel.json` to Cloudflare, and drop Vercel's analytics scripts
+- [x] Switch the live site to the Cloudflare photos
+- [x] Write the new code: D1 database, Google and emailed-link sign-in, Cloudflare Access for the admin, saved pages, daily jobs and the wholesale PDF. Every public page matched the live site when compared
+- [ ] Put it on a test address and try it there:
+  - Measure the processing time (30 million ms a month, shared by both sites) and check pages come from the cache
+  - Admin sign-in (Cloudflare Access) and Google sign-in
+  - A test order with Stripe's test keys, with its emails
+- [ ] Go live:
+  - Copy the database (`scripts/move-database.mjs`), this time with customers, orders, subscribers, codes and settings. Past orders keep their items, with no link or photo for hidden products
+  - Add the live secrets, `NEXT_PUBLIC_SITE_URL` and `NEXT_PUBLIC_GA_ID`
+  - Turn on the daily jobs in `wrangler.jsonc`
+  - Point rocketboogie.com and www at the Worker, and move the rocketboogieco.com redirect
+  - Check the Stripe and Etsy webhooks and Google's redirect address
+- [ ] After it's live:
+  - Take out what was only for the move: the `noindex` rule for the test address in `worker.ts`, `scripts/move-database.mjs`, the `move-database` function on Supabase, and the Supabase address in `lib/image-url.ts` (keep it working for old emails, see `worker.ts`)
+  - Delete or rewrite the scripts that read from Supabase, then remove its package
+  - Remove the hidden products from `lib/old-product-addresses.ts`
+  - Delete the Vercel DNS records, then close Vercel and Supabase
 
 ## Post-Launch Performance & Security
 - [x] Submit sitemap in Google Search Console (`https://www.rocketboogie.com/sitemap.xml`)

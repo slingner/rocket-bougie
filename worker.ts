@@ -34,9 +34,8 @@ function withCaching(request: Request, url: URL, response: Response): Response {
     && request.headers.has('rsc') === url.searchParams.has('_rsc')
 
   if (!shared) {
-    if (response.headers.has('cache-control')) return response
     const uncached = new Response(response.body, response)
-    uncached.headers.set('cache-control', 'private, no-store')
+    if (!uncached.headers.has('cache-control')) uncached.headers.set('cache-control', 'private, no-store')
     return uncached
   }
 
@@ -64,10 +63,15 @@ export default {
     // Emails sent before the photos moved to Cloudflare still ask for them here
     if (url.pathname === '/_next/image') {
       const photo = emailImage(url.searchParams.get('url') ?? '', 1440)
-      return photo.startsWith(`${PHOTOS_URL}/`) ? Response.redirect(photo, 308) : new Response(null, { status: 404 })
+      if (!photo.startsWith(`${PHOTOS_URL}/`)) return new Response(null, { status: 404 })
+      // Cloudflare refuses answers from this address that don't say they're images
+      return new Response(null, { status: 308, headers: { location: photo, 'content-type': 'image/jpeg' } })
     }
 
-    return withCaching(request, url, await handler.fetch(request, env, ctx))
+    const response = withCaching(request, url, await handler.fetch(request, env, ctx))
+    // Keep the test address out of Google. Take this out once rocketboogie.com points here
+    if (url.hostname.endsWith('.workers.dev')) response.headers.set('x-robots-tag', 'noindex')
+    return response
   },
 
   async scheduled(controller, env, ctx) {

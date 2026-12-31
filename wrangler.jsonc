@@ -8,8 +8,9 @@
   // Keeps a copy of the public pages, so most visits don't run any code. worker.ts says which
   "cache": { "enabled": true },
   "observability": { "enabled": true },
-  // The daily jobs (UTC). worker.ts says which is which
-  "triggers": { "crons": ["0 6 * * *", "0 9 * * *", "0 10 * * *", "0 16 * * *"] },
+  // The daily jobs (UTC). worker.ts says which is which. Off until the site goes live, so they
+  // don't run twice: "0 6 * * *", "0 9 * * *", "0 10 * * *", "0 16 * * *"
+  "triggers": { "crons": [] },
   // Converts photos for Etsy and Faire
   "images": { "binding": "IMAGES" },
   // One visitor can ask for 5 sign-in links a minute
@@ -17,7 +18,7 @@
     { "name": "SIGN_IN_LIMIT", "namespace_id": "4101", "simple": { "limit": 5, "period": 60 } }
   ],
   "d1_databases": [
-    { "binding": "DB", "database_name": "rocketboogie-db", "database_id": "00000000-0000-0000-0000-000000000000" }
+    { "binding": "DB", "database_name": "rocketboogie-db", "database_id": "e15f433d-456e-4086-83b8-77360d3ddf8b" }
   ],
   "services": [
     // The site calls itself for some requests. The name must match "name" above
