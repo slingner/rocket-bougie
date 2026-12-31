@@ -128,10 +128,10 @@ Moving off Vercel and Supabase, the same way Color in Film did.
 - [x] Copy photos and videos to Cloudflare storage (`rocketboogie-media`). Only what visible products use, not hidden products, old replaced photos or Sticker Club
 - [x] Make the smaller photo sizes (320, 640, 960, 1440 and 2000 wide, plus JPEGs for emails) and change the site to use them
 - [x] Set up `uploads.rocketboogie.com`, which saves photos and videos added in the admin and makes their smaller sizes (`workers/photo-uploads`)
+- [x] Give the Food & Friends collection the Dim Sum Crew Print photo, since it used a hidden product's photo
 - [ ] Switch the live site to the Cloudflare photos:
   - Set the same `PHOTO_UPLOAD_SECRET` on Vercel and on the `rocketboogie-photo-uploads` Worker (it has a test value now)
   - Copy anything added in the admin since Dec 31, 2026, with its smaller sizes
-  - Give the Food & Friends collection a new picture, since it uses a hidden product's photo
   - Merge, then change the Supabase photo and video addresses in the database to `photos.rocketboogie.com`
   - Take the Supabase address out of `lib/image-url.ts` (keep it working for old emails, see `middleware.ts`)
 - [ ] Move the database without the hidden products. Keep past orders, and clear the photo link on any item whose photo wasn't moved (order pages show a plain box when there is no link)
