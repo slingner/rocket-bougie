@@ -130,10 +130,9 @@ Moving off Vercel and Supabase, the same way Color in Film did.
 - [x] Give the Food & Friends collection the Dim Sum Crew Print photo, since it used a hidden product's photo
 - [x] Switch the live site to the Cloudflare photos
 - [x] Write the new code: D1 database, Google and emailed-link sign-in, Cloudflare Access for the admin, saved pages, daily jobs and the wholesale PDF. Every public page matched the live site when compared
-- [ ] Put it on a test address and try it there:
-  - Measure the processing time (30 million ms a month, shared by both sites) and check pages come from the cache
-  - Admin sign-in (Cloudflare Access) and Google sign-in
-  - A test order with Stripe's test keys, with its emails
+- [x] Put it on a test address, `rocketboogie.colourinfilm.workers.dev`, with only the shop's products. Every public page matches the live site, pages come from Cloudflare's saved copies, and a fresh page takes 20 to 300 ms of processing
+- [ ] Try on the test address: changing a product in the admin, signing in with Google and with an emailed link
+- [ ] Give Cloudflare's GitHub app access to this repository. Until then a push doesn't start a build, and builds are started by hand
 - [ ] Go live:
   - Copy the database (`scripts/move-database.mjs`), this time with customers, orders, subscribers, codes and settings. Past orders keep their items, with no link or photo for hidden products
   - Add the live secrets, `NEXT_PUBLIC_SITE_URL` and `NEXT_PUBLIC_GA_ID`
