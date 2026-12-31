@@ -11,11 +11,12 @@ import { DatabaseSync } from 'node:sqlite'
 
 const SOURCE = 'https://blrwnsdqucoudycjkjfq.supabase.co/functions/v1/move-database'
 
-// Tables that point at others come after them
+// Tables that point at others come after them. Etsy orders come before the products, because adding
+// one takes its items off the stock counts, and the copied counts already have that done.
 const TABLES = [
-  'products', 'product_images', 'shipping_profiles', 'product_variants', 'collections', 'discount_rules', 'discount_codes',
+  'etsy_orders', 'products', 'product_images', 'shipping_profiles', 'product_variants', 'collections', 'discount_rules', 'discount_codes',
   'customers', 'saved_for_later', 'orders', 'order_items', 'reviews', 'newsletter_subscribers', 'newsletter_campaigns',
-  'etsy_orders', 'app_settings',
+  'app_settings',
 ]
 
 const OLD_PHOTOS = /https:\/\/[a-z0-9]+\.supabase\.co\/storage\/v1\/object\/public\/(?=product-(images|videos)\/)/g
