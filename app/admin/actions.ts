@@ -11,6 +11,7 @@ import { shippingNotificationHtml, shippingNotificationSubject } from '@/emails/
 import { reviewRequestHtml, reviewRequestSubject } from '@/emails/review-request'
 import { sendStockToEtsy } from '@/lib/etsy-stock'
 import { sendNewPhotos } from '@/lib/etsy-photos'
+import { createUploadLink, type UploadLink } from '@/lib/photo-storage'
 
 // ---- Orders ----
 
@@ -454,44 +455,17 @@ export async function reorderImages(productId: string, orderedIds: string[]) {
   revalidateStorefront()
 }
 
-export async function addProductImage(productId: string, url: string, position: number) {
+/** A link that lets the browser send a photo straight to storage, since photos can be too big to pass through the server. */
+export async function createPhotoUpload(productId: string, fileName: string): Promise<UploadLink> {
   await requireAdmin()
-  const supabase = await createAdminClient()
-  const { error } = await supabase
-    .from('product_images')
-    .insert({ product_id: productId, url, position })
-  if (error) throw new Error(error.message)
-  after(() => sendNewPhotos(productId))
-  revalidatePath(`/admin/products/${productId}`)
-  revalidateStorefront()
+  const ext = fileName.match(/\.([a-z0-9]+)$/i)?.[1].toLowerCase() ?? 'jpg'
+  return createUploadLink(`product-images/products/${productId}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`)
 }
 
-export async function uploadProductImage(productId: string, formData: FormData): Promise<string> {
+/** Add an uploaded photo to the end of a product's photos. */
+export async function addProductImage(productId: string, url: string): Promise<void> {
   await requireAdmin()
-  const supabase = await createAdminClient()
-  const file = formData.get('file') as File
-  if (!file) throw new Error('No file provided')
-
-  const ext = file.name.split('.').pop() ?? 'jpg'
-  const filename = `${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`
-  const path = `products/${productId}/${filename}`
-
-  const arrayBuffer = await file.arrayBuffer()
-  const buffer = Buffer.from(arrayBuffer)
-
-  const { error: uploadError } = await supabase.storage
-    .from('product-images')
-    .upload(path, buffer, {
-      contentType: file.type,
-      upsert: false,
-      cacheControl: '31536000', // a year is safe: every upload gets a new filename
-    })
-
-  if (uploadError) throw new Error(uploadError.message)
-
-  const { data: { publicUrl } } = supabase.storage
-    .from('product-images')
-    .getPublicUrl(path)
+  const supabase = createAdminClient()
 
   // Get current max position
   const { data: existing } = await supabase
@@ -505,35 +479,28 @@ export async function uploadProductImage(productId: string, formData: FormData):
 
   const { error: insertError } = await supabase
     .from('product_images')
-    .insert({ product_id: productId, url: publicUrl, position: nextPosition })
+    .insert({ product_id: productId, url, position: nextPosition })
 
   if (insertError) throw new Error(insertError.message)
   after(() => sendNewPhotos(productId))
 
   revalidatePath(`/admin/products/${productId}`)
   revalidateStorefront()
-  return publicUrl
 }
 
-/** A one-time link that lets the browser send a product's video straight to storage. */
-export async function createVideoUpload(productId: string): Promise<{ path: string; token: string }> {
+/** A link that lets the browser send a product's video straight to storage. */
+export async function createVideoUpload(productId: string): Promise<UploadLink> {
   await requireAdmin()
-  const path = `${productId}/${Date.now()}.mp4` // a new name each time, so browsers don't show an old copy
-  const { data, error } = await createAdminClient().storage.from('product-videos').createSignedUploadUrl(path)
-  if (error) throw new Error(error.message)
-  return { path, token: data.token }
+  return createUploadLink(`product-videos/${productId}/${Date.now()}.mp4`) // a new name each time, so browsers don't show an old copy
 }
 
-/** Save an uploaded video on a product, or pass null to remove it. Returns the video's address. */
-export async function setProductVideo(productId: string, path: string | null): Promise<string | null> {
+/** Save an uploaded video on a product, or pass null to remove it. */
+export async function setProductVideo(productId: string, video_url: string | null): Promise<void> {
   await requireAdmin()
-  const db = createAdminClient()
-  const video_url = path && db.storage.from('product-videos').getPublicUrl(path).data.publicUrl
-  const { error } = await db.from('products').update({ video_url, updated_at: new Date().toISOString() }).eq('id', productId)
+  const { error } = await createAdminClient().from('products').update({ video_url, updated_at: new Date().toISOString() }).eq('id', productId)
   if (error) throw new Error(error.message)
   revalidatePath(`/admin/products/${productId}`)
   revalidateStorefront()
-  return video_url
 }
 
 // ---- Product search ----

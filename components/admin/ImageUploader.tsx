@@ -1,8 +1,9 @@
 'use client'
 
 import { useState, useRef, useTransition } from 'react'
-import { uploadProductImage, reorderImages, deleteImage } from '@/app/admin/actions'
+import { createPhotoUpload, addProductImage, reorderImages, deleteImage } from '@/app/admin/actions'
 import { sizedImage } from '@/lib/image-url'
+import { sendFile } from '@/lib/send-file'
 
 type Image = {
   id: string
@@ -46,9 +47,9 @@ export default function ImageUploader({
     let current = [...images]
     for (const file of imageFiles) {
       try {
-        const formData = new FormData()
-        formData.append('file', file)
-        const url = await uploadProductImage(productId, formData)
+        const { uploadUrl, url } = await createPhotoUpload(productId, file.name)
+        await sendFile(uploadUrl, file)
+        await addProductImage(productId, url)
         const newImage: Image = { id: crypto.randomUUID(), url, position: current.length + 1 }
         current = [...current, newImage]
         onImagesChange(current)
@@ -172,7 +173,7 @@ export default function ImageUploader({
 
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={sizedImage(img.url, 128)}
+                  src={sizedImage(img.url, 320)}
                   loading="lazy"
                   alt={img.alt_text ?? ''}
                   draggable={false}
