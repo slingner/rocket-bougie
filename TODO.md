@@ -147,7 +147,7 @@ Moving off Vercel and Supabase, the same way Color in Film did.
   6. Look for orders the old site took after the copy, and add them
   7. Turn the `move-database` function off again
   - To go back: put the Vercel records back (www is a CNAME to `78a135715fc522d6.vercel-dns-017.com`, rocketboogie.com has A records for `64.29.17.1` and `216.198.79.1`, all DNS only), turn the daily jobs off, and copy any new orders over
-- [ ] Move the rocketboogieco.com redirect. It isn't in the same Vercel project, so find out where it's kept before closing Vercel
+- [ ] Fix rocketboogieco.com. www.rocketboogieco.com redirects to the shop, but rocketboogieco.com without the www shows an old copy of it that still reads from Supabase. It isn't in this Vercel project. It should redirect to `https://www.rocketboogie.com` before Supabase is closed
 - [ ] After it's live:
   - Take out what was only for the move: the `noindex` rule for the test address in `worker.ts`, `IS_TEST_SITE` in `lib/photo-storage.ts`, `scripts/move-database.mjs`, the `move-database` function on Supabase, and the Supabase address in `lib/image-url.ts` (keep it working for old emails, see `worker.ts`)
   - Delete or rewrite the scripts that read from Supabase, then remove its package
