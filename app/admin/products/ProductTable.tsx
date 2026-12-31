@@ -140,7 +140,7 @@ export default function ProductTable({ products, matching, allTags, allTypes }: 
                       {thumb ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
-                          src={sizedImage(thumb, 128)}
+                          src={sizedImage(thumb, 320)}
                           alt=""
                           loading="lazy"
                           style={{ width: 40, height: 40, objectFit: 'cover', borderRadius: '0.375rem', background: 'var(--border)', display: 'block' }}
@@ -290,7 +290,7 @@ export default function ProductTable({ products, matching, allTags, allTypes }: 
                 {thumb ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
-                    src={sizedImage(thumb, 128)}
+                    src={sizedImage(thumb, 320)}
                     alt=""
                     loading="lazy"
                     style={{ width: 48, height: 48, objectFit: 'cover', borderRadius: '0.5rem', background: 'var(--border)', flexShrink: 0 }}

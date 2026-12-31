@@ -23,8 +23,8 @@ type FilterParams = {
   sort?: string
 }
 
-// Three wider columns next to the greeting card sidebar
-const THREE_COLUMN_SIZES = '(max-width: 639px) calc(50vw - 36px), (max-width: 1400px) 26vw, 362px'
+// Three wider columns next to the greeting card sidebar (see CARD_SIZES)
+const THREE_COLUMN_SIZES = '(max-width: 639px) calc(57vw - 36px), (max-width: 1400px) 35vw, 480px'
 
 export default function ProductGrid({
   initialProducts,

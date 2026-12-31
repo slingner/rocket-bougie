@@ -97,7 +97,7 @@ async function findMissing(product: LinkedProduct, etsyImages: EtsyListingImage[
   const { here, there } = unpaired(product.product_images, etsyImages)
   if (here.length && there.length) {
     const pairs = await pairSamePhotos(
-      here, image => sizedImage(image.url, 256, process.env.NEXT_PUBLIC_SITE_URL),
+      here, image => sizedImage(image.url, 320),
       there, image => image.url_570xN,
     )
     for (const [image, etsyImage] of pairs) await savePair(image, etsyId(etsyImage))
@@ -257,7 +257,7 @@ export async function previewPhotos(productIds: string[]): Promise<PhotoPreview[
       const { toEtsy, noRoom } = await findMissing(product, etsyImages)
       return {
         ...preview,
-        toEtsy: toEtsy.map(image => sizedImage(image.url, 128)),
+        toEtsy: toEtsy.map(image => sizedImage(image.url, 320)),
         problem: noRoom ? `${noRoom} more won't fit, because Etsy allows ${MAX_IMAGES}` : null,
       }
     } catch (err) {

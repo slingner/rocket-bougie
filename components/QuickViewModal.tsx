@@ -231,7 +231,7 @@ export default function QuickViewModal({
                 alt={imageAlt ?? title}
                 fill
                 priority
-                sizes="(max-width: 820px) 50vw, 410px"
+                sizes="(max-width: 820px) 67vw, 547px"
                 style={{ objectFit: 'cover' }}
               />
             ) : null}
@@ -280,7 +280,7 @@ export default function QuickViewModal({
                       src={img.url}
                       alt={img.alt_text ?? title}
                       fill
-                      sizes="52px"
+                      sizes="70px"
                       style={{ objectFit: 'cover' }}
                     />
                   </button>

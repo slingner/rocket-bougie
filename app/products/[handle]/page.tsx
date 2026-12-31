@@ -7,7 +7,7 @@ import VariantSelector from '@/components/VariantSelector'
 import { VariantImageProvider } from '@/components/VariantImageContext'
 import StarRating from '@/components/StarRating'
 import ProductCard from '@/components/ProductCard'
-import { sizedImage } from '@/lib/image-url'
+import { emailImage } from '@/lib/image-url'
 import { lowestPrice, toCardVariants, type RawVariant } from '@/lib/cardVariants'
 import { isInStock } from '@/lib/stock'
 import { OLD_PRODUCT_ADDRESSES } from '@/lib/old-product-addresses'
@@ -52,7 +52,7 @@ export async function generateMetadata({ params }: ProductPageProps) {
   const images = [...(data.product_images ?? [])].sort((a, b) => a.position - b.position)
   const firstImage = images[0]
 
-  const ogImageUrl = firstImage ? sizedImage(firstImage.url, 1200, siteUrl) : null
+  const ogImageUrl = firstImage ? emailImage(firstImage.url, 1440) : null
 
   return {
     title,
@@ -464,8 +464,8 @@ export default async function ProductPage({ params }: ProductPageProps) {
                     productId={p.id}
                     variants={toCardVariants(relVariants)}
                     tags={p.tags ?? []}
-                    // All related cards share one row at every screen width
-                    sizes={`(max-width: 1400px) ${Math.round(88 / related.length)}vw, ${Math.round(1280 / related.length)}px`}
+                    // All related cards share one row at every screen width (see CARD_SIZES)
+                    sizes={`(max-width: 1400px) ${Math.round(117 / related.length)}vw, ${Math.round(1707 / related.length)}px`}
                   />
                 )
               })}

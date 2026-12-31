@@ -11,6 +11,7 @@ import {
   HALLOWEEN_BACKGROUND, JULY_4_BACKGROUND, MOTHERS_DAY_BACKGROUND, NEW_YEAR_BACKGROUND, SPRING_BACKGROUND,
   SUMMER_BACKGROUND, VALENTINES_BACKGROUND, WINTER_BACKGROUND, type BannerBackground,
 } from './banner-backgrounds'
+import { PHOTOS_URL } from './image-url'
 import { COLLECTION_BANNERS, type CollectionBannerInfo } from './collection-banners'
 import { PRODUCT_BANNERS, type ProductBannerInfo } from './product-banners'
 
@@ -121,7 +122,7 @@ interface Art {
   whiteBorder?: number // extra white around the print, as a fraction of the frame opening
 }
 
-const IMAGES = 'https://blrwnsdqucoudycjkjfq.supabase.co/storage/v1/object/public/product-images/products'
+const IMAGES = `${PHOTOS_URL}/product-images/products`
 const art = (productId: string, file: string, madeIn = 'watercolor and gouache painting'): Art =>
   ({ productId, image: `${IMAGES}/${productId}/${file}`, madeIn })
 

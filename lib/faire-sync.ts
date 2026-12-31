@@ -99,7 +99,7 @@ async function findMissing(product: LinkedProduct, faireImages: FaireImage[]): P
   const thereLeft = there.filter(i => !used.has(i))
   if (hereLeft.length && thereLeft.length) {
     const pairs = await pairSamePhotos(
-      hereLeft, image => sizedImage(image.url, 256, process.env.NEXT_PUBLIC_SITE_URL),
+      hereLeft, image => sizedImage(image.url, 320),
       thereLeft, image => image.url,
     )
     for (const [image, same] of pairs) pairedWith.set(image, same)
@@ -122,7 +122,7 @@ export async function previewPhotos(productIds: string[]): Promise<FairePhotoPre
     const { id, title } = product
     try {
       const missing = await findMissing(product, allFaireImages(await getFaireProduct(product.faire_product_id)))
-      return { id, title, toFaire: missing.map(image => sizedImage(image.url, 128)), problem: null }
+      return { id, title, toFaire: missing.map(image => sizedImage(image.url, 320)), problem: null }
     } catch (err) {
       return { id, title, toFaire: [], problem: messageFrom(err) }
     }

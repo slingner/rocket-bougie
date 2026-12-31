@@ -42,7 +42,7 @@ function ResultCard({ r, onClose }: { r: SearchResult; onClose: () => void }) {
             src={r.imageUrl}
             alt={r.title}
             fill
-            sizes="140px"
+            sizes="187px"
             style={{ objectFit: 'cover', transition: 'transform 0.3s ease', pointerEvents: 'none' }}
             className="group-hover:scale-105"
           />

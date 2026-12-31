@@ -208,7 +208,7 @@ export default function CartPage() {
                           src={item.imageUrl}
                           alt={item.title}
                           fill
-                          sizes="(max-width: 640px) 80px, 120px"
+                          sizes="(max-width: 640px) 107px, 160px"
                           style={{ objectFit: 'cover' }}
                         />
                       ) : null}
@@ -698,7 +698,7 @@ export default function CartPage() {
                           src={item.imageUrl}
                           alt={item.title}
                           fill
-                          sizes="96px"
+                          sizes="128px"
                           style={{ objectFit: 'cover' }}
                         />
                       ) : null}

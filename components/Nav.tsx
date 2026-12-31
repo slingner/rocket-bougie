@@ -5,12 +5,13 @@ import Image from 'next/image'
 import logo from '@/assets/logo.webp'
 import { useState, useEffect, useRef } from 'react'
 import { useCart } from '@/lib/cart'
+import { PHOTOS_URL } from '@/lib/image-url'
 import { createClient } from '@/lib/supabase/client'
 import SearchOverlay from './SearchOverlay'
 
 type NavCollection = { label: string; slug: string; img: string | null }
 
-const IMG = 'https://blrwnsdqucoudycjkjfq.supabase.co/storage/v1/object/public/product-images/products'
+const IMG = `${PHOTOS_URL}/product-images/products`
 
 const productTypes = [
   { label: 'Stickers', slug: 'stickers', img: `${IMG}/2960df10-eaa5-410c-87ab-baba2bb94726/1.png` },
@@ -20,10 +21,10 @@ const productTypes = [
 ]
 
 const moreItems = [
-  { label: 'About Us', href: '/about', img: '/about-booth.jpg', eyebrow: 'Our story', caption: 'Scott & Tammy' },
-  { label: 'Events', href: '/events', img: '/rbc-milo.png', eyebrow: 'Find us in person', caption: 'Pop-ups & markets' },
+  { label: 'About Us', href: '/about', img: '/about-booth.webp', eyebrow: 'Our story', caption: 'Scott & Tammy' },
+  { label: 'Events', href: '/events', img: '/rbc-milo.webp', eyebrow: 'Find us in person', caption: 'Pop-ups & markets' },
   { label: 'Wholesale', href: '/wholesale', img: '/wholesale-catalog.webp', eyebrow: 'For shops', caption: 'Our catalog' },
-  { label: 'FAQ', href: '/faq', img: '/scott-tammy.png', eyebrow: 'Questions?', caption: 'We have answers' },
+  { label: 'FAQ', href: '/faq', img: '/scott-tammy.webp', eyebrow: 'Questions?', caption: 'We have answers' },
 ]
 
 // Each page renders its own Nav, so keep the collections for the whole visit instead of
@@ -49,7 +50,7 @@ const MORE_WIDTH = 460
 // photo is scaled up to fill the height and its sides are cropped. Using the panel width here
 // makes the browser pick a file that's too small, and the photo looks blurry.
 const MENU_PHOTO_SIZES = {
-  collections: '540px',
+  collections: '480px',
   shop: '465px',
   more: '320px',
 }

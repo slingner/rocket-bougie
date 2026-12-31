@@ -1,4 +1,4 @@
-import { sizedImage } from '@/lib/image-url'
+import { emailImage } from '@/lib/image-url'
 
 // ─── Template registry ────────────────────────────────────────────────────────
 
@@ -129,12 +129,11 @@ export type TemplateBuildOpts = {
 
 export function buildTemplateHtml(templateId: TemplateId, rawOpts: TemplateBuildOpts): string {
   // Link to small versions of the photos, never the multi-MB originals. Emails are 600px wide,
-  // so 1200px stays sharp on phones; the admin preview and the narrow split photo need less.
-  const bodyWidth = rawOpts.isPreview ? 640 : 1200
+  // so 1440px stays sharp on phones.
   const opts: TemplateBuildOpts = {
     ...rawOpts,
-    imageUrl: rawOpts.imageUrl && sizedImage(rawOpts.imageUrl, templateId === 'split' ? 640 : bodyWidth, rawOpts.siteUrl),
-    bodyContent: rawOpts.bodyContent.replace(/(<img[^>]*? src=")([^"]+)"/g, (_, start, url) => `${start}${sizedImage(url, bodyWidth, rawOpts.siteUrl)}"`),
+    imageUrl: rawOpts.imageUrl && emailImage(rawOpts.imageUrl, 1440),
+    bodyContent: rawOpts.bodyContent.replace(/(<img[^>]*? src=")([^"]+)"/g, (_, start, url) => `${start}${emailImage(url, 1440)}"`),
   }
 
   switch (templateId) {

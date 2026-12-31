@@ -8,8 +8,6 @@ import { sizedImage } from './image-url'
 import { typeSections } from './shop-products'
 import { createAdminClient } from './supabase/server'
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://rocketboogie.com'
-
 export interface CatalogProduct {
   id: string
   title: string
@@ -124,7 +122,7 @@ export async function getCatalogPhotos(products: CatalogProduct[]): Promise<Map<
   async function work() {
     for (let product = queue.shift(); product; product = queue.shift()) {
       try {
-        const res = await fetch(sizedImage(product.imageUrl!, 384, siteUrl), { signal: AbortSignal.timeout(15_000) })
+        const res = await fetch(sizedImage(product.imageUrl!, 320), { signal: AbortSignal.timeout(15_000) })
         if (!res.ok) throw new Error(`status ${res.status}`)
         const { data, info } = await sharp(Buffer.from(await res.arrayBuffer()))
           .resize(260, 260, { fit: 'inside' })

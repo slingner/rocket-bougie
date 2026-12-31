@@ -83,7 +83,7 @@ export default function AboutPage() {
           </div>
           <div className="ab-picture">
             <Image
-              src="/about-booth.jpg"
+              src="/about-booth.webp"
               alt="Scott and Tammy laughing with two customers at their booth at Accenture’s Lunar New Year Pop-Up Market"
               fill
               priority
