@@ -1,11 +1,10 @@
 // Admin sign-in is handled by Cloudflare Access, which sits in front of /admin
-// and only lets the store owner through. Access adds a signed token to every
+// and only lets in the people named in its "rocketboogie admin" app. Access adds a signed token to every
 // request it allows. This file checks that token itself, so the admin is still
 // protected if a request ever reaches the Worker without going through Access
 // (for example on the workers.dev address).
 //
 // Environment:
-//   ADMIN_EMAIL            the one email allowed into admin
 //   CF_ACCESS_TEAM_DOMAIN  e.g. "example.cloudflareaccess.com"
 //   CF_ACCESS_AUD          the Access application's "Application Audience (AUD) Tag"
 //   LOCAL_ADMIN_EMAIL      local development only (see localAdminEmail below)
@@ -85,10 +84,7 @@ function localAdminEmail(host: string | null): string | null {
 
 /** The signed-in admin's email for a request, or null. `token` is the Access header or cookie value. */
 export async function adminEmailFor(host: string | null, token: string | null | undefined): Promise<string | null> {
-  const adminEmail = process.env.ADMIN_EMAIL?.toLowerCase()
-  if (!adminEmail) return null
-  const email = localAdminEmail(host) ?? await emailFromAccessToken(token)
-  return email === adminEmail ? email : null
+  return localAdminEmail(host) ?? await emailFromAccessToken(token)
 }
 
 /** The signed-in admin's email, or null. For server components, route handlers and server actions. */

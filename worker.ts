@@ -43,7 +43,9 @@ function withCaching(request: Request, url: URL, response: Response): Response {
   // Browsers check back every time, and Cloudflare answers from its copy. Changes in the admin
   // clear the copies (lib/revalidate.ts)
   saved.headers.set('cache-control', 'public, max-age=0, must-revalidate')
-  saved.headers.set('cloudflare-cdn-cache-control', 'public, max-age=3600, stale-while-revalidate=86400, stale-if-error=86400')
+  // The PDF takes much longer to make than a page
+  const seconds = url.pathname.endsWith('.pdf') ? 86400 : 3600
+  saved.headers.set('cloudflare-cdn-cache-control', `public, max-age=${seconds}, stale-while-revalidate=86400, stale-if-error=86400`)
   saved.headers.set('cache-tag', 'shop')
   return saved
 }
