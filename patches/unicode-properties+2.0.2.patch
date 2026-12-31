@@ -1,0 +1,13 @@
+diff --git a/node_modules/unicode-properties/package.json b/node_modules/unicode-properties/package.json
+index d3a316a..4afa3d1 100644
+--- a/node_modules/unicode-properties/package.json
++++ b/node_modules/unicode-properties/package.json
+@@ -40,7 +40,7 @@
+   "imports": {
+     "#binary-trie": {
+       "browser": "./binaryTrie.browser.js",
+-      "node": "./binaryTrie.node.js",
++      "node": "./binaryTrie.browser.js",
+       "default": "./binaryTrie.browser.js"
+     }
+   },

@@ -1,0 +1,18 @@
+diff --git a/node_modules/@react-pdf/font/lib/index.js b/node_modules/@react-pdf/font/lib/index.js
+index ed242bf..72da9ab 100644
+--- a/node_modules/@react-pdf/font/lib/index.js
++++ b/node_modules/@react-pdf/font/lib/index.js
+@@ -1,6 +1,13 @@
+ import isUrl from 'is-url';
+ import * as fontkit from 'fontkit';
+ import PDFDocument from 'pdfkit';
++// Cloudflare can't load these from disk when they're first needed, so they're loaded here
++import { registerStdFonts } from 'pdfkit';
++import Helvetica from 'pdfkit/standard-fonts/Helvetica';
++import HelveticaBold from 'pdfkit/standard-fonts/HelveticaBold';
++import HelveticaOblique from 'pdfkit/standard-fonts/HelveticaOblique';
++import HelveticaBoldOblique from 'pdfkit/standard-fonts/HelveticaBoldOblique';
++registerStdFonts(Helvetica, HelveticaBold, HelveticaOblique, HelveticaBoldOblique);
+ 
+ // @ts-expect-error ts being silly
+ const STANDARD_FONTS = [
