@@ -136,12 +136,18 @@ Moving off Vercel and Supabase, the same way Color in Film did.
 - [x] Practice the full copy with customers, orders, subscribers and codes. Every total matched
 - [x] Give Cloudflare's GitHub app access to this repository, so a push starts a build
 - [x] Delete a photo's or video's files when it's deleted in the admin, show the product's next photo wherever it was used (orders, collections, emails), and give a duplicated product its own copies. Off on the test address, which shares its storage with the live site
-- [ ] Go live:
-  - Copy the database once more (`scripts/move-database.mjs`), this time with the settings, which hold the Etsy sign-in. Turn the `move-database` function on Supabase back on for it, with a new key
-  - Add `PINTEREST_CAPI_TOKEN` and `ETSY_WEBHOOK_SECRET` (Vercel only gives them to the live site), `NEXT_PUBLIC_SITE_URL` and `NEXT_PUBLIC_GA_ID`
-  - Turn on the daily jobs in `wrangler.jsonc`
-  - Point rocketboogie.com and www at the Worker, and move the rocketboogieco.com redirect
-  - Check the Stripe and Etsy webhooks and Google's redirect address
+- [x] Get the switch ready: the last two keys are on the Worker, Cloudflare Access also covers `www.rocketboogie.com/admin`, and rocketboogie.com redirects to www. The Access and redirect settings do nothing until the domain points at the Worker
+- [x] Run a pretend paid order through the Stripe webhook on a private copy. The order, stock and both emails came out right, and a repeat was ignored
+- [ ] Go live, in this order:
+  1. No changes in the old admin from here on
+  2. Turn the `move-database` function on Supabase back on with a new key, copy the database once more with the settings (they hold the Etsy sign-in), and compare the totals
+  3. Set `NEXT_PUBLIC_SITE_URL` to `https://www.rocketboogie.com` and `NEXT_PUBLIC_GA_ID` for the build, turn on the daily jobs in `wrangler.jsonc`, and build
+  4. Point www and rocketboogie.com at the Worker in place of the Vercel records
+  5. Check every kind of page, both sign-ins, the admin, and that the Stripe and Etsy webhooks answer. Their addresses stay the same
+  6. Look for orders the old site took after the copy, and add them
+  7. Turn the `move-database` function off again
+  - To go back: put the Vercel records back (www is a CNAME to `78a135715fc522d6.vercel-dns-017.com`, rocketboogie.com has A records for `64.29.17.1` and `216.198.79.1`, all DNS only), turn the daily jobs off, and copy any new orders over
+- [ ] Move the rocketboogieco.com redirect. It isn't in the same Vercel project, so find out where it's kept before closing Vercel
 - [ ] After it's live:
   - Take out what was only for the move: the `noindex` rule for the test address in `worker.ts`, `IS_TEST_SITE` in `lib/photo-storage.ts`, `scripts/move-database.mjs`, the `move-database` function on Supabase, and the Supabase address in `lib/image-url.ts` (keep it working for old emails, see `worker.ts`)
   - Delete or rewrite the scripts that read from Supabase, then remove its package
