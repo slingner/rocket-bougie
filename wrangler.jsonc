@@ -20,6 +20,8 @@
   "d1_databases": [
     { "binding": "DB", "database_name": "rocketboogie-db", "database_id": "e15f433d-456e-4086-83b8-77360d3ddf8b" }
   ],
+  // Product photos and videos
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "rocketboogie-media" }],
   "services": [
     // The site calls itself for some requests. The name must match "name" above
     { "binding": "WORKER_SELF_REFERENCE", "service": "rocketboogie" }

@@ -2,12 +2,14 @@
 // Types are imported (not global) so they don't change the built-in web types
 // the rest of the site relies on.
 
-import type { CacheContext, D1Database, ImagesBinding, RateLimit } from '@cloudflare/workers-types'
+import type { CacheContext, D1Database, ImagesBinding, R2Bucket, RateLimit } from '@cloudflare/workers-types'
 
 declare global {
   interface CloudflareEnv {
     /** The shop's database */
     DB: D1Database
+    /** Product photos and videos (lib/photo-storage.ts) */
+    MEDIA: R2Bucket
     /** Converts photos (lib/photo-convert.ts) */
     IMAGES: ImagesBinding
     /** How often one visitor can ask for a sign-in link */

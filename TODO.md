@@ -135,6 +135,7 @@ Moving off Vercel and Supabase, the same way Color in Film did.
 - [x] Try signing in with Google and with an emailed link on the test address. The email went to spam there, most likely because its button points at workers.dev, so check it again first thing after going live
 - [x] Practice the full copy with customers, orders, subscribers and codes. Every total matched
 - [x] Give Cloudflare's GitHub app access to this repository, so a push starts a build
+- [x] Delete a photo's or video's files when it's deleted in the admin, and give a duplicated product its own copies. Off on the test address, which shares its storage with the live site
 - [ ] Go live:
   - Copy the database once more (`scripts/move-database.mjs`), this time with the settings, which hold the Etsy sign-in. Turn the `move-database` function on Supabase back on for it, with a new key
   - Add `PINTEREST_CAPI_TOKEN` and `ETSY_WEBHOOK_SECRET` (Vercel only gives them to the live site), `NEXT_PUBLIC_SITE_URL` and `NEXT_PUBLIC_GA_ID`
@@ -142,7 +143,7 @@ Moving off Vercel and Supabase, the same way Color in Film did.
   - Point rocketboogie.com and www at the Worker, and move the rocketboogieco.com redirect
   - Check the Stripe and Etsy webhooks and Google's redirect address
 - [ ] After it's live:
-  - Take out what was only for the move: the `noindex` rule for the test address in `worker.ts`, `scripts/move-database.mjs`, the `move-database` function on Supabase, and the Supabase address in `lib/image-url.ts` (keep it working for old emails, see `worker.ts`)
+  - Take out what was only for the move: the `noindex` rule for the test address in `worker.ts`, the test address check in `deleteFiles` (`lib/photo-storage.ts`), `scripts/move-database.mjs`, the `move-database` function on Supabase, and the Supabase address in `lib/image-url.ts` (keep it working for old emails, see `worker.ts`)
   - Delete or rewrite the scripts that read from Supabase, then remove its package
   - Remove the hidden products from `lib/old-product-addresses.ts`
   - Delete the Vercel DNS records, then close Vercel and Supabase

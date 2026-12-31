@@ -19,7 +19,7 @@ import { shippingNotificationHtml, shippingNotificationSubject } from '@/emails/
 import { reviewRequestHtml, reviewRequestSubject } from '@/emails/review-request'
 import { sendStockToEtsy } from '@/lib/etsy-stock'
 import { sendNewPhotos } from '@/lib/etsy-photos'
-import { createUploadLink, type UploadLink } from '@/lib/photo-storage'
+import { copyPhoto, createUploadLink, deleteFiles, type UploadLink } from '@/lib/photo-storage'
 
 // ---- Orders ----
 
@@ -98,6 +98,18 @@ export async function updateOrder(id: string, data: {
 
 // ---- Products ----
 
+/** Delete photos and videos that were taken off their product, and leave them off past orders and collections too. */
+async function deleteMedia(urls: string[]): Promise<void> {
+  if (urls.length === 0) return
+  const list = JSON.stringify(urls)
+  await batch([
+    updateStatement('order_items', { image_url: null }, isIn('image_url'), [list]),
+    updateStatement('collections', { thumbnail_url: null }, isIn('thumbnail_url'), [list]),
+    updateStatement('saved_for_later', { image_url: null }, isIn('image_url'), [list]),
+  ])
+  await deleteFiles(urls)
+}
+
 export async function updateVariantImageId(variantId: string, imageId: string | null, productId: string) {
   await requireAdmin()
   await products.updateVariant(variantId, { image_id: imageId })
@@ -141,7 +153,13 @@ export async function createBlankProduct(): Promise<string> {
 export async function deleteProducts(ids: string[]) {
   await requireAdmin()
   if (ids.length === 0) return
-  await run(`DELETE FROM products WHERE ${isIn('id')}`, [JSON.stringify(ids)])
+  const list = JSON.stringify(ids)
+  const media = await all<{ url: string }>(
+    `SELECT url FROM product_images WHERE ${isIn('product_id')}
+     UNION SELECT video_url FROM products WHERE ${isIn('id')} AND video_url IS NOT NULL`, [list, list]
+  )
+  await run(`DELETE FROM products WHERE ${isIn('id')}`, [list])
+  await deleteMedia(media.map(m => m.url))
   revalidatePath('/admin/products')
   revalidateStorefront()
 }
@@ -188,6 +206,8 @@ export async function duplicateProduct(id: string): Promise<string> {
   if (!source) throw new Error('Product not found')
 
   const newId = crypto.randomUUID()
+  // The copy gets its own photos, so deleting one from either product leaves the other alone
+  const photos = await Promise.all(source.product_images.map(async ({ url, position }) => ({ url: await copyPhoto(url, newId), position })))
   await batch([
     insertStatement('products', {
       id: newId,
@@ -215,7 +235,7 @@ export async function duplicateProduct(id: string): Promise<string> {
       inventory_quantity: 0, // a copy has no stock of its own yet
       inventory_policy: v.inventory_policy,
     })),
-    ...source.product_images.map(({ url, position }) =>
+    ...photos.map(({ url, position }) =>
       insertStatement('product_images', { id: crypto.randomUUID(), product_id: newId, url, position })),
   ])
 
@@ -267,7 +287,8 @@ export async function deleteVariant(id: string, productId: string) {
 
 export async function deleteImage(id: string, productId: string) {
   await requireAdmin()
-  await run(`DELETE FROM product_images WHERE id = ?`, [id])
+  const deleted = await all<{ url: string }>(`DELETE FROM product_images WHERE id = ? RETURNING url`, [id])
+  await deleteMedia(deleted.map(i => i.url))
   revalidatePath(`/admin/products/${productId}`)
   revalidateStorefront()
 }
@@ -308,10 +329,12 @@ export async function createVideoUpload(productId: string): Promise<UploadLink> 
   return createUploadLink(`product-videos/${productId}/${Date.now()}.mp4`) // a new name each time, so browsers don't show an old copy
 }
 
-/** Save an uploaded video on a product, or pass null to remove it. */
+/** Save an uploaded video on a product, or pass null to remove it. The old one is deleted. */
 export async function setProductVideo(productId: string, video_url: string | null): Promise<void> {
   await requireAdmin()
+  const old = (await products.getAdminProduct(productId))?.video_url
   await products.updateProduct(productId, { video_url })
+  if (old && old !== video_url) await deleteMedia([old])
   revalidatePath(`/admin/products/${productId}`)
   revalidateStorefront()
 }
