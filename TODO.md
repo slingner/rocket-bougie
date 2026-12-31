@@ -125,7 +125,8 @@
 Moving off Vercel and Supabase, the same way Color in Film did.
 - [x] Add rocketboogie.com to Cloudflare with its DNS records and switch the nameservers (the site itself is still on Vercel)
 - [x] Use a visible product's photo for Mini Prints in the header dropdown, since hidden products aren't being moved
-- [ ] Copy photos and videos to Cloudflare storage (`rocketboogie-media`). Only what visible products use, not hidden products, old replaced photos or Sticker Club
+- [x] Copy photos and videos to Cloudflare storage (`rocketboogie-media`). Only what visible products use, not hidden products, old replaced photos or Sticker Club
+- [ ] Make the smaller photo sizes and switch the site to the Cloudflare photos. Copy anything added in the admin since Dec 31, 2026 first
 - [ ] Move the database without the hidden products. Keep past orders, and clear the photo link on any item whose photo wasn't moved (order pages show a plain box when there is no link)
 - [ ] Remove the hidden products from `lib/old-product-addresses.ts`
 - [ ] Remove the Sticker Club pages and code. It can be rebuilt later if it comes back
