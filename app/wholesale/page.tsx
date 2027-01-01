@@ -78,11 +78,12 @@ const CSS = `
 .ws-steps b { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 50%; font-family: var(--font-serif), Georgia, serif; font-weight: 400; font-size: 1.45rem; margin-bottom: 1rem; }
 .ws-steps h3 { font-family: inherit; font-size: 1.1rem; font-weight: 600; margin: 0 0 0.4rem; }
 .ws-steps p { margin: 0; line-height: 1.55; opacity: 0.7; max-width: 24em; }
-.ws-terms { margin: 0; display: grid; grid-template-columns: repeat(4, 1fr); background: var(--background); border: 1px solid var(--border); border-radius: 1rem; }
+.ws-terms { margin: 0; display: grid; grid-template-columns: 1fr 1.35fr 1.1fr 1.1fr; background: var(--background); border: 1px solid var(--border); border-radius: 1rem; }
 .ws-terms > div { padding: 1.4rem 1.5rem; border-left: 1px solid var(--border); }
 .ws-terms > div:first-child { border-left: none; }
 .ws-terms dt { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-border); margin-bottom: 0.5rem; }
 .ws-terms dd { margin: 0; font-size: 0.92rem; line-height: 1.6; }
+.ws-terms dd em { white-space: nowrap; }
 .ws-email { margin: 2rem 0 0; font-size: 1.05rem; }
 .ws-email a { color: inherit; font-weight: 600; }
 
@@ -106,6 +107,11 @@ const CSS = `
   .ws-terms > div { padding: 1.1rem; }
   .ws-terms > div:nth-child(odd) { border-left: none; }
   .ws-terms > div:nth-child(n + 3) { border-top: 1px solid var(--border); }
+}
+@media (max-width: 520px) {
+  .ws-terms { grid-template-columns: 1fr; }
+  .ws-terms > div { border-left: none; }
+  .ws-terms > div + div { border-top: 1px solid var(--border); }
 }
 @media (prefers-reduced-motion: reduce) { .ws-sheet, .ws-type { transition: none; } }
 `
@@ -205,7 +211,7 @@ export default async function WholesalePage() {
                   {TERMS.map(({ label, lines }) => (
                     <div key={label}>
                       <dt>{label}</dt>
-                      {lines.map(line => <dd key={line}>{line}</dd>)}
+                      {lines.map(({ bold, text }) => <dd key={bold ?? text}>{bold ? <><strong>{bold}</strong> <em>{text}</em></> : text}</dd>)}
                     </div>
                   ))}
                 </dl>
