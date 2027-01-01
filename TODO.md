@@ -141,12 +141,13 @@ Moving off Vercel and Supabase, the same way Color in Film did.
 - [x] Go live (December 31, 2026). Every total matched after the last copy, no orders came in on the old site during the move, and every page, the redirects, checkout and both webhooks answered from Cloudflare
 - [x] Send rocketboogieco.com to the shop from Cloudflare. It used to show an old copy of the shop from another Vercel account
 - To go back to Vercel: put the Vercel records back (www is a CNAME to `78a135715fc522d6.vercel-dns-017.com`, rocketboogie.com has A records for `64.29.17.1` and `216.198.79.1`, all DNS only), unpause the Vercel project, turn the daily jobs off, and copy any new orders over
-- [ ] Scott to try: the sign-in email reaching the inbox, Google sign-in, the admin, adding a photo, and one small real order to refund
+- [x] Pause the Vercel project and copy over the 6 signups that reached the old site after the switch
+- [x] Put the "Check your email" and "Finish signing in" pages and the sign-in email on a sky blue card with a stamp (`components/LetterCard.tsx`, `emails/sign-in-link.ts`)
+- [ ] Scott to try: Google sign-in, adding a photo, and one small real order to refund
 - [ ] After it's live:
-  - Pause the Vercel project before 6:00 UTC, so its daily jobs don't send old stock to Etsy
   - Get this branch into `main`, and have Cloudflare build from `main`
   - Delete `scripts/move-database.mjs`, the `move-database` function on Supabase, and the Supabase address in `lib/image-url.ts` (keep it working for old emails, see `worker.ts`)
-  - Take the test address out of the Cloudflare Access app and Google's redirect addresses
+  - Take the test address out of Google's redirect addresses
   - Delete or rewrite the scripts that read from Supabase, then remove its package
   - Remove the hidden products from `lib/old-product-addresses.ts`
   - Delete the two `_vercel` DNS records, then close Vercel and Supabase
