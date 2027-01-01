@@ -138,21 +138,18 @@ Moving off Vercel and Supabase, the same way Color in Film did.
 - [x] Delete a photo's or video's files when it's deleted in the admin, show the product's next photo wherever it was used (orders, collections, emails), and give a duplicated product its own copies. Off on the test address, which shares its storage with the live site
 - [x] Get the switch ready: the last two keys are on the Worker, Cloudflare Access also covers `www.rocketboogie.com/admin`, and rocketboogie.com redirects to www. The Access and redirect settings do nothing until the domain points at the Worker
 - [x] Run a pretend paid order through the Stripe webhook on a private copy. The order, stock and both emails came out right, and a repeat was ignored
-- [ ] Go live, in this order:
-  1. No changes in the old admin from here on
-  2. Turn the `move-database` function on Supabase back on with a new key, copy the database once more with the settings (they hold the Etsy sign-in), and compare the totals
-  3. Set `NEXT_PUBLIC_SITE_URL` to `https://www.rocketboogie.com` and `NEXT_PUBLIC_GA_ID` for the build, turn on the daily jobs in `wrangler.jsonc`, and build
-  4. Point www and rocketboogie.com at the Worker in place of the Vercel records
-  5. Check every kind of page, both sign-ins, the admin, and that the Stripe and Etsy webhooks answer. Their addresses stay the same
-  6. Look for orders the old site took after the copy, and add them
-  7. Turn the `move-database` function off again
-  - To go back: put the Vercel records back (www is a CNAME to `78a135715fc522d6.vercel-dns-017.com`, rocketboogie.com has A records for `64.29.17.1` and `216.198.79.1`, all DNS only), turn the daily jobs off, and copy any new orders over
-- [ ] Fix rocketboogieco.com. www.rocketboogieco.com redirects to the shop, but rocketboogieco.com without the www shows an old copy of it that still reads from Supabase. It isn't in this Vercel project. It should redirect to `https://www.rocketboogie.com` before Supabase is closed
+- [x] Go live (December 31, 2026). Every total matched after the last copy, no orders came in on the old site during the move, and every page, the redirects, checkout and both webhooks answered from Cloudflare
+- [x] Send rocketboogieco.com to the shop from Cloudflare. It used to show an old copy of the shop from another Vercel account
+- To go back to Vercel: put the Vercel records back (www is a CNAME to `78a135715fc522d6.vercel-dns-017.com`, rocketboogie.com has A records for `64.29.17.1` and `216.198.79.1`, all DNS only), unpause the Vercel project, turn the daily jobs off, and copy any new orders over
+- [ ] Scott to try: the sign-in email reaching the inbox, Google sign-in, the admin, adding a photo, and one small real order to refund
 - [ ] After it's live:
-  - Take out what was only for the move: the `noindex` rule for the test address in `worker.ts`, `IS_TEST_SITE` in `lib/photo-storage.ts`, `scripts/move-database.mjs`, the `move-database` function on Supabase, and the Supabase address in `lib/image-url.ts` (keep it working for old emails, see `worker.ts`)
+  - Pause the Vercel project before 6:00 UTC, so its daily jobs don't send old stock to Etsy
+  - Get this branch into `main`, and have Cloudflare build from `main`
+  - Delete `scripts/move-database.mjs`, the `move-database` function on Supabase, and the Supabase address in `lib/image-url.ts` (keep it working for old emails, see `worker.ts`)
+  - Take the test address out of the Cloudflare Access app and Google's redirect addresses
   - Delete or rewrite the scripts that read from Supabase, then remove its package
   - Remove the hidden products from `lib/old-product-addresses.ts`
-  - Delete the Vercel DNS records, then close Vercel and Supabase
+  - Delete the two `_vercel` DNS records, then close Vercel and Supabase
 
 ## Post-Launch Performance & Security
 - [x] Submit sitemap in Google Search Console (`https://www.rocketboogie.com/sitemap.xml`)
