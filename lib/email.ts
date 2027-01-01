@@ -18,8 +18,8 @@ import { SITE_URL } from './site'
 const FROM = { name: 'Rocket Boogie Co.', email: 'orders@mail.rocketboogie.com' }
 const REPLY_TO = 'orders@rocketboogie.com'
 
-// The address set up in Resend
-const RESEND_FROM = 'Rocket Boogie Co. <orders@rocketboogie.com>'
+// Newsletters and everything else sent through Resend have their own subdomain too
+const RESEND_FROM = 'Rocket Boogie Co. <hello@news.rocketboogie.com>'
 
 // Cloudflare's codes for an address that bounced, marked us as spam or was turned down
 const ADDRESS_REFUSED = ['E_RECIPIENT_SUPPRESSED', 'E_DELIVERY_FAILED']
@@ -66,6 +66,7 @@ const getResend = () => new Resend(process.env.RESEND_API_KEY)
 const resendEmail = (email: Email) => ({
   ...email,
   from: RESEND_FROM,
+  replyTo: email.replyTo ?? REPLY_TO,
   text: email.text ?? textFromHtml(email.html),
 })
 

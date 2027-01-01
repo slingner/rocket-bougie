@@ -146,7 +146,7 @@ Moving off Vercel and Supabase, the same way Color in Film did.
 - [x] Stop bots from using the newsletter, contact and sign-in forms (Cloudflare Turnstile), and only add someone to the newsletter after they confirm from an email. Bots had signed up about 40 strangers a day since December 20
 - [x] Send orders, sign-in links and other emails people are waiting for through Cloudflare, with Resend as the backup. Newsletters, welcome codes, cart reminders and review requests go through Resend, because Cloudflare's email service isn't for marketing
 - [x] Send those emails from orders@mail.rocketboogie.com. Gmail puts everything from rocketboogie.com itself in spam since the bot signups, and the same email from the subdomain reached the inbox
-- [ ] Newsletters, welcome codes, cart reminders and review requests still come from rocketboogie.com, so Gmail may put them in spam. Give them their own subdomain in Resend
+- [x] Send newsletters, welcome codes, cart reminders and review requests from hello@news.rocketboogie.com, so marketing can't hurt order and sign-in emails
 - [x] Give every email a plain text version, which helps keep it out of spam
 - [ ] Scott to try: Google sign-in, adding a photo, and one small real order to refund
 - [ ] After it's live:
