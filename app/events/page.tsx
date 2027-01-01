@@ -61,24 +61,21 @@ const CSS = `
 
 .ev-past { position: relative; background: var(--navy); color: #FFF4DC; padding: clamp(2.25rem, 3vw, 2.75rem) 0 clamp(3rem, 5vw, 4.5rem); }
 .ev-scallop { position: absolute; top: -15px; left: 0; right: 0; height: 16px; background: radial-gradient(circle at 50% 100%, var(--navy) 15.5px, transparent 16px) 0 0 / 32px 16px round; }
-.ev-past h2 { font-size: clamp(2rem, 3vw, 2.5rem); margin-bottom: clamp(1.5rem, 2.5vw, 2rem); }
-.ev-year { display: grid; grid-template-columns: 1fr 3fr; gap: 1rem 2rem; }
-.ev-year + .ev-year { margin-top: clamp(2rem, 3.5vw, 3rem); }
-.ev-year h3 { font-size: clamp(2.75rem, 4.5vw, 3.75rem); line-height: 0.8; color: #FFD648; }
-.ev-year ul { list-style: none; margin: 0; padding: 0; }
-.ev-year li { display: grid; grid-template-columns: 4rem 1fr auto; gap: 0 1rem; align-items: baseline; padding: 0.85rem 0; line-height: 1.4; border-top: 1px solid rgba(255, 244, 220, 0.18); }
-.ev-year li:first-child { border-top: none; padding-top: 0; }
-.ev-year b { font-weight: 500; font-size: 1.1rem; }
-.ev-year time { color: #8FD6EE; }
-.ev-year span { opacity: 0.75; }
+.ev-past .ev-wrap { display: grid; grid-template-columns: 1fr 3fr; gap: 1.75rem 2rem; }
+.ev-past h2 { font-size: clamp(2rem, 3vw, 2.5rem); }
+.ev-past ul { list-style: none; margin: 0; padding: 0; }
+.ev-past li { display: grid; grid-template-columns: 5.5rem 1fr auto; gap: 0 1rem; align-items: baseline; padding: 0.85rem 0; line-height: 1.4; border-top: 1px solid rgba(255, 244, 220, 0.18); }
+.ev-past li:first-child { border-top: none; padding-top: 0.5rem; }
+.ev-past b { font-weight: 500; font-size: 1.1rem; }
+.ev-past time { color: #8FD6EE; }
+.ev-past span { opacity: 0.75; }
 
 @media (max-width: 1000px) {
-  .ev-year li { grid-template-columns: 3.5rem 1fr; gap: 0.15rem 0; }
-  .ev-year span { grid-column: 2; }
+  .ev-past li { grid-template-columns: 5.5rem 1fr; gap: 0.15rem 0; }
+  .ev-past span { grid-column: 2; }
 }
 @media (max-width: 800px) {
-  .ev-top, .ev-year { grid-template-columns: 1fr; }
-  .ev-year { gap: 1.5rem; }
+  .ev-top, .ev-past .ev-wrap { grid-template-columns: 1fr; }
 }
 `
 
@@ -88,7 +85,6 @@ export default function EventsPage() {
   const sorted = [...EVENTS].sort((a, b) => a.date.localeCompare(b.date))
   const upcoming = sorted.filter(e => e.date >= today)
   const past = sorted.filter(e => e.date < today).reverse()
-  const years = [...new Set(past.map(e => e.date.slice(0, 4)))]
 
   const instagram = <a href="https://www.instagram.com/rocketboogieco" target="_blank" rel="noopener noreferrer">our Instagram</a>
 
@@ -140,20 +136,15 @@ export default function EventsPage() {
             <div className="ev-scallop" />
             <div className="ev-wrap">
               <h2>Where we’ve been</h2>
-              {years.map(year => (
-                <div key={year} className="ev-year">
-                  <h3>{year}</h3>
-                  <ul>
-                    {past.filter(e => e.date.startsWith(year)).map(({ name, date, city }) => (
-                      <li key={date + name}>
-                        <time dateTime={date}>{formatDate(date, { month: 'short' })}</time>
-                        <b>{name}</b>
-                        <span>{city}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
+              <ul>
+                {past.map(({ name, date, city }) => (
+                  <li key={date + name}>
+                    <time dateTime={date}>{formatDate(date, { month: 'short', year: 'numeric' })}</time>
+                    <b>{name}</b>
+                    <span>{city}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
           </section>
         )}
