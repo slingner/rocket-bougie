@@ -14,7 +14,7 @@ import { listCollections } from '@/lib/db/products'
 import { createReviewLink } from '@/lib/db/reviews'
 import * as stock from '@/lib/db/stock'
 import { getStripe } from '@/lib/stripe'
-import { sendEmail, sendEmailLater } from '@/lib/email'
+import { sendEmail, sendWithResend } from '@/lib/email'
 import { shippingNotificationHtml, shippingNotificationSubject } from '@/emails/shipping-notification'
 import { reviewRequestHtml, reviewRequestSubject } from '@/emails/review-request'
 import { sendStockToEtsy } from '@/lib/etsy-stock'
@@ -81,7 +81,7 @@ export async function updateOrder(id: string, data: {
 
       if (reviewItems.length > 0) {
         const sendAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
-        await sendEmailLater({
+        await sendWithResend({
           to: currentOrder.email,
           subject: reviewRequestSubject(),
           html: reviewRequestHtml(reviewItems),

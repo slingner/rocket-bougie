@@ -4,7 +4,7 @@ import { after } from 'next/server'
 import { getStripe, getShippingDetails } from '@/lib/stripe'
 import { countDiscountUse } from '@/lib/db/discounts'
 import { createOrder, getCartVariants } from '@/lib/db/orders'
-import { sendEmail } from '@/lib/email'
+import { sendEmail, sendWithResend } from '@/lib/email'
 import { revalidateStorefront } from '@/lib/revalidate'
 import { sendStockToEtsy } from '@/lib/etsy-stock'
 import { sendPinterestCheckout } from '@/lib/pinterest-capi'
@@ -271,7 +271,7 @@ async function handleCheckoutExpired(session: Stripe.Checkout.Session) {
   const customerName = session.customer_details?.name ?? null
   const discountCode = process.env.ABANDONED_CART_DISCOUNT_CODE ?? null
 
-  await sendEmail({
+  await sendWithResend({
     to: customerEmail,
     subject: abandonedCartSubject(customerName),
     html: abandonedCartHtml({ customerName, items, recoveryUrl, discountCode }),

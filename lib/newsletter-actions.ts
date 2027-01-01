@@ -9,7 +9,7 @@ import { addDiscountCode } from '@/lib/db/discounts'
 import {
   addConfirmation, findConfirmation, isSubscribed, saveSubscriber, setWelcomeCode, unsubscribe, wasSentConfirmation,
 } from '@/lib/db/newsletter'
-import { sendEmail, unsubscribeLink } from '@/lib/email'
+import { sendEmail, sendWithResend, unsubscribeLink } from '@/lib/email'
 import { newsletterConfirmHtml, newsletterConfirmSubject } from '@/emails/newsletter-confirm'
 import { buildWelcomeEmail } from '@/emails/newsletter-welcome'
 import { getStripe } from '@/lib/stripe'
@@ -74,7 +74,7 @@ export async function confirmSubscription(token: string): Promise<ConfirmResult>
   try {
     const code = await createWelcomeCode(subscriber.id)
     const { url, headers } = unsubscribeLink(subscriber.unsubscribe_token)
-    await sendEmail({
+    await sendWithResend({
       to: email,
       subject: 'Welcome to Rocket Boogie Co. Here\'s 10% off!',
       html: buildWelcomeEmail({ code, unsubscribeUrl: url }),

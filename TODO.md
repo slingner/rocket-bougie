@@ -144,8 +144,8 @@ Moving off Vercel and Supabase, the same way Color in Film did.
 - [x] Pause the Vercel project and copy over the 6 signups that reached the old site after the switch
 - [x] Put the "Check your email" and "Finish signing in" pages and the sign-in email on a sky blue card with a stamp (`components/LetterCard.tsx`, `emails/sign-in-link.ts`)
 - [x] Stop bots from using the newsletter, contact and sign-in forms (Cloudflare Turnstile), and only add someone to the newsletter after they confirm from an email. Bots had signed up about 40 strangers a day since December 20
-- [x] Send email through Cloudflare, with Resend as the backup. Review requests still go through Resend because they're scheduled a week ahead
-- [ ] Cloudflare allows 200 emails a day across Rocket Boogie and Color in Film. Ask for more before a newsletter goes to more people than that
+- [x] Send orders, sign-in links and other emails people are waiting for through Cloudflare, with Resend as the backup. Newsletters, welcome codes, cart reminders and review requests go through Resend, because Cloudflare's email service isn't for marketing
+- [x] Give every email a plain text version, which helps keep it out of spam
 - [ ] Scott to try: Google sign-in, adding a photo, and one small real order to refund
 - [ ] After it's live:
   - Get this branch into `main`, and have Cloudflare build from `main`

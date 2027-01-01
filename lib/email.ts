@@ -1,8 +1,12 @@
 // Sending email.
 //
-// Emails go out through Cloudflare (the EMAIL binding in wrangler.jsonc). If Cloudflare can't send
-// one, it goes through Resend instead so orders and sign-in links still arrive. An address Cloudflare
-// refuses is never tried again, since emailing it anyway would hurt how the rest of our email is treated.
+// Emails someone is waiting for (orders, sign-in links) go out through Cloudflare (the EMAIL binding
+// in wrangler.jsonc). If Cloudflare can't send one, it goes through Resend instead. An address
+// Cloudflare refuses is never tried again, since emailing it anyway would hurt how the rest of our
+// email is treated.
+//
+// Newsletters, welcome codes and cart reminders go through Resend, because Cloudflare's email service
+// isn't for marketing.
 
 import { getCloudflareContext } from '@opennextjs/cloudflare'
 import { Resend } from 'resend'
@@ -23,31 +27,52 @@ export type Email = {
   headers?: Record<string, string>
 }
 
-/** Send an email. Throws if it can't be sent. Newsletters turn `backup` off, so they never use Resend. */
-export async function sendEmail({ from = FROM, ...email }: Email, { backup = true } = {}): Promise<void> {
+/** Send an email someone is waiting for. Throws if it can't be sent. */
+export async function sendEmail({ from = FROM, ...email }: Email): Promise<void> {
   try {
-    await getCloudflareContext().env.EMAIL.send({ from, ...email })
+    await getCloudflareContext().env.EMAIL.send({ from, ...email, text: email.text ?? textFromHtml(email.html) })
   } catch (err) {
-    if (!backup || ADDRESS_REFUSED.includes((err as { code?: string }).code ?? '')) throw err
+    if (ADDRESS_REFUSED.includes((err as { code?: string }).code ?? '')) throw err
     console.warn('Cloudflare could not send an email, so it is going through Resend:', err)
     await sendWithResend({ from, ...email })
   }
 }
 
-/** Send an email at a later time. Cloudflare can't do this, so these go through Resend. */
-export async function sendEmailLater(email: Email, sendAt: Date): Promise<void> {
-  await sendWithResend(email, sendAt)
+/** Send a marketing email, or one that should go out later. Throws if it can't be sent. */
+export async function sendWithResend(email: Email, sendAt?: Date): Promise<void> {
+  const { error } = await getResend().emails.send({ ...resendEmail(email), scheduledAt: sendAt?.toISOString() })
+  if (error) throw new Error(`Resend: ${error.message}`)
 }
 
-async function sendWithResend({ from = FROM, html, text = '', ...email }: Email, sendAt?: Date): Promise<void> {
-  const { error } = await new Resend(process.env.RESEND_API_KEY).emails.send({
-    ...email,
-    from: `${from.name} <${from.email}>`,
-    html,
-    text,
-    scheduledAt: sendAt?.toISOString(),
-  })
+/** Send up to 100 newsletters at once. */
+export async function sendNewsletters(emails: Email[]): Promise<void> {
+  const { error } = await getResend().batch.send(emails.map(resendEmail))
   if (error) throw new Error(`Resend: ${error.message}`)
+}
+
+const getResend = () => new Resend(process.env.RESEND_API_KEY)
+
+const resendEmail = ({ from = FROM, text, ...email }: Email) => ({
+  ...email,
+  from: `${from.name} <${from.email}>`,
+  text: text ?? textFromHtml(email.html),
+})
+
+/** The plain text version of an email. Spam filters trust an email more when it has one. */
+function textFromHtml(html = ''): string {
+  return html
+    .replace(/<head[\s\S]*?<\/head>|<!--[\s\S]*?-->/g, '')
+    .replace(/\s+/g, ' ')
+    .replace(/<a [^>]*href="([^"]*)"[^>]*>(.*?)<\/a>/g, (_, url, label) => {
+      const words = label.replace(/<[^>]*>/g, '').trim()
+      return words ? `${words}: ${url}` : ''
+    })
+    .replace(/<br[^>]*>|<\/(p|tr|td|div|h\d|li)>/g, '\n')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&zwnj;/g, '').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&amp;/g, '&')
+    .replace(/ *\n\s*/g, '\n\n')
+    .trim()
 }
 
 /**
