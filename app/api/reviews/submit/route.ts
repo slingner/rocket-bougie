@@ -1,7 +1,7 @@
 import { SITE_URL } from '@/lib/site'
 import { NextRequest, NextResponse } from 'next/server'
 import { getReviewByToken, submitReview } from '@/lib/db/reviews'
-import { FROM_EMAIL, sendEmail } from '@/lib/resend'
+import { sendEmail } from '@/lib/email'
 import { reviewNotificationHtml, reviewNotificationSubject } from '@/emails/review-notification'
 
 export async function POST(req: NextRequest) {
@@ -27,7 +27,6 @@ export async function POST(req: NextRequest) {
     const adminUrl = `${SITE_URL}/admin/reviews`
 
     await sendEmail({
-      from: FROM_EMAIL,
       to: process.env.ADMIN_EMAIL!,
       subject: reviewNotificationSubject(productTitle, rating),
       html: reviewNotificationHtml({

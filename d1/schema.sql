@@ -273,6 +273,15 @@ CREATE TABLE newsletter_subscribers (
 );
 CREATE INDEX newsletter_subscribers_welcome_code_idx ON newsletter_subscribers (welcome_discount_code_id);
 
+-- Links in newsletter confirmation emails. People only become subscribers once they open theirs
+CREATE TABLE newsletter_confirmations (
+  token_hash TEXT PRIMARY KEY,
+  email TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+CREATE INDEX newsletter_confirmations_email_idx ON newsletter_confirmations (email);
+
 CREATE TABLE newsletter_campaigns (
   id TEXT PRIMARY KEY,
   subject TEXT NOT NULL,

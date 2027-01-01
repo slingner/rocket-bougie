@@ -109,8 +109,8 @@ export default function PrivacyPage() {
             <p style={p}>We use the following services to operate our store:</p>
             <ul style={ul}>
               <li><strong>Stripe:</strong> payment processing. Your payment details go directly to Stripe and are subject to their privacy policy.</li>
-              <li><strong>Cloudflare:</strong> website, database and photo hosting.</li>
-              <li><strong>Resend:</strong> transactional email delivery (order confirmations).</li>
+              <li><strong>Cloudflare:</strong> website, database and photo hosting, and email delivery.</li>
+              <li><strong>Resend:</strong> backup email delivery and review requests.</li>
             </ul>
             <p style={p}>
               Each of these services has its own privacy policy and data practices. We only share

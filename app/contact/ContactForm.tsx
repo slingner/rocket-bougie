@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { useTurnstile } from '@/components/useTurnstile'
 
 const inputStyle: React.CSSProperties = {
   width: '100%',
@@ -27,6 +28,7 @@ export default function ContactForm() {
   const [form, setForm] = useState({ name: '', email: '', subject: '', message: '', website: '' })
   // When the form appeared — the API rejects submissions that come back too fast to be human
   const startedAt = useRef(0)
+  const { containerRef, prepare, getToken, reset } = useTurnstile('contact')
 
   useEffect(() => {
     startedAt.current = Date.now()
@@ -40,13 +42,18 @@ export default function ContactForm() {
     e.preventDefault()
     setStatus('sending')
 
-    const res = await fetch('/api/contact', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...form, startedAt: startedAt.current }),
-    })
-
-    setStatus(res.ok ? 'sent' : 'error')
+    try {
+      const res = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...form, startedAt: startedAt.current, turnstileToken: await getToken() }),
+      })
+      if (!res.ok) throw new Error('Not sent')
+      setStatus('sent')
+    } catch {
+      setStatus('error')
+      reset()
+    }
   }
 
   if (status === 'sent') {
@@ -77,7 +84,7 @@ export default function ContactForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+    <form onSubmit={handleSubmit} onFocus={() => { prepare().catch(() => {}) }} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
         <div>
           <label htmlFor="name" style={labelStyle}>Name</label>
@@ -149,6 +156,8 @@ export default function ContactForm() {
           onChange={handleChange}
           style={{ ...inputStyle, resize: 'vertical', lineHeight: 1.6 }}
         />
+        {/* The bot check. Empty unless it needs the visitor to tick a box */}
+        <div ref={containerRef} />
       </div>
 
       {status === 'error' && (

@@ -19,6 +19,8 @@
   "ratelimits": [
     { "name": "SIGN_IN_LIMIT", "namespace_id": "4101", "simple": { "limit": 5, "period": 60 } }
   ],
+  // Sends email. rocketboogie.com is set up under Email Sending in Cloudflare
+  "send_email": [{ "name": "EMAIL" }],
   "d1_databases": [
     { "binding": "DB", "database_name": "rocketboogie-db", "database_id": "e15f433d-456e-4086-83b8-77360d3ddf8b" }
   ],

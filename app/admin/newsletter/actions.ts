@@ -6,7 +6,7 @@ import { all, contains, nowIso } from '@/lib/db/client'
 import {
   addCampaign, findCampaign, listSubscribers, removeDraft, removeSubscriber, saveSubscriber, updateDraft,
 } from '@/lib/db/newsletter'
-import { FROM_EMAIL, sendEmails } from '@/lib/resend'
+import { sendEmail, unsubscribeLink } from '@/lib/email'
 import { revalidatePath } from 'next/cache'
 import { buildTemplateHtml, type TemplateId } from './email-templates'
 
@@ -81,16 +81,13 @@ export async function sendCampaign(id: string): Promise<number> {
 
   const physicalAddress = process.env.BUSINESS_ADDRESS ?? 'San Francisco, CA'
 
-  const BATCH_SIZE = 100
+  // A few at a time. One bad address doesn't stop the rest
   let sentCount = 0
-
-  for (let i = 0; i < subscribers.length; i += BATCH_SIZE) {
-    const batch = subscribers.slice(i, i + BATCH_SIZE)
-    const emails = batch.map(sub => {
-      const unsubscribeUrl = `${SITE_URL}/unsubscribe?token=${sub.unsubscribe_token}`
-      return {
-        from: FROM_EMAIL,
-        to: sub.email,
+  for (let i = 0; i < subscribers.length; i += 10) {
+    const results = await Promise.allSettled(subscribers.slice(i, i + 10).map(subscriber => {
+      const { url, headers } = unsubscribeLink(subscriber.unsubscribe_token)
+      return sendEmail({
+        to: subscriber.email,
         subject: campaign.subject,
         html: buildTemplateHtml(campaign.template_id as TemplateId, {
           subject: campaign.subject,
@@ -98,14 +95,18 @@ export async function sendCampaign(id: string): Promise<number> {
           bodyContent: campaign.content_html,
           imageUrl: campaign.image_url,
           siteUrl: SITE_URL,
-          unsubscribeUrl,
+          unsubscribeUrl: url,
           physicalAddress,
         }),
-      }
-    })
-    await sendEmails(emails)
-    sentCount += batch.length
+        headers,
+      }, { backup: false })
+    }))
+    for (const result of results) {
+      if (result.status === 'fulfilled') sentCount++
+      else console.error('Failed to send a newsletter:', result.reason)
+    }
   }
+  if (sentCount === 0) throw new Error('None of the emails could be sent')
 
   await updateDraft(id, { status: 'sent', sent_at: nowIso(), recipient_count: sentCount })
 

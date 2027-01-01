@@ -1,6 +1,6 @@
 import { SITE_URL } from '@/lib/site'
 
-export function buildWelcomeEmail({ code }: { code: string }): string {
+export function buildWelcomeEmail({ code, unsubscribeUrl }: { code: string; unsubscribeUrl: string }): string {
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -74,7 +74,8 @@ export function buildWelcomeEmail({ code }: { code: string }): string {
             <td align="center" style="padding-top:28px;">
               <p style="font-size:12px;color:#1a1a1a;opacity:0.35;margin:0;line-height:1.6;">
                 Rocket Boogie Co. · San Francisco, CA<br />
-                You're receiving this because you subscribed at rocketboogie.com.
+                You're receiving this because you subscribed at rocketboogie.com.<br />
+                <a href="${unsubscribeUrl}" style="color:#1a1a1a;">Unsubscribe</a>
               </p>
             </td>
           </tr>

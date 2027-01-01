@@ -14,7 +14,7 @@ import { listCollections } from '@/lib/db/products'
 import { createReviewLink } from '@/lib/db/reviews'
 import * as stock from '@/lib/db/stock'
 import { getStripe } from '@/lib/stripe'
-import { FROM_EMAIL, sendEmail } from '@/lib/resend'
+import { sendEmail, sendEmailLater } from '@/lib/email'
 import { shippingNotificationHtml, shippingNotificationSubject } from '@/emails/shipping-notification'
 import { reviewRequestHtml, reviewRequestSubject } from '@/emails/review-request'
 import { sendStockToEtsy } from '@/lib/etsy-stock'
@@ -47,7 +47,6 @@ export async function updateOrder(id: string, data: {
   if (sendCustomerEmails && currentOrder?.email) {
     try {
       await sendEmail({
-        from: FROM_EMAIL,
         to: currentOrder.email,
         subject: shippingNotificationSubject(currentOrder.order_number),
         html: shippingNotificationHtml({
@@ -82,13 +81,11 @@ export async function updateOrder(id: string, data: {
 
       if (reviewItems.length > 0) {
         const sendAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
-        await sendEmail({
-          from: FROM_EMAIL,
+        await sendEmailLater({
           to: currentOrder.email,
           subject: reviewRequestSubject(),
           html: reviewRequestHtml(reviewItems),
-          scheduledAt: sendAt.toISOString(),
-        })
+        }, sendAt)
       }
     } catch (reviewErr) {
       console.error('Failed to send review request:', reviewErr)

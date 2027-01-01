@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import LetterCard from '@/components/LetterCard'
 import Nav from '@/components/Nav'
+import { useTurnstile } from '@/components/useTurnstile'
 import { requestLoginLink } from '@/lib/auth-actions'
 
 const ERRORS: Record<string, string> = {
@@ -23,6 +24,7 @@ export default function LoginForm({ mode }: { mode: 'login' | 'register' }) {
   const [loading, setLoading] = useState(false)
   const [googleLoading, setGoogleLoading] = useState(false)
   const [sent, setSent] = useState(false)
+  const { containerRef, prepare, getToken, reset } = useTurnstile('sign-in')
 
   function handleGoogleSignIn() {
     setGoogleLoading(true)
@@ -34,12 +36,13 @@ export default function LoginForm({ mode }: { mode: 'login' | 'register' }) {
     setError(null)
     setLoading(true)
     try {
-      const { error } = await requestLoginLink(email, redirect)
-      if (error) setError(error)
-      else setSent(true)
+      const { error } = await requestLoginLink(email, await getToken(), redirect)
+      if (!error) return setSent(true)
+      setError(error)
     } catch {
       setError('Something went wrong. Please try again.')
     }
+    reset()
     setLoading(false)
   }
 
@@ -142,10 +145,13 @@ export default function LoginForm({ mode }: { mode: 'login' | 'register' }) {
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              onFocus={() => { prepare().catch(() => {}) }}
               required
               autoComplete="email"
               style={inputStyle}
             />
+            {/* The bot check. Empty unless it needs the visitor to tick a box */}
+            <div ref={containerRef} />
           </div>
 
           <button

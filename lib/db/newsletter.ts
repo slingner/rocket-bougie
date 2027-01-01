@@ -1,6 +1,6 @@
 // Newsletter subscribers and campaigns.
 
-import { all, first, insertRow, run, updateRows } from './client'
+import { all, first, insertRow, nowIso, run, updateRows } from './client'
 
 export type Subscriber = {
   id: string
@@ -12,6 +12,29 @@ export type Subscriber = {
   welcome_discount_code_id: string | null
   subscribed_at: string
   unsubscribed_at: string | null
+}
+
+export async function isSubscribed(email: string): Promise<boolean> {
+  return !!(await first(`SELECT 1 FROM newsletter_subscribers WHERE email = ? AND status = 'subscribed'`, [email]))
+}
+
+/** Remember the link in a confirmation email. */
+export async function addConfirmation(tokenHash: string, email: string, expiresAt: string): Promise<void> {
+  // Tidy up expired links while we're here
+  await run(`DELETE FROM newsletter_confirmations WHERE expires_at < ?`, [nowIso()])
+  await insertRow('newsletter_confirmations', { token_hash: tokenHash, email, expires_at: expiresAt })
+}
+
+export async function wasSentConfirmation(email: string, sinceIso: string): Promise<boolean> {
+  return !!(await first(`SELECT 1 FROM newsletter_confirmations WHERE email = ? AND created_at > ?`, [email, sinceIso]))
+}
+
+/** Who a confirmation link was sent to, or null if it's unknown or expired. */
+export async function findConfirmation(tokenHash: string): Promise<string | null> {
+  const row = await first<{ email: string }>(
+    `SELECT email FROM newsletter_confirmations WHERE token_hash = ? AND expires_at > ?`, [tokenHash, nowIso()]
+  )
+  return row?.email ?? null
 }
 
 /** Add someone, or subscribe them again if they were on the list before. */

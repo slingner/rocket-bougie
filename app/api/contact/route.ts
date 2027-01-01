@@ -1,4 +1,5 @@
-import { sendEmail } from '@/lib/resend'
+import { sendEmail } from '@/lib/email'
+import { verifyTurnstile } from '@/lib/turnstile'
 
 // Real people take at least a few seconds to fill out the form
 const MIN_FILL_TIME_MS = 3000
@@ -43,9 +44,13 @@ export async function POST(req: Request) {
     return Response.json({ ok: true })
   }
 
+  if (!(await verifyTurnstile(body.turnstileToken, req.headers.get('cf-connecting-ip')))) {
+    return Response.json({ error: 'Bot check failed' }, { status: 403 })
+  }
+
   try {
     await sendEmail({
-      from: 'Rocket Boogie Co. <hello@rocketboogie.com>',
+      from: { name: 'Rocket Boogie Co.', email: 'hello@rocketboogie.com' },
       to: 'hello@rocketboogie.com',
       replyTo: email,
       subject: subject ? `Contact: ${subject}` : `Contact form message from ${name}`,

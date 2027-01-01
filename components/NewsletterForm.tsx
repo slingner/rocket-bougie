@@ -1,31 +1,35 @@
 'use client'
 
 import { useState, useTransition } from 'react'
-import { publicSubscribe } from '@/lib/newsletter-actions'
+import { signUp } from '@/lib/newsletter-actions'
+import { useTurnstile } from './useTurnstile'
 
 export default function NewsletterForm() {
   const [email, setEmail] = useState('')
   const [done, setDone] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
+  const { containerRef, prepare, getToken, reset } = useTurnstile('newsletter')
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setError(null)
     startTransition(async () => {
       try {
-        await publicSubscribe(email.trim())
-        setDone(true)
+        const { error } = await signUp(email, await getToken())
+        if (!error) return setDone(true)
+        setError(error)
       } catch {
         setError('Something went wrong. Please try again.')
       }
+      reset()
     })
   }
 
   if (done) {
     return (
       <p style={{ fontSize: '0.875rem', opacity: 0.6, margin: 0, lineHeight: 1.5 }}>
-        Thanks! Check your inbox for your 10% off code.
+        Almost done! Press the button in the email we just sent, and we’ll send your 10% off code.
       </p>
     )
   }
@@ -94,6 +98,7 @@ export default function NewsletterForm() {
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
+            onFocus={() => { prepare().catch(() => {}) }}
             placeholder="your@email.com"
             required
             disabled={isPending}
@@ -110,6 +115,8 @@ export default function NewsletterForm() {
           <p style={{ margin: 0, fontSize: '0.78rem', color: '#991b1b' }}>{error}</p>
         )}
       </div>
+      {/* The bot check. Empty unless it needs the visitor to tick a box */}
+      <div ref={containerRef} />
     </form>
   )
 }

@@ -1,7 +1,7 @@
 import Image from 'next/image'
 import { SECTION_COLORS } from '@/lib/wholesale-terms'
 
-// The sign-in email (emails/sign-in-link.ts) has the same card and stamp
+// The matching emails are in emails/letter.ts
 const CSS = `
 .letter { max-width: 808px; margin: 0 auto; padding: clamp(1rem, 5vw, 4rem) 1.5rem clamp(3.5rem, 8vw, 6rem); }
 .letter-card { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 1.5rem clamp(1.5rem, 5vw, 3.5rem); border-radius: 1rem; padding: clamp(1.5rem, 5vw, 3rem); }
@@ -20,7 +20,7 @@ const CSS = `
 }
 `
 
-/** A message on a sky blue card with a stamp, for the pages around an emailed sign-in link. */
+/** A message on a sky blue card with a stamp, for the pages around an emailed link. */
 export default function LetterCard({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <main className="letter">

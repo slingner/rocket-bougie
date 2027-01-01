@@ -4,7 +4,7 @@ import { after } from 'next/server'
 import { getStripe, getShippingDetails } from '@/lib/stripe'
 import { countDiscountUse } from '@/lib/db/discounts'
 import { createOrder, getCartVariants } from '@/lib/db/orders'
-import { FROM_EMAIL, sendEmail } from '@/lib/resend'
+import { sendEmail } from '@/lib/email'
 import { revalidateStorefront } from '@/lib/revalidate'
 import { sendStockToEtsy } from '@/lib/etsy-stock'
 import { sendPinterestCheckout } from '@/lib/pinterest-capi'
@@ -167,7 +167,6 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
   if (customerEmail) {
     try {
       await sendEmail({
-        from: FROM_EMAIL,
         to: customerEmail,
         subject: orderConfirmationSubject(order.order_number),
         html: orderConfirmationHtml({
@@ -202,7 +201,6 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
   // Let the shop owner know a new order came in (non-critical, don't throw if it fails)
   try {
     await sendEmail({
-      from: FROM_EMAIL,
       to: process.env.ADMIN_EMAIL!,
       subject: newOrderAdminSubject(order.order_number, charged),
       html: newOrderAdminHtml({
@@ -274,7 +272,6 @@ async function handleCheckoutExpired(session: Stripe.Checkout.Session) {
   const discountCode = process.env.ABANDONED_CART_DISCOUNT_CODE ?? null
 
   await sendEmail({
-    from: FROM_EMAIL,
     to: customerEmail,
     subject: abandonedCartSubject(customerName),
     html: abandonedCartHtml({ customerName, items, recoveryUrl, discountCode }),

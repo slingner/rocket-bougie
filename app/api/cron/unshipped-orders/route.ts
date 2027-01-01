@@ -1,7 +1,7 @@
 import { SITE_URL } from '@/lib/site'
 import { NextResponse } from 'next/server'
 import { listUnshippedOrders } from '@/lib/db/orders'
-import { FROM_EMAIL, sendEmail } from '@/lib/resend'
+import { sendEmail } from '@/lib/email'
 import { unshippedReminderHtml, unshippedReminderSubject } from '@/emails/unshipped-reminder'
 
 // Paid orders older than this many days that aren't marked fulfilled get included in the reminder
@@ -25,7 +25,6 @@ export async function GET(request: Request) {
   const now = Date.now()
 
   await sendEmail({
-    from: FROM_EMAIL,
     to: process.env.ADMIN_EMAIL!,
     subject: unshippedReminderSubject(orders.length),
     html: unshippedReminderHtml(
