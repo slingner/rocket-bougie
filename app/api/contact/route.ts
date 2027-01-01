@@ -50,7 +50,6 @@ export async function POST(req: Request) {
 
   try {
     await sendEmail({
-      from: { name: 'Rocket Boogie Co.', email: 'hello@rocketboogie.com' },
       to: 'hello@rocketboogie.com',
       replyTo: email,
       subject: subject ? `Contact: ${subject}` : `Contact form message from ${name}`,

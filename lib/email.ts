@@ -12,7 +12,14 @@ import { getCloudflareContext } from '@opennextjs/cloudflare'
 import { Resend } from 'resend'
 import { SITE_URL } from './site'
 
-const FROM = { name: 'Rocket Boogie Co.', email: 'orders@rocketboogie.com' }
+// In December 2026 bots used the newsletter form to email hundreds of strangers from rocketboogie.com,
+// and Gmail started putting everything from it in spam. Email people are waiting for now comes from
+// its own subdomain, which Gmail judges separately. Keep marketing off it. Replies go to our usual address.
+const FROM = { name: 'Rocket Boogie Co.', email: 'orders@mail.rocketboogie.com' }
+const REPLY_TO = 'orders@rocketboogie.com'
+
+// The address set up in Resend
+const RESEND_FROM = 'Rocket Boogie Co. <orders@rocketboogie.com>'
 
 // Cloudflare's codes for an address that bounced, marked us as spam or was turned down
 const ADDRESS_REFUSED = ['E_RECIPIENT_SUPPRESSED', 'E_DELIVERY_FAILED']
@@ -20,7 +27,6 @@ const ADDRESS_REFUSED = ['E_RECIPIENT_SUPPRESSED', 'E_DELIVERY_FAILED']
 export type Email = {
   to: string
   subject: string
-  from?: { name: string; email: string }
   html?: string
   text?: string
   replyTo?: string
@@ -28,13 +34,18 @@ export type Email = {
 }
 
 /** Send an email someone is waiting for. Throws if it can't be sent. */
-export async function sendEmail({ from = FROM, ...email }: Email): Promise<void> {
+export async function sendEmail(email: Email): Promise<void> {
   try {
-    await getCloudflareContext().env.EMAIL.send({ from, ...email, text: email.text ?? textFromHtml(email.html) })
+    await getCloudflareContext().env.EMAIL.send({
+      from: FROM,
+      replyTo: REPLY_TO,
+      ...email,
+      text: email.text ?? textFromHtml(email.html),
+    })
   } catch (err) {
     if (ADDRESS_REFUSED.includes((err as { code?: string }).code ?? '')) throw err
     console.warn('Cloudflare could not send an email, so it is going through Resend:', err)
-    await sendWithResend({ from, ...email })
+    await sendWithResend(email)
   }
 }
 
@@ -52,10 +63,10 @@ export async function sendNewsletters(emails: Email[]): Promise<void> {
 
 const getResend = () => new Resend(process.env.RESEND_API_KEY)
 
-const resendEmail = ({ from = FROM, text, ...email }: Email) => ({
+const resendEmail = (email: Email) => ({
   ...email,
-  from: `${from.name} <${from.email}>`,
-  text: text ?? textFromHtml(email.html),
+  from: RESEND_FROM,
+  text: email.text ?? textFromHtml(email.html),
 })
 
 /** The plain text version of an email. Spam filters trust an email more when it has one. */
