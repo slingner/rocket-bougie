@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
+import LetterCard from '@/components/LetterCard'
 import Nav from '@/components/Nav'
 import { requestLoginLink } from '@/lib/auth-actions'
 
@@ -46,20 +47,11 @@ export default function LoginForm({ mode }: { mode: 'login' | 'register' }) {
     return (
       <>
         <Nav />
-        <main style={{ maxWidth: 460, margin: '3rem auto', padding: '0 1.5rem 6rem', textAlign: 'center' }}>
-          <h1 style={{
-            fontFamily: 'var(--font-serif)',
-            fontSize: '2rem',
-            fontWeight: 400,
-            letterSpacing: '-0.02em',
-            margin: '0 0 0.75rem',
-          }}>
-            Check your email
-          </h1>
-          <p style={{ opacity: 0.6, fontSize: '0.9rem', lineHeight: 1.6 }}>
+        <LetterCard title="Check your email">
+          <p>
             We sent a sign-in link to <strong>{email}</strong>. It works once and expires in 15 minutes.
           </p>
-        </main>
+        </LetterCard>
       </>
     )
   }

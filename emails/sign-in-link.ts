@@ -4,6 +4,7 @@ export function signInLinkSubject(): string {
   return 'Your Rocket Boogie sign-in link'
 }
 
+// Same card and stamp as components/LetterCard.tsx
 export function signInLinkHtml(url: string): string {
   return `<!DOCTYPE html>
 <html lang="en">
@@ -25,25 +26,34 @@ export function signInLinkHtml(url: string): string {
             </td>
           </tr>
           <tr>
-            <td style="background:#ffffff;border-radius:16px;padding:40px 36px;border:1px solid #e8e4de;">
-              <p style="font-family:Georgia,serif;font-size:26px;font-weight:400;letter-spacing:-0.02em;color:#1a1a1a;margin:0 0 12px;">
-                Sign in to your account
-              </p>
-              <p style="font-size:15px;color:#1a1a1a;opacity:0.65;line-height:1.7;margin:0 0 28px;">
+            <td bgcolor="#8FD6EE" style="background:#8FD6EE;border-radius:16px;padding:32px 28px;color:#17324A;">
+              <table width="100%" cellpadding="0" cellspacing="0">
+                <tr>
+                  <td valign="middle" style="font-family:Georgia,serif;font-size:34px;line-height:1.1;letter-spacing:-0.02em;color:#17324A;padding-right:16px;">
+                    Sign in to your account
+                  </td>
+                  <td valign="top" align="right" width="128">
+                    <img src="${SITE_URL}/stamp.png" alt="" width="128" height="137" style="display:block;" />
+                  </td>
+                </tr>
+              </table>
+              <p style="font-size:16px;color:#17324A;line-height:1.6;margin:20px 0 24px;">
                 Use the button below to sign in. The link works once and expires in 15 minutes.
               </p>
-              <table cellpadding="0" cellspacing="0" style="margin-bottom:28px;">
+              <table cellpadding="0" cellspacing="0">
                 <tr>
-                  <td align="center" style="background:#EAA221;border:1.5px solid #8a6415;border-radius:100px;">
-                    <a href="${url}" style="display:inline-block;padding:14px 32px;font-size:15px;font-weight:600;color:#1a1a1a;text-decoration:none;font-family:'Helvetica Neue',Arial,sans-serif;">
+                  <td align="center" bgcolor="#EAA221" style="background:#EAA221;border:1.5px solid #8a6415;border-radius:10px;">
+                    <a href="${url}" style="display:inline-block;padding:14px 36px;font-size:16px;font-weight:600;color:#1a1a1a;text-decoration:none;font-family:'Helvetica Neue',Arial,sans-serif;">
                       Sign in
                     </a>
                   </td>
                 </tr>
               </table>
-              <p style="font-size:13px;color:#1a1a1a;opacity:0.5;line-height:1.7;margin:0;">
-                If you didn't ask for this, you can ignore this email. Nobody can sign in without the link.
-              </p>
+            </td>
+          </tr>
+          <tr>
+            <td style="font-size:13px;color:#6b6861;line-height:1.6;padding:20px 28px 0;">
+              If you didn't ask for this, you can ignore this email. Nobody can sign in without the link.
             </td>
           </tr>
         </table>
